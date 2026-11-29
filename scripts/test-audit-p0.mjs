@@ -1195,6 +1195,22 @@ if(!hasRedis){
         assert.equal(publicRes.value.data.generatedAt,two.generatedAt);
         assert.equal(publicRes.value.dataVersion.generatedAt,two.generatedAt);
         assert.deepEqual(publicRes.value.data.characters.find(c=>c.slug==='cole-dalton').knownClassAbilities.map(x=>x.id),[133]);
+        const compactBytes=cli('GET',versionKey),profileMetadata=JSON.parse(compactBytes);
+        const next=new RealDate(RealDate.parse(two.generatedAt)+1).toISOString(),raw=cli('GET',rosterKey);
+        for(const bad of [{...profileMetadata.characters,generatedAt:next},{...profileMetadata.characters,slugs:['wrong']}]){
+          cli('SET',versionKey,JSON.stringify({...profileMetadata,characters:bad}));
+          const mixed=response();await charactersApi({method:'GET',query:{}},mixed);
+          assert.equal(mixed.http,503,'Never publish an inconsistent partially restored roster');
+          assert.equal(cli('GET',rosterKey),raw,'Reading a mixed restore never changes authoritative bytes');
+        }
+        cli('SET',versionKey,compactBytes);
+        cli('DEL',rosterKey);
+        const missingRoster=response();await charactersApi({method:'GET',query:{}},missingRoster);
+        assert.equal(missingRoster.http,503,'A compact roster cannot silently turn into bundled data after a partial restore');
+        cli('SET',rosterKey,raw);
+        const recovered=response();await charactersApi({method:'GET',query:{}},recovered);
+        assert.equal(recovered.http,200);
+        assert.equal(recovered.value.data.generatedAt,two.generatedAt);
       }finally{globalThis.Date=RealDate;}
       console.log('S08 actual API/Redis: backward clock, same-ms distinct writes, atomic versions, GET and idempotent replay OK');
     }

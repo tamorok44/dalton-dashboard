@@ -52,6 +52,7 @@ jobs:
           docker build --tag dalton-offline-acceptance "$RUNNER_TEMP/dalton-image"
           docker image inspect dalton-offline-acceptance --format '{{.Id}}'
       - name: Run data, archive and restore gates without IP networking
+        id: isolated
         shell: bash
         env:
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
@@ -74,6 +75,7 @@ jobs:
               printf "mode=offline-fixtures; network=loopback-only; providerContacted=false; commit=%s\n" "$DALTON_AUDIT_CANDIDATE_COMMIT"
               node --version
               redis-server --version
+              dpkg-query -W git libatomic1
               test "$(git -C /candidate rev-parse HEAD)" = "$DALTON_AUDIT_CANDIDATE_COMMIT"
               run=/audit/docs/audits/2026-11-27/pr116-recheck-4e7c1f0
               node "$run/provider-acceptance.mjs" --self-test
@@ -83,11 +85,12 @@ jobs:
               cd /candidate
               DALTON_REQUIRE_LOCAL_REDIS=1 node scripts/test-audit-p0.mjs
             ' 2>&1 | tee "$RUNNER_TEMP/dalton-evidence/offline-acceptance.log"
+          grep -F 'Restore RDB: second Redis process' "$RUNNER_TEMP/dalton-evidence/offline-acceptance.log"
       - name: Archive isolated evidence
-        if: always()
+        if: ${{ always() && steps.isolated.outcome != 'skipped' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: offline-data-acceptance-redis-${{ matrix.redis }}-node-${{ matrix.node }}
           path: ${{ runner.temp }}/dalton-evidence/offline-acceptance.log
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14

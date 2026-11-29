@@ -70,7 +70,7 @@ try{
   globalThis.fetch=async(url,options)=>{
     assert.equal(String(url),'https://public-profile-fixture.invalid','never reach real providers');
     const cmd=JSON.parse(options.body);
-    if(cmd[0]==='GET'&&cmd[1]==='dalton-dashboard:characters:v1'){reads++;return Response.json({result:JSON.stringify(record)})}
+    if(cmd[0]==='MGET'&&cmd[1]==='dalton-dashboard:characters:v1'){reads++;return Response.json({result:[JSON.stringify(record),null]})}
     if(cmd[0]==='HMGET'&&cmd[1]==='dalton-dashboard:quest-catalog:latest:v1')return Response.json({result:['de_DE:static-1-forever-eu:16']});
     if(cmd[0]==='HMGET'&&cmd[1]==='dalton-dashboard:quest-catalog:v1')return Response.json({result:[JSON.stringify(quest)]});
     if(cmd[0]==='MGET'||cmd[0]==='HMGET')return Response.json({result:cmd.slice(1).map(()=>null)});

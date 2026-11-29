@@ -215,23 +215,21 @@ jobs:
               (Resolve-Path "dist/bridge-windows/$script").Path, [ref]$parseTokens, [ref]$parseErrors)
             if ($parseErrors.Count -gt 0) { throw "PowerShell-Syntaxfehler in $script" }
           }
-          & dist/bridge-windows/DaltonDashboardBridge.exe --help
-          if ($LASTEXITCODE -ne 0) { throw "Bridge --help fehlgeschlagen" }
+          $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
+          $help = Start-Process -FilePath $compiled -ArgumentList '--help' -Wait -PassThru
+          if ($help.ExitCode -ne 0) { throw "Bridge --help fehlgeschlagen" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--revoke-device" -Quiet)) { throw "Bridge-Quellcode enthält Geräte-Widerruf nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--create-enroll" -Quiet)) { throw "Bridge-Quellcode enthält Hub-Einrichtung nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--promote-production" -Quiet)) { throw "Bridge-Quellcode enthält Produktionsübernahme nicht" }
           if (-not (Select-String -Path bridge/create-enroll-windows.ps1 -Pattern "cole-dalton" -Quiet)) { throw "Windows-Hub-Helfer ist nicht auf Cole begrenzt" }
-          $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
           $fixture = (Resolve-Path scripts/fixtures/bridge-savedvariables.lua).Path
           $scratch = Join-Path $env:RUNNER_TEMP ("dalton-dotenv-probe-" + [guid]::NewGuid())
           New-Item -ItemType Directory -Path $scratch | Out-Null
-          Push-Location $scratch
           try {
-            Set-Content -Path .env -Value 'DALTON_SYNC_ENDPOINT=invalid-test-value'
-            & $compiled --dry-run --file $fixture
-            if ($LASTEXITCODE -ne 0) { throw "Bridge Dry-Run in einem Arbeitsverzeichnis mit fremder .env fehlgeschlagen" }
+            Set-Content -LiteralPath (Join-Path $scratch '.env') -Value 'DALTON_SYNC_ENDPOINT=invalid-test-value'
+            $dryRun = Start-Process -FilePath $compiled -WorkingDirectory $scratch -ArgumentList @('--dry-run', '--file', ('"{0}"' -f $fixture)) -Wait -PassThru
+            if ($dryRun.ExitCode -ne 0) { throw "Bridge Dry-Run in einem Arbeitsverzeichnis mit fremder .env fehlgeschlagen" }
           } finally {
-            Pop-Location
             Remove-Item -LiteralPath $scratch -Recurse -Force
           }
 

@@ -101,8 +101,8 @@ function enrollmentEndpoint(endpoint){
   return url;
 }
 class BridgeHttpError extends Error{
-  constructor(operation,status,{code=null,retryAfterMs=0}={}){
-    super(operation+' fehlgeschlagen (HTTP '+status+')');
+  constructor(message,status,{code=null,retryAfterMs=0}={}){
+    super(message);
     this.status=status;
     this.code=code;
     this.retryAfterMs=retryAfterMs;
@@ -120,7 +120,7 @@ async function confirmedJson(response,operation,{sync=false}={}){
     const inspectCode=sync&&response.status===409&&type==='application/json';
     const code=inspectCode?(await response.json().catch(()=>null))?.code:null;
     if(!inspectCode)await response.body?.cancel().catch(()=>{});
-    throw new BridgeHttpError(operation,response.status,{code,retryAfterMs:retryAfterMs(response)});
+    throw new BridgeHttpError(operation+' fehlgeschlagen (HTTP '+response.status+')',response.status,{code,retryAfterMs:retryAfterMs(response)});
   }
   if(response.status!==200||type!=='application/json'){
     await response.body?.cancel().catch(()=>{});
@@ -801,7 +801,7 @@ async function previewCookie(shareUrl,expectedOrigin,signal=null){
   if(!url)return null;
   const response=await fetch(url,{redirect:'manual',signal:requestSignal(15000,signal)});
   await response.body?.cancel().catch(()=>{});
-  if(response.status<200||response.status>=400)throw new BridgeHttpError('Preview-Freigabe',response.status,{retryAfterMs:retryAfterMs(response)});
+  if(response.status<200||response.status>=400)throw new BridgeHttpError('Preview-Freigabe HTTP '+response.status,response.status,{retryAfterMs:retryAfterMs(response)});
   const raw=typeof response.headers.getSetCookie==='function'
     ?response.headers.getSetCookie()
     :[response.headers.get('set-cookie')].filter(Boolean);

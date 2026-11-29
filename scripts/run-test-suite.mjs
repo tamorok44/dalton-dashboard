@@ -5,6 +5,11 @@ import {performance} from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
+if(process.env.DALTON_TEST_COMMIT){
+  const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',timeout:5000});
+  assert.equal(revision.status,0,'Exact candidate proof requires a Git checkout');
+  assert.equal(revision.stdout.trim(),process.env.DALTON_TEST_COMMIT,'Test checkout differs from the stated commit');
+}
 const phases=[
   {
     "label": "01 – Stammdaten und Architektur",

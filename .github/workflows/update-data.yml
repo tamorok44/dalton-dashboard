@@ -46,9 +46,7 @@ jobs:
           DALTON_REQUIRE_LOCAL_REDIS: '1'
           DALTON_TEST_REPORT: ${{ runner.temp }}/dalton-test-report.json
           DALTON_TEST_COMMIT: ${{ env.DALTON_RELEASE_EXPECTED_COMMIT }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$DALTON_TEST_COMMIT"
-          npm test
+        run: npm test
       - name: Gewichtete Qualitätsmatrix prüfen
         if: ${{ matrix.node-version == '22' }}
         run: |

@@ -88,6 +88,26 @@ export async function loadCharacters(){
   if(raw===null)return bundledCharacters();
   return {data:decodeStoredCharacters(raw),fallback:false};
 }
+// The public roster and its compact generation must come from the same Redis
+// read. During a partial restore never present mismatched bytes as current.
+export async function loadPublishedCharacters(){
+  if(!configured())return bundledCharacters();
+  const [raw,compactRaw]=await redis(['MGET',KEY,CORE_COMPACT_KEY]);
+  const compact=compactRaw===null?{}:JSON.parse(compactRaw);
+  if(!compact||typeof compact!=='object'||Array.isArray(compact))throw Error('PROFILE_METADATA_CONFLICT');
+  if(!Object.hasOwn(compact,'characters')){
+    // MGET returns null for non-string keys as well as for missing keys.
+    return raw===null?loadCharacters():{data:decodeStoredCharacters(raw),fallback:false};
+  }
+  if(raw===null)throw Error('PROFILE_METADATA_CONFLICT');
+  const data=decodeStoredCharacters(raw),expected=characterVersionMetadata(data);
+  const {characters}=compact;
+  if(canonicalProfileGeneration(characters?.generatedAt)!==canonicalProfileGeneration(expected.generatedAt)||
+    !Array.isArray(characters.slugs)||characters.slugs.length!==expected.slugs.length||
+    new Set(characters.slugs).size!==expected.slugs.length||!characters.slugs.every(slug=>expected.slugs.includes(slug)))
+    throw Error('PROFILE_METADATA_CONFLICT');
+  return {data,fallback:false};
+}
 // Mutating operations must obtain an authoritative baseline. Ordinary
 // production writes never initialize a missing roster from bundled data.
 // Isolated preview may use bundled identities ONLY on explicit absence.

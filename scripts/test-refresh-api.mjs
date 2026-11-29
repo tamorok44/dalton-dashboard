@@ -81,6 +81,7 @@ globalThis.fetch=async (url,options={})=>{
     const [op,key,value]=JSON.parse(options.body);
     assert.ok(op==='EVAL'||String(key).startsWith('dalton-dashboard:'),'Only dashboard-owned Redis keys');
     if(op==='GET'&&key==='dalton-dashboard:characters:v1'&&rosterReadFault)return {ok:true,json:async()=>rosterReadFault.envelope};
+    if(op==='MGET'&&key==='dalton-dashboard:characters:v1')return {ok:true,json:async()=>({result:[saved??JSON.stringify(provideQuest?{...snapshot,characters:snapshot.characters.map(c=>({...c,activeQuests:[{id:16,name:'Quest'}]}))}:snapshot),null]})};
     if(op==='GET')return {ok:true,json:async()=>({result:key==='dalton-dashboard:pet-rules:v1'?petRulesSaved:key==='dalton-dashboard:characters:v1'?(saved??JSON.stringify(provideQuest?{...snapshot,characters:snapshot.characters.map(c=>({...c,activeQuests:[{id:16,name:'Quest'}]}))}:snapshot)):null})};
     if(op==='HMGET'&&key==='dalton-dashboard:quest-catalog:latest:v1')return {ok:true,json:async()=>({result:provideQuest?['de_DE:static-1-forever-eu:16']:[]})};
     if(op==='HMGET'&&key==='dalton-dashboard:quest-catalog:v1')return {ok:true,json:async()=>({result:provideQuest?[JSON.stringify(questRecord)]:[]})};
