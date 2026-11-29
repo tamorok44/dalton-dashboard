@@ -1,5 +1,7 @@
 # Dalton-Ökosystem · Sanierung und Freigabestand
 
+Das aktuelle Produktprogramm führt die 55 Originalkriterien mit getrennten Wertungen für Frontend/PWA, Backend/Dateninfrastruktur und beide Bridges. Die unabhängige Abnahme von `381049f` bleibt als Ausgangsbasis einschließlich Prüfprotokoll und offenen Grenzen erhalten. [Produktbewertung](Produktbewertung.md) · [Unabhängige Basisabnahme](Abschlussabnahme-381049f.md)
+
 Dieser Bericht führt die vier Produkte und ihre gemeinsamen Verträge für Issue #121 zusammen. Der Entwicklungskandidat ist `3df3e6fb1641364de9fc59f4f42f69bcd4e4695c`. PR #116 bleibt im Draft. Die Git-Integration ist für seinen Sanierungszweig auf automatische Vercel-Deployments gesperrt. [Issue #121](https://github.com/tamorok44/dalton-dashboard/issues/121) · [PR #116](https://github.com/tamorok44/dalton-dashboard/pull/116)
 
 | Arbeitspaket | Ergebnis und nächstes Abnahmekriterium |
