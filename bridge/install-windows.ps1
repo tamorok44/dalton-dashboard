@@ -9,6 +9,9 @@ if (-not (Test-Path $source)) { throw "DaltonDashboardBridge.exe fehlt im Instal
 if ([string]::IsNullOrWhiteSpace($Code)) {
   $Code = Read-Host "Einrichtungscode (leer lassen für Wiederaufnahme oder Update)"
 }
+if (![string]::IsNullOrWhiteSpace($Code) -and $Code -cnotmatch '\Adalton-[A-Za-z0-9_-]{32}\z') {
+  throw "Ungültiger Einrichtungscode."
+}
 
 $targetDir = Join-Path $env:LOCALAPPDATA "DaltonDashboardBridge"
 $target = Join-Path $targetDir "DaltonDashboardBridge.exe"
@@ -49,12 +52,10 @@ try {
   try {
     $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
     $env:DALTON_BRIDGE_KEEP_ENROLLMENT = "1"
-    if ([string]::IsNullOrWhiteSpace($Code)) {
-      & $target --resume-enrollment
-    } else {
-      & $target --enroll $Code
-    }
-    if ($LASTEXITCODE -ne 0) { throw "Die Bridge konnte nicht gekoppelt werden." }
+    $setupArgs = if ([string]::IsNullOrWhiteSpace($Code)) { '--resume-enrollment' } else { '--enroll', $Code }
+    # The Bridge is a Windows GUI executable. Explicitly wait before releasing its lock.
+    $setup = Start-Process -FilePath $target -WorkingDirectory $targetDir -ArgumentList $setupArgs -WindowStyle Hidden -Wait -PassThru
+    if ($setup.ExitCode -ne 0) { throw "Die Bridge konnte nicht gekoppelt werden." }
   } catch {
     if ((Test-Path -LiteralPath $previous) -and -not (Test-Path -LiteralPath $journal) -and
         (Get-ConfigDigest) -eq $configDigest) {
@@ -123,8 +124,8 @@ try {
       Start-Sleep -Milliseconds 100
     } while ($true)
     $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
-    & $target --finish-install
-    if ($LASTEXITCODE -ne 0) { throw "Die Bridge-Installation konnte nicht bestätigt werden." }
+    $finish = Start-Process -FilePath $target -WorkingDirectory $targetDir -ArgumentList '--finish-install' -WindowStyle Hidden -Wait -PassThru
+    if ($finish.ExitCode -ne 0) { throw "Die Bridge-Installation konnte nicht bestätigt werden." }
   } catch {
     if ($watcher -and -not $watcher.HasExited) { Stop-Process -InputObject $watcher -Force -ErrorAction SilentlyContinue }
     throw

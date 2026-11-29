@@ -21,8 +21,8 @@ try {
     Write-Host "Gerätezugang wird widerrufen ..."
     try {
       $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
-      & $target --revoke-device
-      if ($LASTEXITCODE -ne 0) { throw "Deinstallation abgebrochen: Der Gerätezugang konnte nicht sicher widerrufen werden." }
+      $revoke = Start-Process -FilePath $target -WorkingDirectory $targetDir -ArgumentList '--revoke-device' -WindowStyle Hidden -Wait -PassThru
+      if ($revoke.ExitCode -ne 0) { throw "Deinstallation abgebrochen: Der Gerätezugang konnte nicht sicher widerrufen werden." }
     } finally {
       Remove-Item Env:DALTON_BRIDGE_INSTALL_LOCK -ErrorAction SilentlyContinue
     }

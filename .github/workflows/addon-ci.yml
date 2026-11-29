@@ -7,6 +7,8 @@ on:
       - "scripts/test-addon-structure.mjs"
       - "scripts/test-addon-sync.mjs"
       - "scripts/fixtures/relay-runtime.lua"
+      - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
+      - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -34,6 +36,8 @@ on:
       - "scripts/test-addon-structure.mjs"
       - "scripts/test-addon-sync.mjs"
       - "scripts/fixtures/relay-runtime.lua"
+      - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
+      - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -208,7 +212,7 @@ jobs:
           Copy-Item bridge/create-enroll-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Einrichtungscode-erstellen.cmd dist/bridge-windows/
 
-          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1")) {
+          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1")) {
             $parseTokens = $null
             $parseErrors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile(
@@ -244,6 +248,16 @@ jobs:
           $idleCpu = [Math]::Round(($cpu2 - $cpu1), 3)
           Write-Host "Bridge Idle-Baseline: Working Set ${wsMb} MB; CPU-Zeit in 4 s: ${idleCpu} s"
           Stop-Process -Id $p.Id -Force
+
+          $guiFixture = Join-Path $env:RUNNER_TEMP ('dalton-bridge-gui-' + [guid]::NewGuid().ToString('N') + '.exe')
+          try {
+            bun build scripts/fixtures/windows-bridge-gui-fixture.mjs --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --windows-hide-console --target=bun-windows-x64 --outfile $guiFixture
+            if ($LASTEXITCODE -ne 0) { throw 'Kompilierung der isolierten GUI-Prüfung fehlgeschlagen' }
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/fixtures/windows-bridge-process.ps1 -FixtureExe $guiFixture
+            if ($LASTEXITCODE -ne 0) { throw 'Windows-Bridge-Prozessprüfung fehlgeschlagen' }
+          } finally {
+            Remove-Item -LiteralPath $guiFixture -Force -ErrorAction SilentlyContinue
+          }
 
           python scripts/release-archive.py dist/bridge-windows "dist/${env:OPERATOR_PACKAGE}.zip"
           if ($LASTEXITCODE -ne 0) { throw "Windows-Betreiberpaket fehlt" }
