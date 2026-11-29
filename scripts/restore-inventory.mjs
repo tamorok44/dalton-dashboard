@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {validQuarantineEvidence,repairMarkerMatches} from './storage-reconciliation.mjs';
+import {canonicalProfileGeneration} from './version-metadata.mjs';
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical);
@@ -28,8 +29,44 @@ function projectionInputs(bundle){
     const value=bundle[field];
     assert.ok(value===null||(typeof value==='object'&&!Array.isArray(value)),'Ungültiger Projektionswert');
   }
-  return {scope:bundle.scope,date:bundle.date,petMetadataSha256:objectDigest(bundle.petMetadata),
+  // Raw GET of the scope-specific compact key and raw HGET of the legacy
+  // characters field; null means independently established absence.
+  for(const field of ['modernProfileRaw','legacyProfileRaw'])
+    assert.ok(Object.hasOwn(bundle,field),'Profilversionsbelege müssen explizit erfasst sein');
+  return {scope:bundle.scope,date:bundle.date,modernProfileSha256:rawDigest(bundle.modernProfileRaw),
+    legacyProfileSha256:rawDigest(bundle.legacyProfileRaw),petMetadataSha256:objectDigest(bundle.petMetadata),
     modernReceiptSha256:objectDigest(bundle.modernReceipt),legacyReceiptSha256:objectDigest(bundle.legacyReceipt)};
+}
+function verifyProfileGenerations(bundle){
+  const generation=canonicalProfileGeneration(bundle.roster.generatedAt);
+  assert.ok(generation,'Ungültige Roster-Profilgeneration');
+  const slugs=rows=>{
+    assert.ok(Array.isArray(rows)&&rows.length>0&&rows.every(x=>typeof x==='string'&&/^[a-z0-9-]+$/i.test(x))&&new Set(rows).size===rows.length,'Ungültige Profilversions-Slug-Menge');
+    return [...rows].sort();
+  };
+  const expected=slugs(bundle.roster.characters.map(c=>c?.slug));
+  const parse=raw=>{
+    if(raw===null)return null;
+    const value=JSON.parse(raw);
+    assert.ok(value&&typeof value==='object'&&!Array.isArray(value),'Ungültiger Profilversionsbeleg');
+    return value;
+  };
+  const compact=parse(bundle.modernProfileRaw),legacy=parse(bundle.legacyProfileRaw);
+  const versions=[];
+  if(compact&&Object.hasOwn(compact,'characters')){
+    assert.ok(compact.characters&&typeof compact.characters==='object'&&!Array.isArray(compact.characters),'Ungültiger kompakter Profilversionsbeleg');
+    versions.push(compact.characters);
+  }
+  if(legacy)versions.push(legacy);
+  let exact=false;
+  for(const version of versions){
+    const recorded=canonicalProfileGeneration(version.generatedAt);
+    assert.ok(recorded,'Ungültiger Profilversionszeitpunkt');
+    assert.ok(recorded<=generation,'Profilversionskonflikt: Metadaten neuer als Roster');
+    assert.deepEqual(slugs(version.slugs),expected,'Profilversionskonflikt: Roster-Slug-Menge');
+    if(recorded===generation)exact=true;
+  }
+  assert.ok(exact,'Profilversionskonflikt: kein bestätigter aktueller Profilstand');
 }
 function verifyReferences(bundle){
   const evidence=new Map();
@@ -51,6 +88,7 @@ function verifyReferences(bundle){
 export function summarizeRestoreInventory(bundle){
   assert.ok(bundle.roster&&Array.isArray(bundle.roster.characters));
   return {
+    schemaVersion:2,
     projectionInputs:projectionInputs(bundle),
     rosterSha256:objectDigest(bundle.roster),
     addons:sortedUnique(bundle.addonStates.map(row=>({slug:row.characterSlug,sha256:objectDigest(row)})),'slug'),
@@ -66,9 +104,10 @@ export function summarizeRestoreInventory(bundle){
 export function verifyRestoreInventory(bundle,independent){
   const actual=summarizeRestoreInventory(bundle);
   assert.ok(independent,'Unabhängige Export-Inventur erforderlich');
-  const expected={projectionInputs:independent.projectionInputs,rosterSha256:independent.rosterSha256,addons:sortedUnique(independent.addons,'slug'),
+  const expected={schemaVersion:independent.schemaVersion,projectionInputs:independent.projectionInputs,rosterSha256:independent.rosterSha256,addons:sortedUnique(independent.addons,'slug'),
     knowledge:sortedUnique(independent.knowledge,'key'),days:sortedUnique(independent.days,'date'),quarantine:sortedUnique(independent.quarantine,'field')};
   assert.deepEqual(actual,expected,'Export-Inventur: Inventurdifferenz');
+  verifyProfileGenerations(bundle);
   verifyReferences(bundle);
   return actual;
 }
