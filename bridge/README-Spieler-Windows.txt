@@ -15,7 +15,8 @@ Installation
 5. Sobald "Dalton Dashboard Bridge ist eingerichtet" erscheint, ist die Installation fertig.
 
 Bei einer unterbrochenen Installation den Installer erneut öffnen. Das Codefeld
-leer lassen, um eine offene Kopplung fortzusetzen. Eine bestätigte Neukopplung
+leer lassen, um eine offene Kopplung fortzusetzen oder bei einem Update die
+bestehende Kopplung zu behalten. Eine bestätigte Neukopplung
 ersetzt den bisherigen Zugang dieser Installation.
 
 Danach
@@ -31,6 +32,8 @@ Deinstallation
 Im Windows-Startmenü wird bei der Installation
 "Dalton Dashboard Bridge deinstallieren" angelegt.
 Dieser Eintrag widerruft zuerst den Gerätezugang und entfernt anschließend Bridge, Konfiguration und Autostart.
+Falls die Einrichtung vor Anlage des Eintrags abgebrochen wurde, stattdessen
+"Deinstallieren.cmd" aus dem vollständig entpackten Paket öffnen.
 Falls der Widerruf nicht bestätigt werden kann, bleiben die Daten für einen
 erneuten Versuch erhalten. Das WoW-AddOn selbst bleibt davon unberührt und kann separat über CurseForge entfernt werden.
 

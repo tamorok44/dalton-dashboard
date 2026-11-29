@@ -64,8 +64,9 @@ local function world(name)
       local session, index, total, hash, chunk = message:match("^D|([^|]+)|(%d+)|(%d+)|([^|]+)|(.*)$")
       if not session then return 0 end
       if index == "1" then stats.sessions[#stats.sessions + 1] = { id = session, hash = hash, first = chunk } end
-      if index == total and stats.autoAck ~= false then
-        after(0.01, function() stats.ack(session, hash) end)
+      if index == total then
+        stats.hubLevel = tonumber(stats.sessions[#stats.sessions].first:sub(1, 2))
+        if stats.autoAck ~= false then after(0.01, function() stats.ack(session, hash) end) end
       end
       return 0
     end,
@@ -145,6 +146,25 @@ function tests.onlyCurrentReceipts()
   assert(db.relay.pending == true and db.relay.lastAckHash == second.hash, "a stale confirmation cannot clear pending")
 end
 
+function tests.reversionDuringLostReceipt()
+  local sim, _, db = world("Chucky Dalton")
+  sim.change(15)
+  sim.advance(12)
+  assert(sim.hubLevel == 15 and db.relay.pending == false)
+  sim.autoAck = false
+  sim.change(16)
+  sim.advance(17.20)
+  sim.change(15)
+  sim.advance(28)
+  assert(sim.hubLevel == 16 and db.relay.pending == true)
+  sim.advance(36)
+  assert(sim.hubLevel == 15 and #sim.sessions == 3, "a previous ACK must not suppress a return to the old value")
+  sim.autoAck = true
+  sim.change(15)
+  sim.advance(48)
+  assert(#sim.sessions == 4 and db.relay.pending == false, "retry must confirm the latest send even when content is identical")
+end
+
 function tests.offlineRelay()
   local sim, _, db = world("Chucky Dalton")
   sim.padding = 20
@@ -194,7 +214,7 @@ function tests.boundedReceive()
   assert(record.charDb.character.level == 15 and record.charDb.inventory == nil and record.charDb.economy == nil)
 end
 
-local order = { "changeDuringTransfer", "permanentThrottle", "onlyCurrentReceipts", "offlineRelay", "boundedReceive" }
+local order = { "changeDuringTransfer", "permanentThrottle", "onlyCurrentReceipts", "reversionDuringLostReceipt", "offlineRelay", "boundedReceive" }
 local failed = 0
 for _, name in ipairs(order) do
   local ok, err = pcall(tests[name])

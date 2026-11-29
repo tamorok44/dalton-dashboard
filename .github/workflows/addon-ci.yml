@@ -233,6 +233,7 @@ jobs:
           New-Item -ItemType Directory -Path "dist/bridge-player-windows/Dalton Dashboard Bridge" -Force | Out-Null
           Copy-Item dist/bridge-windows/DaltonDashboardBridge.exe "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/Installieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/Deinstallieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/install-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/uninstall-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item bridge/README-Spieler-Windows.txt "dist/bridge-player-windows/Dalton Dashboard Bridge/README - ZUERST LESEN.txt"

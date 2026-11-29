@@ -467,7 +467,12 @@ local function trySend(force)
   local snapshot = relaySnapshot()
   if not snapshot then return end
   local contentHash = contentChecksum(snapshot)
-  if not force and state.lastAckContentHash == contentHash then
+  local acknowledgedLatest = state.lastSentSession and state.lastAckSession == state.lastSentSession
+  if not state.lastSentSession then
+    acknowledgedLatest = state.lastAckHash and state.lastAckHash == state.lastSentHash
+      and state.lastAckContentHash == state.lastSentContentHash
+  end
+  if not force and acknowledgedLatest and state.lastAckContentHash == contentHash then
     state.pending = false
     return
   end
@@ -480,8 +485,8 @@ local function trySend(force)
 
   local hash = checksum(encoded)
 
-  ns._relaySequence = (ns._relaySequence or 0) + 1
-  local session = hash .. "-" .. tostring(ns.Now() % 10000) .. "-" .. tostring(ns._relaySequence)
+  state.lastSequence = (tonumber(state.lastSequence) or 0) + 1
+  local session = hash .. "-" .. tostring(ns.Now() % 10000) .. "-" .. tostring(state.lastSequence)
   local messages = chunkPayload(encoded, session, hash)
   if not messages then
     ns.RecordError("Relay.Size", "Relay-Datensatz ist zu groß")
@@ -495,6 +500,7 @@ local function trySend(force)
   ns._relaySending = delivery
   ns._relayAwaiting = delivery
   state.pending = true
+  state.lastSentSession = session
   state.lastSentHash = hash
   state.lastSentContentHash = contentHash
   state.lastSentAt = ns.Now()
@@ -582,6 +588,7 @@ function module:OnEvent(event, ...)
       end
       if delivery and delivery.session == session and delivery.hash == hash then
         ns._relayAwaiting = nil
+        state.lastAckSession = session
         state.lastAckHash = hash
         state.lastAckContentHash = delivery.contentHash
         state.lastAckAt = ns.Now()

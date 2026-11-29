@@ -186,6 +186,17 @@ function scopedShare(ref,override){
   return share;
 }
 function sameOrigin(left,right){return secureBridgeEndpoint(left).origin===secureBridgeEndpoint(right).origin}
+function updatedDeviceShare(ref,override){
+  if(!ref||!override?.previewShareUrl||!sameOrigin(ref.endpoint,override.endpoint))return ref;
+  const previewShareUrl=scopedShare(ref,override);
+  return previewShareUrl===ref.previewShareUrl?ref:{...ref,previewShareUrl};
+}
+function updatedEnrollmentShares(journal,override){
+  if(!journal||!override?.previewShareUrl)return journal;
+  const previewShareUrl=updatedDeviceShare(candidate(journal),override).previewShareUrl;
+  const previous=updatedDeviceShare(journal.previous,override);
+  return previewShareUrl===journal.previewShareUrl&&previous===journal.previous?journal:{...journal,previewShareUrl,previous};
+}
 function requireKnownOrigin(override,refs){
   if(override?.endpoint&&!refs.some(ref=>ref&&sameOrigin(override.endpoint,ref.endpoint)))
     throw Error('Gespeicherte Kopplung gehört zu einem anderen HTTPS-Ziel');
@@ -233,8 +244,9 @@ async function confirmInstalledDevice(config,current,override){
     config.deviceId!=null&&body.deviceId!==config.deviceId||body.characterSlug!==config.characterSlug)
     throw Error('Vorhandene Kopplung wurde nicht eindeutig bestätigt');
   assertConfigDevice(current,deviceReference(await loadConfig()));
-  if(!current.deviceScope||!current.deviceBinding||!config.deviceId)
-    await saveConfig({...config,deviceScope:body.scope,deviceBinding:body.binding,deviceId:body.deviceId});
+  const previewShareUrl=scopedShare(current,override)??null;
+  if(!current.deviceScope||!current.deviceBinding||!config.deviceId||previewShareUrl!==current.previewShareUrl)
+    await saveConfig({...config,deviceScope:body.scope,deviceBinding:body.binding,deviceId:body.deviceId,previewShareUrl});
 }
 async function claimDevice(journal,override){
   const body=await deviceRequest(candidate(journal),{
@@ -283,8 +295,12 @@ async function enrollDeviceLocked(endpoint,code,character=null,previewShareUrl=n
   }else if(current&&config.enrollmentDigest===codeDigest(code)){
     if(current.endpoint!==endpoint||requested&&requested!==config.characterSlug)
       throw Error('Einrichtungscode gehört zu einer anderen Kopplung');
-    const pairing=await claimDevice({code,endpoint,character:requested,previewShareUrl:previewShareUrl??current.previewShareUrl,
+    const share=previewShareUrl??current.previewShareUrl;
+    const pairing=await claimDevice({code,endpoint,character:requested,previewShareUrl:share,
       proposedDeviceToken:current.deviceToken,pairing:config});
+    assertConfigDevice(current,deviceReference(await loadConfig()));
+    if(!current.deviceScope||!current.deviceBinding||share!==current.previewShareUrl)
+      await saveConfig({...config,...pairing,previewShareUrl:share});
     return {...pairing,deviceToken:current.deviceToken,configFile:configFile()};
   }else{
     journal={kind:'enroll',phase:'claim',code,endpoint,character:requested,previewShareUrl:previewShareUrl??null,
@@ -300,6 +316,8 @@ async function completeEnrollment(config,current,journal,override){
     throw Error('Ein Widerruf oder Abbruch ist offen. Bitte den begonnenen Vorgang abschließen.');
   requireKnownOrigin(override,[candidate(journal),journal.previous]);
   if(!enrollmentIdentityMatches(current,journal))assertConfigDevice(journal.previous,current);
+  const refreshed=updatedEnrollmentShares(journal,override);
+  if(refreshed!==journal){await saveJournal(refreshed);journal=refreshed;}
   if(!candidate(journal).deviceBinding){
     journal=await readEnrollmentScope(journal,override,true);
     await saveJournal(journal);
@@ -360,6 +378,16 @@ async function revokeDeviceLocked(config,override){
   const refs=[installed,enrollment?.previous,enrollment&&candidate(enrollment)].filter(Boolean);
   requireKnownOrigin(override,refs);
   if(current&&!refs.some(ref=>sameDevice(ref,current)))throw Error('Lokale Kopplung wurde inzwischen geändert');
+  const refreshedDevice=updatedDeviceShare(installed,override);
+  const refreshedEnrollment=updatedEnrollmentShares(enrollment,override);
+  if(refreshedDevice!==installed||refreshedEnrollment!==enrollment){
+    // Two protected origins may require two separate refreshes. Retain the
+    // first update even if the other origin cannot be reached this time.
+    installed=refreshedDevice;
+    enrollment=refreshedEnrollment;
+    assertConfigDevice(current,deviceReference(await loadConfig()));
+    await saveJournal({kind:'revoke',previous:installed,enrollment});
+  }
   if(enrollment&&!candidate(enrollment).deviceBinding)
     enrollment=await readEnrollmentScope(enrollment,override,true);
   // A retirement may have committed before its reply arrived. The journal

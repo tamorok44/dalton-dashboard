@@ -14,6 +14,7 @@ import syncAPI from '../../api/addon-sync.js';
 
 const production='https://primary-bridge.invalid';
 const preview='https://preview-bridge.invalid';
+const previewSecond='https://second-preview-bridge.invalid';
 const syncEndpoint=origin=>origin+'/api/addon-sync';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const inviteKey=(code,scope='production')=>'dalton-dashboard:addon-device:v1:'+scope+':invite:'+digest(code);
@@ -61,7 +62,7 @@ export async function verifyBridgeDeviceLifecycle({admin,restrict}){
       for await(const part of req)chunks.push(part);
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
       const origin=req.headers['x-fixture-origin'];
-      assert.ok([production,preview].includes(origin));
+      assert.ok([production,preview,previewSecond].includes(origin));
       const action=body.action??'enroll';
       calls.push({action,origin,authorization:req.headers.authorization});
       const oldRedisUrl=process.env.KV_REST_API_URL;
@@ -91,6 +92,10 @@ fs.rename=async(from,to)=>{
 };
 globalThis.fetch=async(url,options)=>{
   const target=new URL(url);
+  if(target.pathname==='/protected-share'&&options.redirect==='manual'){
+    if(target.searchParams.get('epoch')!==process.env.AUDIT_SHARE_EPOCH)return new Response(null,{status:403});
+    return new Response(null,{status:302,headers:{'Set-Cookie':'_vercel_jwt=synthetic; Secure'}});
+  }
   if(target.pathname!=='/api/addon-device-enroll'||options.redirect!=='error')throw Error('Unexpected endpoint');
   const wire=request({socketPath:process.env.AUDIT_BRIDGE_SOCKET,path:target.pathname,method:'POST',
     headers:{...options.headers,'x-fixture-origin':target.origin}});
@@ -287,6 +292,14 @@ globalThis.fetch=async(url,options)=>{
     assert.equal((await config()).deviceToken,nativeToken);
     await run(['--finish-install'],{env});
     await assert.rejects(journal(),{code:'ENOENT'});
+    const withScopeOnly=await config();
+    const scopedBinding=withScopeOnly.deviceBinding;
+    delete withScopeOnly.deviceBinding;
+    await writeFile(configFile,JSON.stringify(withScopeOnly),{mode:0o600});
+    await run(enroll(native),{env});
+    assert.equal((await config()).deviceBinding,scopedBinding);
+    assert.equal(calls.at(-1).action,'confirm');
+    await run(['--finish-install'],{env});
     const historical=await config();
     const originalDeviceId=historical.deviceId;
     const originalBinding=historical.deviceBinding;
@@ -346,6 +359,27 @@ globalThis.fetch=async(url,options)=>{
       await sync(token,{status:401});
       await assert.rejects(journal(),{code:'ENOENT'});
     }
+
+    // A separate protected origin can refresh its link independently. Retain
+    // that progress even if the other origin is still refusing requests.
+    const share=(origin,epoch)=>origin+'/protected-share?epoch='+epoch;
+    const oldLinks={AUDIT_SHARE_EPOCH:'old'},newLinks={AUDIT_SHARE_EPOCH:'new'};
+    await run([...enroll(await invite('preview'),preview),'--preview-share-url',share(preview,'old')],{env:oldLinks});
+    const previewFirstToken=(await config()).deviceToken;
+    intercept=({action})=>action==='enroll';
+    await run([...enroll(await invite('preview'),previewSecond),'--preview-share-url',share(previewSecond,'old')],
+      {env:oldLinks,ok:false});
+    intercept=null;
+    const previewSecondToken=(await journal()).proposedDeviceToken;
+    const refreshRevoke=origin=>['--revoke-device','--endpoint',syncEndpoint(origin),'--preview-share-url',share(origin,'new')];
+    assert.match(await run(refreshRevoke(previewSecond),{env:newLinks,ok:false}),/Preview-Freigabe HTTP 403/);
+    assert.equal((await journal()).enrollment.previewShareUrl,share(previewSecond,'new'));
+    assert.ok(await active(previewFirstToken,'preview'));
+    await run(refreshRevoke(preview),{env:newLinks});
+    await sync(previewFirstToken,{scope:'preview',status:401});
+    await sync(previewSecondToken,{scope:'preview',status:401});
+    await sync(unrelated);
+    await assert.rejects(journal(),{code:'ENOENT'});
 
     // An old config lacked scope. After retirement commits, the config can
     // no longer be located server-side, but the journal still has its proof.
