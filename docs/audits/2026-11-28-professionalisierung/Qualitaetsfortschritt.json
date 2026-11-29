@@ -1,0 +1,174 @@
+{
+  "previousCandidateCommit": "591c2a12cdae2b6fec3f800112495b322b2e81ad",
+  "candidateCommit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+  "scoreAsOf": "2026-11-29",
+  "assessment": "Die unabhängige Nachabnahme befürwortet im geprüften technischen Umfang den Einstieg in die isolierte Betriebs- und Geräteabnahme. Das 95-Punkte-Ziel und die Produktionsfreigabe bleiben offen.",
+  "evidence": {
+    "V121": {
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "environment": "Zwei Node-Laufzeiten. Beide Testpakete wurden lokal aus getrackten Quellen gebaut",
+      "detail": "Vier Produktstände und acht Schnittstellenverträge. TOC und Changelog stimmen mit der Add-on-Version überein. Für Add-on und entpackten Companion sind SHA-256 und Quellcommit geprüft. Native Geräteinstallation und Provider-Deployment bleiben gesonderte Nachweise.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/docs/releases/products.json",
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/scripts/test-product-release.mjs"
+      ],
+      "title": "Produkt- und Paketvertrag"
+    },
+    "D121": {
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "environment": "Unabhängige Code-Gegenprüfung und isolierte Node-/Redis-Tests über Unix-Sockets",
+      "detail": "Scope und Redis-Bindung, historischer Widerruf, alte und aktuelle SavedVariables, verlorene Antworten, zwei Preview-Origins und unabhängige Geräte sind geprüft. Je 176/176 Gesamttests unter Node 22.23.5/Redis 7.0.15 und Node 26.13.1/Redis 8.0.2.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/scripts/fixtures/bridge-device-lifecycle.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/api/addon-device-enroll.js"
+      ],
+      "artifacts": [
+        {
+          "name": "Kompakter Kandidatennachweis",
+          "path": "Nachweis-3df3e6f.json",
+          "sha256": "2b034a3eed5acdb72343f92a7a28658c00bfcd9aba315980f60f3fe014d94703",
+          "kind": "Bereinigte Ergebniszusammenfassung"
+        }
+      ],
+      "title": "Gerätelauf und unabhängige Nachprüfung",
+      "localLinks": [
+        {
+          "name": "Unabhängige Nachabnahme",
+          "path": "Unabhaengige-Abnahme-3df3e6f.md"
+        }
+      ]
+    },
+    "R121": {
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "environment": "Lua 5.1.5 mit synthetischen WoW-APIs, Uhr und Relay-Empfänger",
+      "detail": "Sechs Fälle für Änderung während Versand, Rückkehr zum früheren Wert nach verlorenem ACK, andere oder verspätete ACKs, Offline-Wiederanlauf, Drosselbudget und Empfangspuffer. Physische Spielabnahme offen.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/scripts/fixtures/relay-runtime.lua",
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/addons/DaltonDashboard/Modules/Relay.lua"
+      ],
+      "title": "Lua-Relay-Zustände"
+    },
+    "P121": {
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "environment": "Linux Chromium mit Pixel-7-Profil und Linux WPE WebKit mit iPhone-13-Profil",
+      "detail": "Zwei echte Cacheversionen. Ein fehlerhaftes Update erhält die alte Shell. Nach Retry startet die neue Shell mit 23 geprüften Assets offline. App und HTML sind bytegenau verglichen. API und fremder Cache bleiben getrennt.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/sw.js",
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/index.html"
+      ],
+      "title": "PWA-Wechsel über zwei Versionen"
+    },
+    "I121": {
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "environment": "Echte Redis-Instanzen lokal. HTTP-Transport und Blob-SDK sind simuliert",
+      "detail": "Je sechs Stufen und 151 abgefangene Anfragen. Rechtefehler, Unveränderlichkeit und Wiederaufnahme sind in den Fixtures geprüft. Physische Providerbindung, Kontingente und Restore sind offen.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/scripts/daily-snapshot-store.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/blob/3df3e6fb1641364de9fc59f4f42f69bcd4e4695c/scripts/storage-reconciliation.mjs"
+      ],
+      "title": "Isolierte Provider-Fixtures"
+    }
+  },
+  "criteria": {
+    "ARC03": {
+      "points": 20,
+      "demonstrated": "Vier Produktversionen, acht gemeinsame Versionsverträge, TOC-/Changelog-Prüfung und geprüfte Quell- und Paketidentität.",
+      "gap": "Produktive Paket- und Deployment-ID müssen der Freigabe zugeordnet werden.",
+      "owner": "Entwicklung / Release",
+      "next": "Unveränderliche CI-Artefakte und autorisierte Ziel-IDs belegen.",
+      "evidence": [
+        "V121"
+      ],
+      "products": {
+        "addon": "inherit",
+        "windows": {
+          "points": 15,
+          "assessment": "Eigenständige Version und geprüfte Vertragspaarung. Native Installation und Distribution bleiben offen."
+        },
+        "macos": {
+          "points": 15,
+          "assessment": "Eigenständige Version und geprüfte Vertragspaarung. Native Installation und Distribution bleiben offen."
+        }
+      }
+    },
+    "CODE03": {
+      "points": 15,
+      "demonstrated": "Historische Geräte- und Relay-Wiederanläufe sind im Fixture abgesichert. Beide Gesamtsuiten bestanden.",
+      "gap": "Altakten ohne ursprünglichen Bindungsbeleg und tatsächliche Plattform-Ausfallpfade bleiben offen.",
+      "owner": "Entwicklung / Betrieb",
+      "next": "Echte Provider- und native Recovery-Übergänge nachstellen.",
+      "evidence": [
+        "D121",
+        "R121",
+        "I121"
+      ]
+    },
+    "CODE05": {
+      "points": 15,
+      "demonstrated": "Scope-/Bindungs- und Schemaübergänge für alte und unbekannte Eingaben sind geprüft.",
+      "gap": "Physische Plattform- und Spielübergaben fehlen.",
+      "owner": "Entwicklung / Geräteabnahme",
+      "next": "Die nativen und spielbezogenen Prüfgruppen mit den vorgesehenen Paketen ausführen.",
+      "evidence": [
+        "D121",
+        "V121"
+      ]
+    },
+    "SEC01": {
+      "points": 20,
+      "demonstrated": "Speicherspezifische Gerätebelege, gezielter Widerruf, abgesicherte Einlösung, Wiederaufnahme und unabhängige Geräte sind technisch geprüft. Im unabhängigen Umfang bleibt kein bestätigter Code-P0/P1.",
+      "gap": "Betriebsrollen und Ressourcenbindung stehen in SEC02/SEC05 aus. Alte v2-Akten ohne Bindungsbeleg bleiben bewusst gesperrt.",
+      "owner": "Betrieb / Entwicklung",
+      "next": "Ursprüngliche Bindung von Altakten, Rollen und Widerrufe nach Restore isoliert belegen.",
+      "evidence": [
+        "D121"
+      ],
+      "products": {
+        "windows": "inherit",
+        "macos": "inherit"
+      }
+    },
+    "UI04": {
+      "points": 20,
+      "demonstrated": "Zwei getestete Service-Worker-Versionen auf Chromium und WebKit. Die alte Shell übersteht ein unterbrochenes Update. Die neue Shell startet anschließend offline.",
+      "gap": "Physische iPhone-/Android- und native Updates werden separat beurteilt.",
+      "owner": "UI / Geräteabnahme",
+      "next": "M1–M3 auf den vorgesehenen Geräten und die nativen N-Übergänge ausführen.",
+      "evidence": [
+        "P121",
+        "D121"
+      ],
+      "products": {
+        "macos": {
+          "points": 15,
+          "assessment": "Unterbrochenes Update und codefreier Wiederanlauf im Wrapper-Fixture. Physischer Systemdienst offen."
+        }
+      }
+    },
+    "QA02": {
+      "points": 20,
+      "demonstrated": "Die Modulgates sind aktiv und um Lua-Übergänge, zwei Redis-Versionen und den Paketvertragscheck ergänzt.",
+      "gap": "Spiel-, Provider- und physische Integrationen bleiben eigene Kriterien.",
+      "owner": "QA / Geräteabnahme",
+      "next": "Die ausgelieferten Artefakte sowie ihre Übergänge auf echten Geräten prüfen.",
+      "evidence": [
+        "R121",
+        "D121",
+        "V121"
+      ],
+      "products": {
+        "addon": "inherit"
+      }
+    },
+    "DB04": {
+      "points": 0,
+      "demonstrated": "Lokale synthetische Provider-Proben und prüfbare Restore-Gates sind vorhanden.",
+      "gap": "Echter Provider-Restore mit unabhängiger Inventur, Versionsgleichlauf und kontrolliertem Folgewriter fehlt.",
+      "owner": "Betrieb",
+      "next": "Separaten kostenfreien Speicher und Restore-Rolle attestieren und den Abnahmeplan ausführen.",
+      "evidence": [
+        "I121"
+      ]
+    }
+  }
+}

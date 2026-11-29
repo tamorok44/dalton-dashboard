@@ -1,0 +1,56 @@
+{
+  "commit": "591c2a12cdae2b6fec3f800112495b322b2e81ad",
+  "scope": "technical acceptance on distinct, local Unix sockets, with synthetic fixtures",
+  "redis": {
+    "7": {
+      "engine": "7.0.15",
+      "node": "v22.23.5",
+      "suite": 173,
+      "device": "passed",
+      "historic": 124,
+      "unshortened": 17
+    },
+    "8": {
+      "engine": "8.0.2",
+      "node": "v26.13.1",
+      "suite": 173,
+      "device": "passed",
+      "historic": 124,
+      "unshortened": 17
+    }
+  },
+  "localBrowser": {
+    "chromium": {
+      "profiles": 4,
+      "passed": 4,
+      "pwa": "passed",
+      "cspViolations": 0
+    },
+    "webkit": {
+      "profiles": 4,
+      "passed": 4,
+      "pwa": "passed",
+      "cspViolations": 0
+    },
+    "firefox": {
+      "profiles": 3,
+      "passed": 3,
+      "pwa": "passed",
+      "cspViolations": 0,
+      "containerOnly": "Forkserver and internal subprocess sandboxes disabled inside outer Codex sandbox; nonlocal Mozilla network access disabled."
+    }
+  },
+  "nativeFixture": {
+    "macosUninstall": 5,
+    "macosAutostartInterruptedAndRetried": true,
+    "independentCompanionArchive": true,
+    "originalWindowsArtifactDownloadStatus": 403
+  },
+  "lazy": {
+    "case": "talent-catalog-refresh-initializes-hidden-doms",
+    "total": 8,
+    "visible": 1,
+    "hiddenBuilt": 0,
+    "hiddenMarkedMounted": 0
+  }
+}
