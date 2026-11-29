@@ -4,14 +4,13 @@ $ErrorActionPreference = 'Stop'
 $bridge = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'bridge'
 $root = Join-Path $env:RUNNER_TEMP ('dalton-gui-proof-' + [guid]::NewGuid().ToString('N'))
 $originalLocalAppData = $env:LOCALAPPDATA
-$script:Clipboard = $null
 $code = 'dalton-' + ('A' * 32)
 
 function Read-Host([string]$Prompt) {
   if ($Prompt -eq 'Auswahl') { return '1' }
   return ''
 }
-function Set-Clipboard([string]$Value) { $script:Clipboard = $Value }
+function Set-Clipboard([string]$Value) { $env:DALTON_WINDOWS_FIXTURE_CLIPBOARD = $Value }
 function New-Object([string]$TypeName, [string]$ComObject) {
   if ($ComObject) { throw 'The installer tried to create a shortcut without a confirmed command.' }
   Microsoft.PowerShell.Utility\New-Object -TypeName $TypeName
@@ -44,6 +43,7 @@ try {
   }
   $env:LOCALAPPDATA = Join-Path $root 'local app data'
   $env:DALTON_WINDOWS_FIXTURE_RECEIPT = Join-Path $root 'receipt.json'
+  Remove-Item Env:DALTON_WINDOWS_FIXTURE_CLIPBOARD -ErrorAction SilentlyContinue
   $package = Join-Path $root 'fixture package'
   $target = Join-Path $env:LOCALAPPDATA 'DaltonDashboardBridge'
   New-Item -ItemType Directory -Path $package, $target -Force | Out-Null
@@ -100,19 +100,20 @@ try {
 
   & $issue
   $issued = Read-Receipt
-  if (($issued.args -join ' ') -cne '--create-enroll chucky-dalton' -or $script:Clipboard -cne $code) {
+  if (($issued.args -join ' ') -cne '--create-enroll chucky-dalton' -or $env:DALTON_WINDOWS_FIXTURE_CLIPBOARD -cne $code) {
     throw 'The hub helper lost the exact argument or missed valid GUI stdout.'
   }
-  $script:Clipboard = $null
+  Remove-Item Env:DALTON_WINDOWS_FIXTURE_CLIPBOARD -ErrorAction SilentlyContinue
   $env:DALTON_WINDOWS_FIXTURE_DUPLICATE = '1'
   Expect-Failure { & $issue } 'kein eindeutiger Einrichtungscode'
   $null = Read-Receipt
-  if ($null -ne $script:Clipboard) { throw 'Ambiguous output was sent to the clipboard.' }
+  if ($null -ne $env:DALTON_WINDOWS_FIXTURE_CLIPBOARD) { throw 'Ambiguous output was sent to the clipboard.' }
 
   Write-Host 'Windows GUI: synchronous enroll, resume and deny-revoke, fenced ownership, exact arguments and unambiguous hub output: OK'
 } finally {
   $env:LOCALAPPDATA = $originalLocalAppData
   Remove-Item Env:DALTON_WINDOWS_FIXTURE_RECEIPT -ErrorAction SilentlyContinue
   Remove-Item Env:DALTON_WINDOWS_FIXTURE_DUPLICATE -ErrorAction SilentlyContinue
+  Remove-Item Env:DALTON_WINDOWS_FIXTURE_CLIPBOARD -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }
