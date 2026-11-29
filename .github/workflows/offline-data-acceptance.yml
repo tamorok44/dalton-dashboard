@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dalton-image"
-          printf '%s\n' "FROM redis:${REDIS_MAJOR}-bookworm" 'RUN apt-get update -qq && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*' > "$RUNNER_TEMP/dalton-image/Dockerfile"
+          printf '%s\n' "FROM redis:${REDIS_MAJOR}-bookworm" 'RUN apt-get update -qq && apt-get install -y --no-install-recommends git libatomic1 && rm -rf /var/lib/apt/lists/*' > "$RUNNER_TEMP/dalton-image/Dockerfile"
           docker build --tag dalton-offline-acceptance "$RUNNER_TEMP/dalton-image"
           docker image inspect dalton-offline-acceptance --format '{{.Id}}'
       - name: Run data, archive and restore gates without IP networking
@@ -74,7 +74,7 @@ jobs:
               node "$run/migration-gate.mjs" --self-test
               node "$run/../pr116-recheck-6a6275e/verify-restore-inventory.mjs" --self-test
               node "$run/provider-acceptance-smoke.mjs" /candidate
-            ' | tee "$RUNNER_TEMP/dalton-evidence/offline-acceptance.log"
+            ' 2>&1 | tee "$RUNNER_TEMP/dalton-evidence/offline-acceptance.log"
       - name: Archive isolated evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
