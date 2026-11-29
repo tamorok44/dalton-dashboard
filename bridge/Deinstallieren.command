@@ -37,7 +37,13 @@ if [[ -x "$TARGET" ]]; then
   fi
 fi
 
-launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
+SERVICE="gui/$(id -u)/de.dalton.dashboard.bridge"
+if [[ -e "$PLIST" || -d "$TARGET_DIR" ]] && ! launchctl bootout "$SERVICE" >/dev/null 2>&1; then
+  if STATUS="$(LC_ALL=C launchctl print "$SERVICE" 2>&1)" || [[ "$STATUS" != *"Could not find service"* ]]; then
+    echo "Autostart konnte nicht sicher beendet werden. Bitte Deinstallation erneut ausführen."
+    exit 1
+  fi
+fi
 rm -f "$PLIST"
 rm -rf "$TARGET_DIR"
 rm -f "$INSTALLED_UNINSTALL"

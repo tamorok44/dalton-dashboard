@@ -7,7 +7,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
-import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity} from './addon-sync.mjs';
+import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
 
 const execFileAsync=promisify(execFile);
 const VERSION='0.1.0-beta.1';
@@ -104,28 +104,32 @@ async function confirmedJson(response,operation){
 }
 const validDeviceToken=value=>typeof value==='string'&&/^ddv1_[A-Za-z0-9_-]{43}$/.test(value);
 const validScope=value=>value==='production'||value==='preview';
+const validBinding=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const codeDigest=code=>createHash('sha256').update(code).digest('hex');
 
 function deviceReference(config){
   if(!Object.hasOwn(config,'deviceToken'))return null;
-  if(typeof config.deviceToken!=='string'||!config.deviceToken||config.deviceScope!=null&&!validScope(config.deviceScope))
+  if(typeof config.deviceToken!=='string'||!config.deviceToken||config.deviceScope!=null&&!validScope(config.deviceScope)||
+    config.deviceBinding!=null&&!validBinding(config.deviceBinding))
     throw Error('Gespeicherter Gerätezugang ist beschädigt');
   const endpoint=secureBridgeEndpoint(config.endpoint??DEFAULT_ENDPOINT).href;
-  return {deviceToken:config.deviceToken,endpoint,deviceScope:config.deviceScope??null,
+  return {deviceToken:config.deviceToken,endpoint,deviceScope:config.deviceScope??null,deviceBinding:config.deviceBinding??null,
     previewShareUrl:config.previewShareUrl??null,characterName:config.characterName??null};
 }
 function sameDevice(left,right){
   if(!left||!right)return left===right;
   return left.deviceToken===right.deviceToken&&left.endpoint===right.endpoint&&
-    (!left.deviceScope||!right.deviceScope||left.deviceScope===right.deviceScope);
+    (!left.deviceScope||!right.deviceScope||left.deviceScope===right.deviceScope)&&
+    (!left.deviceBinding||!right.deviceBinding||left.deviceBinding===right.deviceBinding);
 }
 function candidate(journal){
   return {endpoint:journal.endpoint,previewShareUrl:journal.previewShareUrl,deviceToken:journal.proposedDeviceToken,
-    deviceScope:journal.pairing?.deviceScope??journal.deviceScope??null};
+    deviceScope:journal.pairing?.deviceScope??journal.deviceScope??null,
+    deviceBinding:journal.pairing?.deviceBinding??journal.deviceBinding??null};
 }
 function enrollmentIdentityMatches(current,journal){
   // A previous-version journal may accompany an already activated candidate.
-  return current&&current.deviceToken===journal.proposedDeviceToken&&current.endpoint===journal.endpoint&&
+  return current&&sameDevice(current,candidate(journal))&&
     (!journal.pairing||current.deviceScope===journal.pairing.deviceScope);
 }
 function journalReference(value){
@@ -160,6 +164,9 @@ function validatedEnrollment(record){
     throw Error('Ausstehende Einrichtung ist beschädigt');
   const endpoint=secureBridgeEndpoint(record.endpoint).href;
   if(record.deviceScope!=null&&!validScope(record.deviceScope))throw Error('Gespeicherte Kopplungsumgebung ist beschädigt');
+  if(record.deviceBinding!=null&&!validBinding(record.deviceBinding)||
+    record.pairing?.deviceBinding!=null&&!validBinding(record.pairing.deviceBinding))
+    throw Error('Gespeicherte Datenbankbindung ist beschädigt');
   const previous=journalReference(record.previous);
   const pairing=record.pairing;
   if(['retire','activate'].includes(record.phase)&&
@@ -193,37 +200,55 @@ async function deviceRequest(ref,body,operation,{override=null,auth=null}={}){
     method:'POST',redirect:'error',
     headers:{'Content-Type':'application/json','User-Agent':'DaltonDashboardBridge/'+VERSION,
       ...(cookie?{Cookie:cookie}:{}),...(auth?{Authorization:'Device '+auth}:{})},
-    body:JSON.stringify({...body,...(ref.deviceScope?{expectedScope:ref.deviceScope}:{})}),
+    body:JSON.stringify({...body,...(ref.deviceScope?{expectedScope:ref.deviceScope}:{}),
+      ...(ref.deviceBinding?{expectedBinding:ref.deviceBinding}:{})}),
     signal:AbortSignal.timeout(15000)
   });
   const result=await confirmedJson(response,operation);
   if(ref.deviceScope&&result&&result.scope!==ref.deviceScope)throw Error('Geräteumgebung wurde nicht eindeutig bestätigt');
+  if(ref.deviceBinding&&result&&result.binding!==ref.deviceBinding)throw Error('Datenbankbindung wurde nicht eindeutig bestätigt');
   return result;
 }
 async function readEnrollmentScope(journal,override,existing=false){
   const request=existing?{action:'inspect',code:journal.code,proposedDeviceToken:journal.proposedDeviceToken}:{action:'scope'};
   const body=await deviceRequest(candidate(journal),request,'Umgebungsprüfung',{override});
-  if(!validScope(body?.scope))throw Error('Kopplungsumgebung wurde nicht eindeutig bestätigt');
-  return body.scope;
+  if(!validScope(body?.scope)||!validBinding(body.binding))throw Error('Kopplungsumgebung wurde nicht eindeutig bestätigt');
+  return {...journal,deviceScope:body.scope,deviceBinding:body.binding,
+    ...(existing&&body.legacyCleanupOnly===true?{legacyCleanupOnly:true}:{})};
 }
 async function bindDeviceScope(ref,override){
-  if(!ref||ref.deviceScope)return ref;
+  if(!ref||ref.deviceScope&&ref.deviceBinding)return ref;
   const body=await deviceRequest(ref,{action:'locate'},'Umgebungsprüfung',{override,auth:ref.deviceToken});
-  if(!validScope(body?.scope))throw Error('Umgebung des alten Gerätezugangs wurde nicht eindeutig bestätigt');
-  return {...ref,deviceScope:body.scope};
+  if(!validScope(body?.scope)||!validBinding(body.binding))throw Error('Umgebung des alten Gerätezugangs wurde nicht eindeutig bestätigt');
+  return {...ref,deviceScope:body.scope,deviceBinding:body.binding};
+}
+async function confirmInstalledDevice(config,current,override){
+  if(!current||!validDeviceToken(current.deviceToken)||!TRUSTED_SLUGS.has(config.characterSlug))
+    throw Error('Keine bestätigte Kopplung für das Update vorhanden');
+  requireKnownOrigin(override,[current]);
+  const body=await deviceRequest(current,{action:'verify'},'Prüfung der bestehenden Kopplung',{
+    override,auth:current.deviceToken
+  });
+  if(!validScope(body?.scope)||!validBinding(body.binding)||typeof body.deviceId!=='string'||!body.deviceId||
+    config.deviceId!=null&&body.deviceId!==config.deviceId||body.characterSlug!==config.characterSlug)
+    throw Error('Vorhandene Kopplung wurde nicht eindeutig bestätigt');
+  assertConfigDevice(current,deviceReference(await loadConfig()));
+  if(!current.deviceScope||!current.deviceBinding||!config.deviceId)
+    await saveConfig({...config,deviceScope:body.scope,deviceBinding:body.binding,deviceId:body.deviceId});
 }
 async function claimDevice(journal,override){
   const body=await deviceRequest(candidate(journal),{
     code:journal.code,character:journal.character,proposedDeviceToken:journal.proposedDeviceToken,
     ...(journal.pairing?{action:'confirm',expectedDeviceId:journal.pairing.deviceId}:{})
   },'Einrichtung',{override});
-  if(!body||body.deviceToken!==journal.proposedDeviceToken||!validScope(body.scope)||
+  if(!body||body.deviceToken!==journal.proposedDeviceToken||!validScope(body.scope)||!validBinding(body.binding)||
     typeof body.deviceId!=='string'||!body.deviceId||!TRUSTED_SLUGS.has(body.characterSlug)||
     normalizedName(body.characterName)!==body.characterSlug.replace('-',' ')||
     journal.character&&body.characterSlug!==journal.character||
     journal.pairing&&body.deviceId!==journal.pairing.deviceId)
     throw Error('Ungültige Kopplungsantwort; lokale Kopplung bleibt erhalten');
-  return {deviceId:body.deviceId,deviceScope:body.scope,characterSlug:body.characterSlug,characterName:body.characterName};
+  return {deviceId:body.deviceId,deviceScope:body.scope,deviceBinding:body.binding,
+    characterSlug:body.characterSlug,characterName:body.characterName};
 }
 async function retireDevice(ref,override){
   const body=await deviceRequest(ref,{action:'revoke'},'Widerruf',{override,auth:ref.deviceToken});
@@ -231,6 +256,10 @@ async function retireDevice(ref,override){
     throw Error('Widerruf nicht eindeutig bestätigt; lokale Kopplung bleibt erhalten');
 }
 async function cancelCandidate(journal,override){
+  if(journal.legacyCleanupOnly===true){
+    await retireDevice(candidate(journal),override);
+    return;
+  }
   const body=await deviceRequest(candidate(journal),{
     action:'cancel',code:journal.code,proposedDeviceToken:journal.proposedDeviceToken
   },'Abbruch der Einrichtung',{override});
@@ -260,7 +289,7 @@ async function enrollDeviceLocked(endpoint,code,character=null,previewShareUrl=n
   }else{
     journal={kind:'enroll',phase:'claim',code,endpoint,character:requested,previewShareUrl:previewShareUrl??null,
       proposedDeviceToken:'ddv1_'+randomBytes(32).toString('base64url'),previous:current};
-    journal.deviceScope=await readEnrollmentScope(journal);
+    journal=await readEnrollmentScope(journal);
     assertConfigDevice(current,deviceReference(await loadConfig()));
     await saveJournal(journal);
   }
@@ -271,9 +300,14 @@ async function completeEnrollment(config,current,journal,override){
     throw Error('Ein Widerruf oder Abbruch ist offen. Bitte den begonnenen Vorgang abschließen.');
   requireKnownOrigin(override,[candidate(journal),journal.previous]);
   if(!enrollmentIdentityMatches(current,journal))assertConfigDevice(journal.previous,current);
+  if(!candidate(journal).deviceBinding){
+    journal=await readEnrollmentScope(journal,override,true);
+    await saveJournal(journal);
+  }
+  if(journal.legacyCleanupOnly===true)throw Error('Alter Kopplungsbeleg ist abgelaufen. Bitte Einrichtung abbrechen und einen neuen Code verwenden.');
   const pairing=await claimDevice(journal,override);
   assertConfigDevice(current,deviceReference(await loadConfig()));
-  if(journal.phase==='claim'){
+  if(journal.phase==='claim'||journal.phase==='retire'&&journal.previous&&!journal.previous.deviceBinding){
     // A cancellation can preserve the previous credential only before this point.
     const previous=await bindDeviceScope(journal.previous,override);
     assertConfigDevice(current,deviceReference(await loadConfig()));
@@ -302,7 +336,7 @@ async function cancelPendingEnrollment(config,override){
     throw Error('Ablösung oder Widerruf wurde begonnen. Bitte fortsetzen oder alle Zugänge widerrufen.');
   assertConfigDevice(journal.previous,current);
   requireKnownOrigin(override,[candidate(journal)]);
-  if(!candidate(journal).deviceScope)journal={...journal,deviceScope:await readEnrollmentScope(journal,override,true)};
+  if(!candidate(journal).deviceBinding)journal=await readEnrollmentScope(journal,override,true);
   await saveJournal({...journal,phase:'cancel'});
   await cancelCandidate(journal,override);
   assertConfigDevice(current,deviceReference(await loadConfig()));
@@ -326,8 +360,14 @@ async function revokeDeviceLocked(config,override){
   const refs=[installed,enrollment?.previous,enrollment&&candidate(enrollment)].filter(Boolean);
   requireKnownOrigin(override,refs);
   if(current&&!refs.some(ref=>sameDevice(ref,current)))throw Error('Lokale Kopplung wurde inzwischen geändert');
-  if(enrollment&&!candidate(enrollment).deviceScope)
-    enrollment={...enrollment,deviceScope:await readEnrollmentScope(enrollment,override,true)};
+  if(enrollment&&!candidate(enrollment).deviceBinding)
+    enrollment=await readEnrollmentScope(enrollment,override,true);
+  // A retirement may have committed before its reply arrived. The journal
+  // then has the scope proof even though the legacy config is still unscoped.
+  if(installed&&!installed.deviceBinding){
+    const confirmed=refs.find(ref=>ref.deviceScope&&ref.deviceBinding&&sameDevice(ref,installed));
+    if(confirmed)installed={...installed,deviceScope:confirmed.deviceScope,deviceBinding:confirmed.deviceBinding};
+  }
   installed=await bindDeviceScope(installed,override);
   if(enrollment?.previous)enrollment={...enrollment,previous:sameDevice(installed,enrollment.previous)
     ?installed:await bindDeviceScope(enrollment.previous,override)};
@@ -339,7 +379,7 @@ async function revokeDeviceLocked(config,override){
   const retired=new Set();
   for(const ref of [installed,enrollment?.previous]){
     if(!ref)continue;
-    const identity=JSON.stringify([ref.endpoint,ref.deviceScope,ref.deviceToken]);
+    const identity=JSON.stringify([ref.endpoint,ref.deviceScope,ref.deviceBinding,ref.deviceToken]);
     if(retired.has(identity))continue;
     await retireDevice(ref,override);
     retired.add(identity);
@@ -351,6 +391,7 @@ async function revokeDeviceLocked(config,override){
     delete clean.enrollmentDigest;
     delete clean.deviceId;
     delete clean.deviceScope;
+    delete clean.deviceBinding;
     await saveConfig(clean);
   }
   await removeJournal();
@@ -621,6 +662,7 @@ async function readCharacterRecord(file){
   });
 }
 export function relayCharDbsFromGlobalDb(globalDb){
+  assertSupportedSavedVariablesVersion(globalDb);
   const inbox=globalDb?.relayInbox;
   if(!inbox||typeof inbox!=='object'||Array.isArray(inbox))return [];
   return Object.entries(inbox)
@@ -655,9 +697,15 @@ async function readRelayRecords(file){
 }
 async function readRecords(sources){
   const records=[];
-  const local=await readCharacterRecord(sources.characterFile);
-  if(local)records.push(local);
-  records.push(...await readRelayRecords(sources.relayFile));
+  const errors=[];
+  try{
+    const local=await readCharacterRecord(sources.characterFile);
+    if(local)records.push(local);
+  }catch(error){errors.push(error)}
+  try{records.push(...await readRelayRecords(sources.relayFile))}
+  catch(error){errors.push(error)}
+  if(!records.length&&errors.length)throw errors[0];
+  for(const error of errors)console.error('SavedVariables-Quelle übersprungen: '+String(error.message||error).slice(0,180));
   return records;
 }
 export function previewCookieFromSetCookie(values=[]){
@@ -722,8 +770,10 @@ export async function main(argv=process.argv.slice(2),{readConfig=loadConfig}={}
       const current=deviceReference(config);
       const journal=await loadDeviceJournal(current);
       if(options.finishInstall){
-        if(!current||!config.deviceId||!config.enrollmentDigest||
-          (journal&&(journal.kind!=='enroll'||journal.phase!=='activate'||!enrollmentIdentityMatches(current,journal))))
+        if(!current?.deviceScope||!current.deviceBinding||!config.deviceId||
+          (journal&&(journal.kind!=='enroll'||journal.phase!=='activate'||!enrollmentIdentityMatches(current,journal)||
+            config.deviceId!==journal.pairing.deviceId||config.characterSlug!==journal.pairing.characterSlug||
+            config.enrollmentDigest!==codeDigest(journal.code))))
           throw Error('Kopplung für die Installation ist nicht bestätigt');
         if(journal)await removeJournal();
         return;
@@ -742,7 +792,13 @@ export async function main(argv=process.argv.slice(2),{readConfig=loadConfig}={}
         return;
       }
       if(options.resumeEnrollment){
-        if(!journal)throw Error('Keine offene Einrichtung vorhanden');
+        if(!journal){
+          if(!process.env.DALTON_BRIDGE_INSTALL_LOCK||process.env.DALTON_BRIDGE_KEEP_ENROLLMENT!=='1')
+            throw Error('Keine offene Einrichtung vorhanden');
+          await confirmInstalledDevice(config,current,override);
+          console.log('Bestehende Kopplung bestätigt.');
+          return;
+        }
         reportEnrollment(await completeEnrollment(config,current,journal,override));
         return;
       }
@@ -764,6 +820,14 @@ export async function main(argv=process.argv.slice(2),{readConfig=loadConfig}={}
   }
   const auth=options.dryRun?null:bridgeAuthorization(config,target.endpoint);
   if(!options.dryRun&&!auth)throw Error('Bridge ist noch nicht eingerichtet');
+  const startupNonce=process.env.DALTON_BRIDGE_STARTUP_NONCE;
+  if(options.watch&&!options.dryRun&&/^[a-f0-9]{32}$/i.test(startupNonce??'')){
+    const device=deviceReference(config);
+    if(!device?.deviceScope||!device.deviceBinding||!validDeviceToken(device.deviceToken))
+      throw Error('Gespeicherte Kopplung für den Autostart ist unvollständig');
+    assertStoredDeviceOrigin(config,target.endpoint);
+    await fs.writeFile(join(dirname(configFile()),'.startup-'+startupNonce),'ready\n',{flag:'wx',mode:0o600});
+  }
   const sources=await resolveSourcesWithRetry(options.file,options.watch,{characterName:config.deviceToken?config.characterName:null});
   if(sources.characterFile)console.log('Eigener Charakter: '+sources.characterFile);
   if(sources.relayFile)console.log('Relay-Postfach: '+sources.relayFile);

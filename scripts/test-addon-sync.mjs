@@ -391,26 +391,26 @@ try{
       "globalThis.fetch=async(url,options)=>{",
       " if(String(url)!=='https://bridge-race.invalid/api/addon-device-enroll')throw Error('Unexpected network destination');",
       " const body=JSON.parse(options.body);",
-      " if(body.action==='scope')return Response.json({scope:'production'});",
-      " if(body.action==='locate')return Response.json({scope:'production'});",
+      " if(body.action==='scope')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'});",
+      " if(body.action==='locate')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'});",
       " if(body.action==='revoke'){",
       "  if(options.headers.Authorization!=='Device ddv1_"+"A".repeat(43)+"')throw Error('Wrong old credential');",
       "  await appendFile(join(root,'traffic'),'revoke\\n');",
       "  if(process.env.REVOKE_RESPONSE==='html')return new Response('<html>OK</html>',{status:200,headers:{'content-type':'text/html'}});",
       "  if(process.env.REVOKE_RESPONSE==='empty')return new Response(null,{status:204});",
-      "  if(process.env.REVOKE_RESPONSE==='negative')return Response.json({scope:'production',revoked:false,alreadyRevoked:false});",
-      "  if(process.env.REVOKE_RESPONSE==='ambiguous')return Response.json({scope:'production',revoked:true,alreadyRevoked:true});",
-      "  if(process.env.REVOKE_RESPONSE==='partial')return Response.json({scope:'production',revoked:true});",
-      "  if(process.env.REVOKE_RESPONSE==='string')return Response.json({scope:'production',revoked:'true',alreadyRevoked:false});",
-      "  if(process.env.REVOKE_RESPONSE==='error')return Response.json({scope:'production',revoked:true,alreadyRevoked:false,error:'failure'});",
-      "  if(process.env.REVOKE_RESPONSE==='already')return Response.json({scope:'production',revoked:false,alreadyRevoked:true});",
+      "  if(process.env.REVOKE_RESPONSE==='negative')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:false,alreadyRevoked:false});",
+      "  if(process.env.REVOKE_RESPONSE==='ambiguous')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:true,alreadyRevoked:true});",
+      "  if(process.env.REVOKE_RESPONSE==='partial')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:true});",
+      "  if(process.env.REVOKE_RESPONSE==='string')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:'true',alreadyRevoked:false});",
+      "  if(process.env.REVOKE_RESPONSE==='error')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:true,alreadyRevoked:false,error:'failure'});",
+      "  if(process.env.REVOKE_RESPONSE==='already')return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:false,alreadyRevoked:true});",
       "  await writeFile(join(root,'entered'),'yes');",
-      "  for(let i=0;i<400;i++){try{await access(join(root,'release'));return Response.json({scope:'production',revoked:true,alreadyRevoked:false});}catch{}await delay(25);}",
+      "  for(let i=0;i<400;i++){try{await access(join(root,'release'));return Response.json({scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',revoked:true,alreadyRevoked:false});}catch{}await delay(25);}",
       "  throw Error('Fixture timeout');",
       " }",
       " await appendFile(join(root,'traffic'),'enroll\\n');",
       " if(process.env.ENROLL_RESPONSE==='lost')throw Error('Fixture: enrollment response lost');",
-      " return Response.json({deviceToken:body.proposedDeviceToken,deviceId:'synthetic-id',scope:'production',characterSlug:'cole-dalton',characterName:'Cole Dalton'});",
+      " return Response.json({deviceToken:body.proposedDeviceToken,deviceId:'synthetic-id',scope:'production',binding:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',characterSlug:'cole-dalton',characterName:'Cole Dalton'});",
       "};"
     ].join('\n'));
     const originalConfig=await readFile(file,'utf8');
@@ -456,6 +456,18 @@ try{
     assert.ok(!Object.hasOwn(final,'revokedAt'));
     await assert.rejects(readFile(pendingFile),{code:'ENOENT'});
     assert.equal(await readFile(traffic,'utf8'),'revoke\nenroll\nenroll\n');
+    env.DALTON_BRIDGE_STARTUP_NONCE='a'.repeat(32);
+    const startupReceipt=join(dir,'.startup-'+env.DALTON_BRIDGE_STARTUP_NONCE);
+    await writeFile(file,originalConfig);
+    assert.equal((await run(['--watch'])).code,1);
+    await assert.rejects(readFile(startupReceipt),{code:'ENOENT'});
+    await writeFile(file,JSON.stringify(final));
+    const watcherDone=run(['--watch']);
+    await waitFile(startupReceipt);
+    assert.equal(await readFile(startupReceipt,'utf8'),'ready\n');
+    children.at(-1).kill();
+    await watcherDone;
+    delete env.DALTON_BRIDGE_STARTUP_NONCE;
     const installLock=dir+'.mutation.lock',owner='e'.repeat(32);
     await mkdir(installLock);
     await writeFile(join(installLock,'owner'),owner);

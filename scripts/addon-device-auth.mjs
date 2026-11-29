@@ -62,10 +62,16 @@ export async function identifyPendingEnrollment(code,token){
   const raw=await redis(['GET',inviteKey(code)]);
   if(raw!==null){
     const marker=JSON.parse(raw);
-    if(marker?.consumed===true)return !marker.deviceDigest||marker.deviceDigest===sha(token);
-    return marker?.schemaVersion===2&&isTrustedCharacterSlug(marker.characterSlug);
+    if(marker?.consumed!==true)
+      return marker?.schemaVersion===2&&isTrustedCharacterSlug(marker.characterSlug)?'invitation':null;
+    if(marker.deviceDigest)return marker.deviceDigest===sha(token)?'invitation':null;
   }
-  return (await authorizeDeviceToken(token))?.invitationDigest===sha(code);
+  const device=await authorizeDeviceToken(token);
+  if(device?.invitationDigest===sha(code))return raw===null?'invitation':'legacy-cleanup';
+  // Older servers did not store an invitation digest. Possession of the
+  // exact active device token allows self-revocation, never renewed pairing.
+  if(device?.deviceId&&!Object.hasOwn(device,'invitationDigest'))return 'legacy-cleanup';
+  return raw!==null&&!device?'invitation':null;
 }
 export async function confirmDeviceEnrollment(code,{expectedCharacter,proposedDeviceToken,expectedDeviceId}){
   if(!configured())throw new Error('Redis-Datenbank nicht konfiguriert');

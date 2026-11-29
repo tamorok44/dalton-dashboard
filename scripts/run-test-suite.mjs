@@ -10,6 +10,7 @@ const phases=[
     "label": "01 – Stammdaten und Architektur",
     "files": [
       "scripts/test-architecture-contract.mjs",
+      "scripts/test-product-release.mjs",
       "scripts/test-game-catalog.mjs",
       "scripts/test-player-terminology.mjs",
       "scripts/test-game-language.mjs",

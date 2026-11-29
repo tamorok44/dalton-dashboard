@@ -14,7 +14,7 @@ if [[ ! -f "$SOURCE" ]]; then
   exit 1
 fi
 
-printf "Einrichtungscode (leer lassen, um eine offene Installation fortzusetzen): "
+printf "Einrichtungscode (leer lassen für Wiederaufnahme oder Update): "
 read -r CODE
 
 TARGET_DIR="$HOME/Library/Application Support/DaltonDashboardBridge"
@@ -31,7 +31,9 @@ if ! (umask 077; mkdir "$LOCK"); then
   exit 1
 fi
 STAGED="$TARGET_DIR/.bridge-install"
-trap 'rm -f "$STAGED" "$LOCK/owner"; rmdir "$LOCK"' EXIT
+PREVIOUS="$TARGET_DIR/.bridge-previous-$$"
+PLIST_STAGE="$PLIST.install-$$"
+trap 'rm -f "$STAGED" "$PREVIOUS" "$PLIST_STAGE" "$LOCK/owner"; rmdir "$LOCK"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
@@ -40,17 +42,24 @@ mkdir -p "$TARGET_DIR"
 cp "$SOURCE" "$STAGED"
 chmod 700 "$STAGED"
 xattr -d com.apple.quarantine "$STAGED" >/dev/null 2>&1 || true
-if [[ -n "$CODE" ]]; then
-  DALTON_BRIDGE_INSTALL_LOCK="$OWNER" DALTON_BRIDGE_KEEP_ENROLLMENT=1 "$STAGED" --enroll "$CODE"
-else
-  DALTON_BRIDGE_INSTALL_LOCK="$OWNER" DALTON_BRIDGE_KEEP_ENROLLMENT=1 "$STAGED" --resume-enrollment
-fi
+STATE="$TARGET_DIR/config.json"
+JOURNAL="$TARGET_DIR/pending-enrollment.json"
+state_digest() { if [[ -e "$STATE" ]]; then shasum -a 256 < "$STATE"; fi; }
+UNCHANGED_CONFIG="$(state_digest)"
+if [[ -f "$TARGET" && ! -e "$JOURNAL" ]]; then cp -p "$TARGET" "$PREVIOUS"; fi
 mv -f "$STAGED" "$TARGET"
 if [[ -f "$UNINSTALL_SOURCE" ]]; then
   cp "$UNINSTALL_SOURCE" "$UNINSTALL_TARGET"
   chmod 700 "$UNINSTALL_TARGET"
 fi
 xattr -d com.apple.quarantine "$UNINSTALL_TARGET" >/dev/null 2>&1 || true
+if [[ -n "$CODE" ]]; then SETUP=(--enroll "$CODE"); else SETUP=(--resume-enrollment); fi
+if ! DALTON_BRIDGE_INSTALL_LOCK="$OWNER" DALTON_BRIDGE_KEEP_ENROLLMENT=1 "$TARGET" "${SETUP[@]}"; then
+  if [[ -f "$PREVIOUS" && ! -e "$JOURNAL" && "$(state_digest)" == "$UNCHANGED_CONFIG" ]]; then
+    mv -f "$PREVIOUS" "$TARGET"
+  fi
+  exit 1
+fi
 
 if grep -q '"characterSlug": "cole-dalton"' "$TARGET_DIR/config.json" 2>/dev/null && [[ -f "$ENROLL_HELPER_SOURCE" ]]; then
   cp "$ENROLL_HELPER_SOURCE" "$ENROLL_HELPER_TARGET"
@@ -60,7 +69,10 @@ else
   rm -f "$ENROLL_HELPER_TARGET"
 fi
 
-cat > "$PLIST" <<EOF
+xml_string() {
+  printf '%s' "$1" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+cat > "$PLIST_STAGE" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -68,17 +80,19 @@ cat > "$PLIST" <<EOF
   <key>Label</key><string>de.dalton.dashboard.bridge</string>
   <key>ProgramArguments</key>
   <array>
-    <string>$TARGET</string>
+    <string>$(xml_string "$TARGET")</string>
     <string>--watch</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>$TARGET_DIR/bridge.log</string>
-  <key>StandardErrorPath</key><string>$TARGET_DIR/bridge-error.log</string>
+  <key>StandardOutPath</key><string>$(xml_string "$TARGET_DIR/bridge.log")</string>
+  <key>StandardErrorPath</key><string>$(xml_string "$TARGET_DIR/bridge-error.log")</string>
 </dict>
 </plist>
 EOF
+plutil -lint "$PLIST_STAGE"
+mv -f "$PLIST_STAGE" "$PLIST"
 
 launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"

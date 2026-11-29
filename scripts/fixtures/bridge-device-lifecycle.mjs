@@ -17,6 +17,7 @@ const preview='https://preview-bridge.invalid';
 const syncEndpoint=origin=>origin+'/api/addon-sync';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const inviteKey=(code,scope='production')=>'dalton-dashboard:addon-device:v1:'+scope+':invite:'+digest(code);
+const tokenKey=token=>'dalton-dashboard:addon-device:v1:production:token:'+digest(token);
 const client=fileURLToPath(new URL('../dalton-sync-client.mjs',import.meta.url));
 
 async function call(handler,headers,body){
@@ -36,7 +37,7 @@ export async function verifyBridgeDeviceLifecycle({admin,restrict}){
   const stateDir=join(root,'dalton-dashboard-bridge'),journalFile=join(stateDir,'pending-enrollment.json');
   const configFile=join(stateDir,'config.json'),lock=stateDir+'.mutation.lock';
   const socket=join(root,'fixture.sock');
-  let intercept=null,scopeMismatch=false,serverError;
+  let intercept=null,scopeMismatch=false,bindingMismatch=false,serverError;
   const calls=[];
   const originalFetch=globalThis.fetch;
   const overrides={
@@ -63,8 +64,13 @@ export async function verifyBridgeDeviceLifecycle({admin,restrict}){
       assert.ok([production,preview].includes(origin));
       const action=body.action??'enroll';
       calls.push({action,origin,authorization:req.headers.authorization});
-      const result=await inScope(origin===production&&!scopeMismatch?'production':'preview',
-        ()=>call(enrollmentAPI,req.headers,body));
+      const oldRedisUrl=process.env.KV_REST_API_URL;
+      if(bindingMismatch)process.env.KV_REST_API_URL='https://unrelated-redis-device-test.invalid';
+      let result;
+      try{
+        result=await inScope(origin===production&&!scopeMismatch?'production':'preview',
+          ()=>call(enrollmentAPI,req.headers,body));
+      }finally{process.env.KV_REST_API_URL=oldRedisUrl;}
       if(intercept&&await intercept({action,origin,result,req})){req.socket.destroy();return;}
       res.writeHead(result.statusCode,{'Content-Type':'application/json'});
       res.end(JSON.stringify(result.value));
@@ -179,6 +185,9 @@ globalThis.fetch=async(url,options)=>{
     }),{mode:0o600});
     intercept=null;
     scopeMismatch=true;
+    const beforeLegacyResume=calls.length;
+    assert.match(await run(['--resume-enrollment'],{ok:false}),/HTTP 409/);
+    assert.deepEqual(calls.slice(beforeLegacyResume).map(call=>call.action),['inspect']);
     assert.match(await run(['--cancel-enrollment'],{ok:false}),/HTTP 409/);
     assert.ok(await active(legacyPending.proposedDeviceToken));
     scopeMismatch=false;
@@ -190,10 +199,18 @@ globalThis.fetch=async(url,options)=>{
     await sync(first,{status:401});
     await sync(sameCharacterReplacement);
     await sync(unrelated);
+    bindingMismatch=true;
+    assert.match(await run(['--revoke-device'],{ok:false}),/HTTP 409/);
+    bindingMismatch=false;
+    assert.equal((await config()).deviceToken,sameCharacterReplacement);
+    assert.equal((await journal()).kind,'revoke');
+    assert.ok(await active(sameCharacterReplacement));
+    await rm(journalFile); // Keep this synthetic device for the subsequent upgrade matrix.
 
     const replacement=await invite('production','viola-dalton');
     const legacyConfig=await config();
     delete legacyConfig.deviceScope; // supported config from the previous bridge
+    delete legacyConfig.deviceBinding;
     await writeFile(configFile,JSON.stringify(legacyConfig),{mode:0o600});
     const entered=latch(),release=latch();
     try{
@@ -270,6 +287,21 @@ globalThis.fetch=async(url,options)=>{
     assert.equal((await config()).deviceToken,nativeToken);
     await run(['--finish-install'],{env});
     await assert.rejects(journal(),{code:'ENOENT'});
+    const historical=await config();
+    const originalDeviceId=historical.deviceId;
+    const originalBinding=historical.deviceBinding;
+    delete historical.deviceId;
+    delete historical.deviceScope;
+    delete historical.deviceBinding;
+    delete historical.enrollmentDigest;
+    await writeFile(configFile,JSON.stringify(historical),{mode:0o600});
+    const beforeUpdate=calls.length;
+    await run(['--resume-enrollment'],{env});
+    assert.equal((await config()).deviceToken,nativeToken);
+    assert.equal((await config()).deviceId,originalDeviceId);
+    assert.equal((await config()).deviceBinding,originalBinding);
+    assert.deepEqual(calls.slice(beforeUpdate).map(call=>call.action),['verify']);
+    await run(['--finish-install'],{env});
     await rm(lock,{recursive:true});
 
     const pending=await invite();
@@ -286,6 +318,56 @@ globalThis.fetch=async(url,options)=>{
     await run(['--revoke-device']);
     await sync(nativeToken,{status:401});
     await sync(pendingToken,{status:401});
+    await sync(unrelated);
+    await assert.rejects(journal(),{code:'ENOENT'});
+
+    // Historical devices had neither an invitation digest nor a scoped local
+    // record. After a lost claim response they can be cleaned up, never reclaimed.
+    for(const expired of [false,true]){
+      const legacy=await invite();
+      intercept=({action})=>action==='enroll';
+      await run(enroll(legacy),{ok:false});
+      intercept=null;
+      const oldJournal=await journal(),token=oldJournal.proposedDeviceToken;
+      const oldRecord=await active(token);
+      delete oldRecord.invitationDigest;
+      await admin('SET',tokenKey(token),JSON.stringify(oldRecord));
+      if(expired)await admin('DEL',inviteKey(legacy.code));
+      else await admin('SET',inviteKey(legacy.code),JSON.stringify({consumed:true}),'EX',300);
+      await writeFile(journalFile,JSON.stringify({code:oldJournal.code,endpoint:oldJournal.endpoint,
+        character:oldJournal.character,previewShareUrl:oldJournal.previewShareUrl,proposedDeviceToken:token}),{mode:0o600});
+      assert.match(await run(['--resume-enrollment'],{ok:false}),/Kopplungsbeleg/);
+      assert.equal((await journal()).legacyCleanupOnly,true);
+      intercept=({action,result})=>action==='revoke'&&result.statusCode===200;
+      await run(['--cancel-enrollment'],{ok:false});
+      assert.equal((await journal()).phase,'cancel');
+      intercept=null;
+      await run(['--cancel-enrollment']);
+      await sync(token,{status:401});
+      await assert.rejects(journal(),{code:'ENOENT'});
+    }
+
+    // An old config lacked scope. After retirement commits, the config can
+    // no longer be located server-side, but the journal still has its proof.
+    await run(enroll(await invite()));
+    const unscoped=await config();
+    const retiredToken=unscoped.deviceToken;
+    delete unscoped.deviceScope;
+    delete unscoped.deviceBinding;
+    await writeFile(configFile,JSON.stringify(unscoped),{mode:0o600});
+    intercept=({action,result})=>action==='revoke'&&result.statusCode===200;
+    await run(enroll(await invite()),{ok:false});
+    intercept=null;
+    const lostRetirement=await journal();
+    assert.equal(lostRetirement.phase,'retire');
+    assert.equal(lostRetirement.previous.deviceScope,'production');
+    assert.equal(await active(retiredToken),null);
+    assert.ok(await active(lostRetirement.proposedDeviceToken));
+    const beforeUninstall=calls.length;
+    await run(['--revoke-device']);
+    assert.ok(!calls.slice(beforeUninstall).some(call=>call.action==='locate'));
+    await sync(retiredToken,{status:401});
+    await sync(lostRetirement.proposedDeviceToken,{status:401});
     await sync(unrelated);
     await assert.rejects(journal(),{code:'ENOENT'});
     console.log('Bridge / real Redis: first claim, TTL and reply loss, scope mismatch, cancel retry, competing process, replacement, character and scope change, ACL/file failures, SIGKILL, installer continuation, revoke of pending and active, independent device preserved: OK');

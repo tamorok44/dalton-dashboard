@@ -1,4 +1,6 @@
 import {preferredForeverZoneName} from './player-terminology.mjs';
+export const SAVED_VARIABLES_SCHEMA_VERSION=1;
+const SYNC_PAYLOAD_SCHEMA_VERSION=1;
 const SAFE_SECTION_NAMES=Object.freeze([
   'character',
   'spellbook',
@@ -30,8 +32,14 @@ function epochIso(value){
 }
 function cloneSafe(value){return JSON.parse(JSON.stringify(value??null))}
 
+export function assertSupportedSavedVariablesVersion(db){
+  if(db&&Object.hasOwn(db,'schemaVersion')&&db.schemaVersion!==SAVED_VARIABLES_SCHEMA_VERSION)
+    throw new Error('Nicht unterstützte SavedVariables-Version');
+}
+
 export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
   const db=object(charDb);
+  assertSupportedSavedVariablesVersion(db);
   const sections={};
   for(const name of SAFE_SECTION_NAMES){
     if(db[name]!==undefined)sections[name]=cloneSafe(db[name]);
@@ -42,7 +50,7 @@ export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
   }
   const meta=object(db.meta);
   return {
-    schemaVersion:1,
+    schemaVersion:SYNC_PAYLOAD_SCHEMA_VERSION,
     syncId:text(syncId,128),
     client:{transport:'dalton-sync-companion',transportVersion:'0.1.0-beta.1'},
     addon:{
@@ -88,7 +96,8 @@ export function addonSyncContentIdentity(payload){
 
 export function normalizeAddonSyncPayload(raw){
   const input=object(raw);
-  if(Number(input.schemaVersion)!==1)throw new Error('Nicht unterstützte Addon-Sync-Version');
+  if(input.schemaVersion!==SYNC_PAYLOAD_SCHEMA_VERSION&&input.schemaVersion!==String(SYNC_PAYLOAD_SCHEMA_VERSION))
+    throw new Error('Nicht unterstützte Addon-Sync-Version');
   const incoming=object(input.sections);
   for(const forbidden of ['economy','inventory']){
     if(Object.prototype.hasOwnProperty.call(incoming,forbidden)){
@@ -104,7 +113,7 @@ export function normalizeAddonSyncPayload(raw){
       locale:input.addon?.locale,
       lastUpdatedAt:input.addon?.lastUpdatedAt
     },
-    ...incoming
+    ...Object.fromEntries(SAFE_SECTION_NAMES.filter(name=>Object.hasOwn(incoming,name)).map(name=>[name,incoming[name]]))
   },{syncId:input.syncId});
   payload.client={
     transport:text(input.client?.transport,80)||'dalton-sync-companion',

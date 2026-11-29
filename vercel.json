@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "audit-remediation/p0-20261126": false
+    }
+  },
   "regions": ["fra1"],
   "headers": [
     {

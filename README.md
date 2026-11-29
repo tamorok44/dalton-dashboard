@@ -95,3 +95,5 @@ Geheimnisse gehören ausschließlich in Vercel-Umgebungsvariablen und niemals in
 ## Entwicklung
 
 `npm test` prüft Syntax, Parser, UI, Blizzard-Datenformate, Persistenz, Historisierung und das Pet-Regelwerk einschließlich Evidenzklassen, Trainingspunktkosten, Buildwechseln, neuen Pet-Hotfixes, Quellenausfällen, Regelversionswechseln und Fail-closed-Verhalten.
+
+Produktversionen, unterstützte Alt-/Neukombinationen und die Freigabereihenfolge stehen im [Release-Vertrag](docs/releases/README.md).

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- Das Ingame-Relay behält Änderungen, die während einer Übertragung entstehen, und erkennt Bestätigungen nur für den passenden Versand.
+- Wiederholungen bei anhaltender Drosselung und gleichzeitig offene Empfangsvorgänge sind begrenzt. Übertragungsformat und zulässige Datendomänen bleiben erhalten.
+
 ## 0.1.0-beta.1
 
 ### Neu

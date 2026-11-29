@@ -7,7 +7,12 @@ local PROTOCOL_VERSION = 1
 local CHUNK_SIZE = 200
 local MAX_CHUNKS = 220
 local RX_TTL = 120
+local MAX_RX_SESSIONS_PER_SENDER = 2
 local OFFLINE_RETRY_SECONDS = 300
+local SEND_TIMEOUT_SECONDS = 60
+local ACK_GRACE_SECONDS = 10
+local THROTTLE_RETRY_LIMIT = 8
+local THROTTLE_COOLDOWN_SECONDS = 30
 local HISTORY_LIMIT = 30
 local INTERACTION_LIMIT = 20
 
@@ -34,6 +39,10 @@ end
 
 local function trusted(value)
   return TRUSTED[canonicalName(value)] == true
+end
+
+local function relayClock()
+  return GetTime and GetTime() or ns.Now()
 end
 
 local function playerName()
@@ -285,7 +294,7 @@ end
 
 local function purgeRx()
   ns._relayRx = ns._relayRx or {}
-  local now = ns.Now()
+  local now = relayClock()
   for key, state in pairs(ns._relayRx) do
     if now - (tonumber(state.startedAt) or now) > RX_TTL then ns._relayRx[key] = nil end
   end
@@ -322,13 +331,24 @@ local function receiveData(sender, message)
     message:match("^D|([^|]+)|(%d+)|(%d+)|([^|]+)|(.*)$")
   local index, total = tonumber(indexText), tonumber(totalText)
   if not session or not index or not total or total < 1 or total > MAX_CHUNKS or index < 1 or index > total then return end
-  if type(chunk) ~= "string" or #chunk > CHUNK_SIZE then return end
+  if #session > 64 or not expectedHash:match("^%x%x%x%x%x%x%x%x$") or #chunk > CHUNK_SIZE then return end
 
-  ns._relayRx = ns._relayRx or {}
-  local key = canonicalName(sender) .. "|" .. session
+  local peer = canonicalName(sender)
+  local key = peer .. "|" .. session
   local state = ns._relayRx[key]
   if not state then
-    state = {startedAt = ns.Now(), total = total, hash = expectedHash, parts = {}, count = 0}
+    local count, oldestKey, oldestOrder = 0, nil, nil
+    for otherKey, other in pairs(ns._relayRx) do
+      if other.peer == peer then
+        count = count + 1
+        if not oldestOrder or other.order < oldestOrder then
+          oldestKey, oldestOrder = otherKey, other.order
+        end
+      end
+    end
+    if count >= MAX_RX_SESSIONS_PER_SENDER then ns._relayRx[oldestKey] = nil end
+    ns._relayRxSequence = (ns._relayRxSequence or 0) + 1
+    state = {peer = peer, startedAt = relayClock(), order = ns._relayRxSequence, total = total, hash = expectedHash, parts = {}, count = 0}
     ns._relayRx[key] = state
   end
   if state.total ~= total or state.hash ~= expectedHash then ns._relayRx[key] = nil return end
@@ -374,43 +394,74 @@ local function chunkPayload(encoded, session, hash)
   return messages
 end
 
-local function finishSend(success, detail)
+local scheduleSend
+
+local function finishSend(delivery, success, detail)
   local state = relayState()
   state.lastAttemptAt = ns.Now()
   state.lastAttemptOK = success and true or false
   state.lastAttemptDetail = tostring(detail or ""):sub(1, 160)
   ns._relaySending = nil
+  -- Keep the receipt identity only, not a second copy of all queued packets.
+  delivery.messages = nil
+  if not success and ns._relayAwaiting == delivery then ns._relayAwaiting = nil end
+  if success and delivery.queued then scheduleSend(delivery.forceQueued) end
 end
 
-local function sendChunks(target, messages, index)
-  index = index or 1
-  if index > #messages then
-    finishSend(true, tostring(#messages) .. " Pakete gesendet; warte auf Bestätigung")
+local function stopThrottledTransfer(delivery, reason)
+  ns._relayThrottleUntil = relayClock() + THROTTLE_COOLDOWN_SECONDS
+  finishSend(delivery, false, reason)
+end
+
+local function sendChunks(delivery, index)
+  if ns._relaySending ~= delivery then return end
+  if index > #delivery.messages then
+    finishSend(delivery, true, tostring(#delivery.messages) .. " Pakete gesendet")
+    return
+  end
+  if relayClock() >= delivery.deadline then
+    stopThrottledTransfer(delivery, "Relay-Sendefrist abgelaufen")
     return
   end
 
-  local ok, result = sendMessage(target, messages[index])
+  local ok, result = sendMessage(delivery.target, delivery.messages[index])
   if not ok then
     local code = tonumber(result)
     if code == 3 or code == 8 then
-      ns.Schedule(0.8, "relay-throttle", function() sendChunks(target, messages, index) end)
+      delivery.throttleRetries = delivery.throttleRetries + 1
+      if delivery.throttleRetries > THROTTLE_RETRY_LIMIT then
+        stopThrottledTransfer(delivery, "Relay-Sendedrosselung hält an")
+      else
+        ns.Schedule(0.8, "relay-throttle", function() sendChunks(delivery, index) end)
+      end
     elseif code == 12 or (Enum and Enum.SendAddonMessageResult and result == Enum.SendAddonMessageResult.TargetOffline) then
       local state = relayState()
       state.lastOfflineAt = ns.Now()
-      finishSend(false, "Cole offline")
+      finishSend(delivery, false, "Cole offline")
     else
-      finishSend(false, "Sendefehler " .. tostring(result))
+      finishSend(delivery, false, "Sendefehler " .. tostring(result))
     end
     return
   end
 
-  C_Timer.After(0.12, function() sendChunks(target, messages, index + 1) end)
+  C_Timer.After(0.12, function() sendChunks(delivery, index + 1) end)
+end
+
+local function queueOnActiveSend(force)
+  local sending = ns._relaySending
+  if not sending then return false end
+  sending.queued = true
+  sending.forceQueued = sending.forceQueued or force
+  return true
 end
 
 local function trySend(force)
-  if isHub() or not trusted(playerName()) or ns._relaySending then return end
+  if isHub() or not trusted(playerName()) or queueOnActiveSend(force) then return end
+  if relayClock() < (ns._relayThrottleUntil or 0) then return end
   local state = relayState()
-  if not force and tonumber(state.lastOfflineAt) and ns.Now() - tonumber(state.lastOfflineAt) < OFFLINE_RETRY_SECONDS then return end
+  local lastOfflineAt = tonumber(state.lastOfflineAt)
+  local offlineAge = lastOfflineAt and ns.Now() - lastOfflineAt
+  if not force and offlineAge and offlineAge >= 0 and offlineAge < OFFLINE_RETRY_SECONDS then return end
   local target = findGroupTarget(HUB_NAME) or HUB_NAME
 
   local snapshot = relaySnapshot()
@@ -429,23 +480,30 @@ local function trySend(force)
 
   local hash = checksum(encoded)
 
-  local session = hash .. "-" .. tostring(ns.Now() % 10000)
+  ns._relaySequence = (ns._relaySequence or 0) + 1
+  local session = hash .. "-" .. tostring(ns.Now() % 10000) .. "-" .. tostring(ns._relaySequence)
   local messages = chunkPayload(encoded, session, hash)
   if not messages then
     ns.RecordError("Relay.Size", "Relay-Datensatz ist zu groß")
     return
   end
 
-  ns._relaySending = {target = target, session = session, hash = hash, contentHash = contentHash, chunks = #messages}
+  local delivery = {
+    target = target, session = session, hash = hash, contentHash = contentHash, messages = messages,
+    revision = ns._relayRevision or 0, deadline = relayClock() + SEND_TIMEOUT_SECONDS, throttleRetries = 0
+  }
+  ns._relaySending = delivery
+  ns._relayAwaiting = delivery
   state.pending = true
   state.lastSentHash = hash
   state.lastSentContentHash = contentHash
   state.lastSentAt = ns.Now()
   state.lastSentChunks = #messages
-  sendChunks(target, messages, 1)
+  sendChunks(delivery, 1)
 end
 
-local function scheduleSend(force)
+scheduleSend = function(force)
+  if queueOnActiveSend(force) then return end
   ns.Schedule(force and 1.0 or 5.0, force and "relay-force" or "relay-change", function()
     trySend(force)
   end)
@@ -476,6 +534,7 @@ function ns.RelaySectionChanged(section)
     state.pending = false
     return
   end
+  ns._relayRevision = (ns._relayRevision or 0) + 1
   state.pending = true
   scheduleSend(false)
 end
@@ -506,7 +565,7 @@ function module:OnEvent(event, ...)
 
   if event == "CHAT_MSG_ADDON" then
     local prefix, message, channel, sender = ...
-    if prefix ~= PREFIX or channel ~= "WHISPER" or not trusted(sender) then return end
+    if prefix ~= PREFIX or channel ~= "WHISPER" or type(message) ~= "string" or type(sender) ~= "string" or not trusted(sender) then return end
 
     if message:match("^D|") then
       receiveData(sender, message)
@@ -515,13 +574,19 @@ function module:OnEvent(event, ...)
 
     local session, hash = message:match("^A|([^|]+)|([^|]+)$")
     if session and hash and not isHub() and canonicalName(sender) == canonicalName(HUB_NAME) then
-      local sending = ns._relaySending
+      local delivery = ns._relayAwaiting
       local state = relayState()
-      if (sending and sending.session == session and sending.hash == hash) or state.lastSentHash == hash then
+      if delivery and relayClock() > delivery.deadline + ACK_GRACE_SECONDS then
+        ns._relayAwaiting = nil
+        delivery = nil
+      end
+      if delivery and delivery.session == session and delivery.hash == hash then
+        ns._relayAwaiting = nil
         state.lastAckHash = hash
-        state.lastAckContentHash = sending and sending.contentHash or state.lastSentContentHash
+        state.lastAckContentHash = delivery.contentHash
         state.lastAckAt = ns.Now()
-        state.pending = false
+        state.lastOfflineAt = nil
+        state.pending = (ns._relayRevision or 0) ~= delivery.revision
       end
       return
     end

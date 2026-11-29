@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "contracts": {
+    "publicData": 3,
+    "characterStorage": 2,
+    "deviceApi": 3,
+    "deviceRecord": 1,
+    "syncPayload": 1,
+    "savedVariables": 1,
+    "relay": 1,
+    "bridgeCore": "0.1.0-beta.2"
+  },
+  "products": {
+    "dashboard": {
+      "version": "0.1.0-beta.1",
+      "tagPrefix": "dashboard/v",
+      "contracts": ["publicData", "characterStorage", "deviceApi", "deviceRecord", "syncPayload"],
+      "packages": {}
+    },
+    "addon": {
+      "version": "0.1.0-beta.2",
+      "tagPrefix": "addon/v",
+      "contracts": ["savedVariables", "relay"],
+      "packages": {"curseforge": "DaltonDashboard"}
+    },
+    "bridge-windows": {
+      "version": "0.1.0-beta.2",
+      "tagPrefix": "bridge-windows/v",
+      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
+      "packages": {
+        "operator": "DaltonDashboardBridge-Windows",
+        "player": "DaltonDashboardBridge-Spieler-Windows"
+      }
+    },
+    "bridge-macos": {
+      "version": "0.1.0-beta.2",
+      "tagPrefix": "bridge-macos/v",
+      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
+      "packages": {
+        "operator": "DaltonDashboardBridge-macOS",
+        "player": "DaltonDashboardBridge-Spieler-macOS"
+      }
+    }
+  },
+  "tools": {
+    "sync-companion": {
+      "versionFrom": "bridgeCore",
+      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
+      "packages": {"node": "DaltonDashboardSyncCompanion"}
+    }
+  }
+}

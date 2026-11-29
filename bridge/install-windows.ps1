@@ -7,7 +7,7 @@ $source = Join-Path $PSScriptRoot "DaltonDashboardBridge.exe"
 if (-not (Test-Path $source)) { throw "DaltonDashboardBridge.exe fehlt im Installationspaket." }
 
 if ([string]::IsNullOrWhiteSpace($Code)) {
-  $Code = Read-Host "Einrichtungscode (leer lassen, um eine offene Installation fortzusetzen)"
+  $Code = Read-Host "Einrichtungscode (leer lassen für Wiederaufnahme oder Update)"
 }
 
 $targetDir = Join-Path $env:LOCALAPPDATA "DaltonDashboardBridge"
@@ -20,35 +20,52 @@ $lock = "$targetDir.mutation.lock"
 $owner = [Guid]::NewGuid().ToString("N")
 $marker = Join-Path $lock "owner"
 $staged = Join-Path $targetDir (".bridge-install-" + $owner + ".exe")
+$previous = Join-Path $targetDir (".bridge-previous-" + $owner + ".exe")
+$configFile = Join-Path $targetDir "config.json"
+$journal = Join-Path $targetDir "pending-enrollment.json"
+function Get-ConfigDigest {
+  if (Test-Path -LiteralPath $configFile) { (Get-FileHash -LiteralPath $configFile -Algorithm SHA256).Hash }
+}
 New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
 try {
   Set-Content -LiteralPath $marker -Value $owner -Encoding Ascii
   New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
   Copy-Item -LiteralPath $source -Destination $staged
-  try {
-    $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
-    $env:DALTON_BRIDGE_KEEP_ENROLLMENT = "1"
-    if ([string]::IsNullOrWhiteSpace($Code)) {
-      & $staged --resume-enrollment
-    } else {
-      & $staged --enroll $Code
-    }
-    if ($LASTEXITCODE -ne 0) { throw "Die Bridge konnte nicht gekoppelt werden." }
-  } finally {
-    Remove-Item Env:DALTON_BRIDGE_KEEP_ENROLLMENT -ErrorAction SilentlyContinue
-    Remove-Item Env:DALTON_BRIDGE_INSTALL_LOCK -ErrorAction SilentlyContinue
-  }
   Get-Process "DaltonDashboardBridge" -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $target } |
     ForEach-Object { Stop-Process -InputObject $_ -Force; Wait-Process -InputObject $_ -Timeout 10 }
+  $configDigest = Get-ConfigDigest
   if (Test-Path -LiteralPath $target) {
-    [IO.File]::Replace($staged, $target, $null)
+    if (Test-Path -LiteralPath $journal) {
+      [IO.File]::Replace($staged, $target, $null)
+    } else {
+      [IO.File]::Replace($staged, $target, $previous)
+    }
   } else {
     [IO.File]::Move($staged, $target)
   }
   if (Test-Path $uninstallSource) { Copy-Item $uninstallSource $uninstallTarget -Force }
   if (Test-Path $enrollHelperSource) { Copy-Item $enrollHelperSource $enrollHelperTarget -Force }
-
+  try {
+    $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
+    $env:DALTON_BRIDGE_KEEP_ENROLLMENT = "1"
+    if ([string]::IsNullOrWhiteSpace($Code)) {
+      & $target --resume-enrollment
+    } else {
+      & $target --enroll $Code
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Die Bridge konnte nicht gekoppelt werden." }
+  } catch {
+    if ((Test-Path -LiteralPath $previous) -and -not (Test-Path -LiteralPath $journal) -and
+        (Get-ConfigDigest) -eq $configDigest) {
+      [IO.File]::Replace($previous, $target, $null)
+      if ($configDigest) { Start-Process -FilePath $target -ArgumentList "--watch" -WindowStyle Hidden }
+    }
+    throw
+  } finally {
+    Remove-Item Env:DALTON_BRIDGE_KEEP_ENROLLMENT -ErrorAction SilentlyContinue
+    Remove-Item Env:DALTON_BRIDGE_INSTALL_LOCK -ErrorAction SilentlyContinue
+  }
   $startup = [Environment]::GetFolderPath("Startup")
   $linkPath = Join-Path $startup "Dalton Dashboard Bridge.lnk"
   $shell = New-Object -ComObject WScript.Shell
@@ -72,7 +89,6 @@ try {
     $uninstallLink.Save()
   }
 
-  $configFile = Join-Path $targetDir "config.json"
   $enrollLinkPath = Join-Path $programs "Dalton Dashboard Einrichtungscode erstellen.lnk"
   if ((Test-Path $enrollHelperTarget) -and (Test-Path $configFile)) {
     $config = Get-Content $configFile -Raw | ConvertFrom-Json
@@ -89,13 +105,32 @@ try {
     }
   }
 
-  Start-Process -FilePath $target -ArgumentList "--watch" -WindowStyle Hidden
+  $startupNonce = [Guid]::NewGuid().ToString("N")
+  $startupReceipt = Join-Path $targetDir (".startup-" + $startupNonce)
+  $watcher = $null
   try {
+    $env:DALTON_BRIDGE_STARTUP_NONCE = $startupNonce
+    try {
+      $watcher = Start-Process -FilePath $target -ArgumentList "--watch" -WindowStyle Hidden -PassThru
+    } finally {
+      Remove-Item Env:DALTON_BRIDGE_STARTUP_NONCE -ErrorAction SilentlyContinue
+    }
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    do {
+      if ($watcher.HasExited) { throw "Die Bridge hat den Start vorzeitig beendet." }
+      if ((Test-Path -LiteralPath $startupReceipt) -and ((Get-Content -LiteralPath $startupReceipt -Raw) -eq "ready`n")) { break }
+      if ($wait.Elapsed.TotalSeconds -ge 10) { throw "Die Bridge hat ihren Start nicht bestätigt." }
+      Start-Sleep -Milliseconds 100
+    } while ($true)
     $env:DALTON_BRIDGE_INSTALL_LOCK = $owner
     & $target --finish-install
     if ($LASTEXITCODE -ne 0) { throw "Die Bridge-Installation konnte nicht bestätigt werden." }
+  } catch {
+    if ($watcher -and -not $watcher.HasExited) { Stop-Process -InputObject $watcher -Force -ErrorAction SilentlyContinue }
+    throw
   } finally {
     Remove-Item Env:DALTON_BRIDGE_INSTALL_LOCK -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $startupReceipt -Force -ErrorAction SilentlyContinue
   }
 
   Write-Host ""
@@ -106,6 +141,7 @@ try {
   if (Test-Path $enrollLinkPath) { Write-Host "Peer-Einrichtung: Windows-Startmenü -> Dalton Dashboard Einrichtungscode erstellen" }
 } finally {
   if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force }
+  if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Force }
   if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
   Remove-Item -LiteralPath $lock
 }
