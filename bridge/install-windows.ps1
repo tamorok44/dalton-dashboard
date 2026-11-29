@@ -26,6 +26,7 @@ $staged = Join-Path $targetDir (".bridge-install-" + $owner + ".exe")
 $previous = Join-Path $targetDir (".bridge-previous-" + $owner + ".exe")
 $configFile = Join-Path $targetDir "config.json"
 $journal = Join-Path $targetDir "pending-enrollment.json"
+$preservePrevious = $false
 function Get-ConfigDigest {
   if (Test-Path -LiteralPath $configFile) { (Get-FileHash -LiteralPath $configFile -Algorithm SHA256).Hash }
 }
@@ -40,9 +41,11 @@ try {
   $configDigest = Get-ConfigDigest
   if (Test-Path -LiteralPath $target) {
     if (Test-Path -LiteralPath $journal) {
-      [IO.File]::Replace($staged, $target, $null)
+      [IO.File]::Replace($staged, $target, [NullString]::Value)
     } else {
+      $preservePrevious = $true
       [IO.File]::Replace($staged, $target, $previous)
+      $preservePrevious = $false
     }
   } else {
     [IO.File]::Move($staged, $target)
@@ -57,11 +60,13 @@ try {
     $setup = Start-Process -FilePath $target -WorkingDirectory $targetDir -ArgumentList $setupArgs -WindowStyle Hidden -Wait -PassThru
     if ($setup.ExitCode -ne 0) { throw "Die Bridge konnte nicht gekoppelt werden." }
   } catch {
+    $preservePrevious = $true
     if ((Test-Path -LiteralPath $previous) -and -not (Test-Path -LiteralPath $journal) -and
         (Get-ConfigDigest) -eq $configDigest) {
-      [IO.File]::Replace($previous, $target, $null)
+      [IO.File]::Replace($previous, $target, [NullString]::Value)
       if ($configDigest) { Start-Process -FilePath $target -ArgumentList "--watch" -WindowStyle Hidden }
     }
+    $preservePrevious = $false
     throw
   } finally {
     Remove-Item Env:DALTON_BRIDGE_KEEP_ENROLLMENT -ErrorAction SilentlyContinue
@@ -142,7 +147,7 @@ try {
   if (Test-Path $enrollLinkPath) { Write-Host "Peer-Einrichtung: Windows-Startmenü -> Dalton Dashboard Einrichtungscode erstellen" }
 } finally {
   if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force }
-  if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Force }
+  if (!$preservePrevious -and (Test-Path -LiteralPath $previous)) { Remove-Item -LiteralPath $previous -Force }
   if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
   Remove-Item -LiteralPath $lock
 }

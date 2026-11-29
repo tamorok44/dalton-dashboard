@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const args=process.argv.slice(2);
+if(args[0]==='--watch')process.exit(0);
 const target=join(process.env.LOCALAPPDATA,'DaltonDashboardBridge');
 await delay(750);
 const owner=process.env.DALTON_BRIDGE_INSTALL_LOCK??null;

@@ -72,6 +72,15 @@ try {
     throw 'Resume did not hold the shared lock until the process exited.'
   }
 
+  $journal = Join-Path $target 'pending-enrollment.json'
+  Set-Content -LiteralPath $journal -Value '{"fixture":"pending"}' -Encoding Ascii
+  Expect-Failure { & $install } 'konnte nicht gekoppelt werden'
+  $resumeWithJournal = Read-Receipt
+  if (($resumeWithJournal.args -join ' ') -cne '--resume-enrollment' -or !$resumeWithJournal.ownedLock -or
+      (Get-Content -LiteralPath $journal -Raw).Trim() -cne '{"fixture":"pending"}') {
+    throw 'Replacing the binary with a pending journal lost the installation state.'
+  }
+
   Expect-Failure { & $uninstall } 'konnte nicht sicher widerrufen werden'
   $revoke = Read-Receipt
   if (($revoke.args -join ' ') -cne '--revoke-device' -or !$revoke.ownedLock -or !(Test-Path -LiteralPath $config)) {
