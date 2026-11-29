@@ -1,7 +1,13 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {validQuarantineEvidence,repairMarkerMatches} from './storage-reconciliation.mjs';
-import {canonicalProfileGeneration} from './version-metadata.mjs';
+import {validQuarantineEvidence,repairMarkerMatches,selectDailyReceipt} from './storage-reconciliation.mjs';
+import {canonicalProfileGeneration,CORE_COMPACT_KEY,VERSION_METADATA_KEY} from './version-metadata.mjs';
+import {rosterMatches} from './daily-roster.mjs';
+
+// These are the profile reader's keys inside the already attested store.
+// The preview compact Add-on key does not carry the profile generation.
+export const restoreProfileEvidenceKeys=Object.freeze({compact:CORE_COMPACT_KEY,legacy:VERSION_METADATA_KEY,
+  legacyField:'characters',legacyReceiptField:'daily-profile-refresh'});
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical);
@@ -29,7 +35,7 @@ function projectionInputs(bundle){
     const value=bundle[field];
     assert.ok(value===null||(typeof value==='object'&&!Array.isArray(value)),'Ungültiger Projektionswert');
   }
-  // Raw GET of the scope-specific compact key and raw HGET of the legacy
+  // Raw GET of the authoritative compact key and raw HGET of the legacy
   // characters field; null means independently established absence.
   for(const field of ['modernProfileRaw','legacyProfileRaw'])
     assert.ok(Object.hasOwn(bundle,field),'Profilversionsbelege müssen explizit erfasst sein');
@@ -52,6 +58,8 @@ function verifyProfileGenerations(bundle){
     return value;
   };
   const compact=parse(bundle.modernProfileRaw),legacy=parse(bundle.legacyProfileRaw);
+  assert.deepEqual(canonical(bundle.modernReceipt),canonical(compact?.dailyReceipt??null),
+    'Tagesbeleg weicht vom kompakten Originalwert ab');
   const versions=[];
   if(compact&&Object.hasOwn(compact,'characters')){
     assert.ok(compact.characters&&typeof compact.characters==='object'&&!Array.isArray(compact.characters),'Ungültiger kompakter Profilversionsbeleg');
@@ -67,6 +75,19 @@ function verifyProfileGenerations(bundle){
     if(recorded===generation)exact=true;
   }
   assert.ok(exact,'Profilversionskonflikt: kein bestätigter aktueller Profilstand');
+  for(const receipt of [bundle.modernReceipt,bundle.legacyReceipt]){
+    if(!receipt)continue;
+    assert.ok(typeof receipt.date==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(receipt.date)&&
+      selectDailyReceipt(receipt,null,receipt.date),'Ungültiger gespeicherter Tagesbeleg');
+    const recorded=canonicalProfileGeneration(receipt.generatedAt);
+    assert.ok(recorded&&recorded<=generation,'Profilversionskonflikt: Tagesbeleg neuer als Roster oder ungültig');
+    if(recorded===generation)
+      assert.ok(rosterMatches(receipt.roster,bundle.roster.characters),'Profilversionskonflikt: Tagesbeleg für anderen Roster');
+  }
+  if(bundle.modernReceipt&&bundle.legacyReceipt&&bundle.modernReceipt.date===bundle.legacyReceipt.date){
+    assert.ok(selectDailyReceipt(bundle.modernReceipt,bundle.legacyReceipt,bundle.modernReceipt.date),
+      'Profilversionskonflikt: widersprüchliche Tagesbelege');
+  }
 }
 function verifyReferences(bundle){
   const evidence=new Map();

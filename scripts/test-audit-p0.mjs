@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {once} from 'node:events';
 import {gunzipSync,gzipSync} from 'node:zlib';
-import {mkdtempSync,rmSync,existsSync,readFileSync} from 'node:fs';
+import {copyFileSync,mkdtempSync,rmSync,existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -16,6 +17,7 @@ import {encodeCompactMaster} from './compact-master-cache.mjs';
 import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
 import {buildSafeAddonSyncPayload} from './addon-sync.mjs';
 import {buildLegacyReadProjection} from './storage-rollback-projection.mjs';
+import {verifyRestoreArchives} from './verify-restore-archives.mjs';
 
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('Real network disabled')};
@@ -109,7 +111,8 @@ assert.deepEqual(selectDailyReceipt(proof,reordered,day),proof);
 assert.equal(dailyRefreshComplete({...meta,refresh:{...proof,roster:[{slug:'other',id:null}]}},true),false);
 const pending=await refreshDailyCharacters(day,{takeLock:async()=>null,readReceipt:async()=>{throw Error('No lock')},refresh:async()=>{throw Error('No lock')}});
 assert.equal(pending.persisted,false,'Addon write cannot be mistaken for a profile refresh');
-let persisted=null,stored=null,privateConfigured=false,failArchive=false,failIndex=false,uploadExists=false,failLock=false,currentSlug='test',readArchiveOverride;
+let persisted=null,stored=null,privateConfigured=false,failArchive=false,failIndex=false,uploadExists=false,failLock=false,currentSlug='test',readArchiveOverride,refreshOverride;
+let rosterGeneration=proof.generatedAt;
 const events=[];
 process.env.CRON_SECRET='isolated-cron';
 const daily=createDailySnapshotHandler({
@@ -119,34 +122,37 @@ const daily=createDailySnapshotHandler({
   releaseDailySnapshotLock:async()=>events.push('release'),
   ensurePetRuleState:async()=>{events.push('rules');return {}},
   loadDailyProfileReceipt:async()=>persisted,
-  loadCharacters:async()=>{events.push('roster');return {data:{characters:[{slug:currentSlug,blizzardCharacterId:currentSlug==='test'?123:321}]}}},
+  loadCharacters:async()=>{events.push('roster');return {data:{generatedAt:rosterGeneration,characters:[{slug:currentSlug,blizzardCharacterId:currentSlug==='test'?123:321}]}}},
   recoverDailySnapshot:async()=>{events.push('recover');return readArchiveOverride?readArchiveOverride():uploadExists?meta:null},
   fetchForeverSnapshot:async()=>{events.push('raw');return snapshot},
   saveDailySnapshot:async()=>{events.push('private');if(failArchive)throw Error('fixture archive failed');uploadExists=true;return meta},
   registerDailySnapshot:async(value,token)=>{assert.equal(token,'daily-lock');events.push('register');if(failIndex)throw Error('index unavailable');stored=structuredClone(value)},
-  refreshDailyCharacters:async()=>{events.push('refresh');persisted={...proof,roster:[{slug:currentSlug,id:currentSlug==='test'?123:321}]};return persisted},
+  refreshDailyCharacters:async()=>{events.push('refresh');if(refreshOverride)return refreshOverride();persisted={...proof,roster:[{slug:currentSlug,id:currentSlug==='test'?123:321}]};return persisted},
   publicPetRuleState:()=>({})
 });
 function response(){return {http:200,value:null,setHeader(){},status(n){this.http=n;return this},json(value){this.value=value}}}
 const runDaily=async()=>{const res=response();await daily({method:'GET',headers:{authorization:'Bearer isolated-cron'}},res);return res};
 const disabled=await runDaily();
 assert.equal(disabled.http,200);assert.equal(stored.archiveStatus,'disabled');assert.deepEqual(stored.refresh,proof);
-assert.deepEqual(events,['lock','roster','rules','refresh','register','roster','release']);
+assert.deepEqual(events,['lock','roster','rules','refresh','roster','register','release']);
 events.length=0;assert.equal((await runDaily()).value.reason,'already_completed');assert.deepEqual(events,['lock','roster','register','release']);
 events.length=0;privateConfigured=true;failArchive=true;
 const failed=await runDaily();assert.equal(failed.http,503);assert.equal(stored.archiveStatus,'failed');
 assert.deepEqual(stored.refresh,proof);assert.deepEqual(events,['lock','roster','rules','recover','raw','private','register','release']);
 events.length=0;failArchive=false;failIndex=true;
 assert.equal((await runDaily()).http,503);assert.equal(uploadExists,true);
-assert.deepEqual(events,['lock','roster','rules','recover','raw','private','register','release']);
+assert.deepEqual(events,['lock','roster','rules','recover','raw','private','recover','roster','register','release']);
 events.length=0;failIndex=false;
 const recovered=await runDaily();assert.equal(recovered.http,200);assert.equal(stored.archiveStatus,'private');assert.equal(recovered.value.recovered,true);
-assert.deepEqual(stored.refresh,proof);assert.deepEqual(events,['lock','roster','rules','recover','register','roster','release']);
+assert.deepEqual(stored.refresh,proof);assert.deepEqual(events,['lock','roster','rules','recover','roster','register','release']);
 // Indexed success must be revalidated without modifying the index or refetching game data.
 const committedArchive=structuredClone(stored);
 events.length=0;
 assert.equal((await runDaily()).value.reason,'already_completed');
 assert.deepEqual(events,['lock','roster','recover','register','release']);
+stored={...committedArchive,quality:{...committedArchive.quality,content:{status:'complete'}}};
+assert.equal((await runDaily()).value.snapshot.quality.content.status,'partial','Report quality reconstructed from the authenticated bytes');
+assert.deepEqual(stored,committedArchive);
 for(const read of [()=>null,()=>({...meta,sha256:'f'.repeat(64)}),()=>({...meta,url:meta.url.replace('fixture.private','other.private')}),()=>({...meta,gzipBytes:meta.gzipBytes+1}),()=>{throw Error('fixture read denied');}]){
   readArchiveOverride=read;events.length=0;
   const rejected=await runDaily();
@@ -168,6 +174,16 @@ for(const kind of ['missing','different_valid_content','corrupt','original']){
   assert.deepEqual(events,kind==='original'?['lock','roster','recover','register','release']:['lock','roster','recover','release']);
 }
 blob=originalBlob;compressed=originalCompressed;
+readArchiveOverride=undefined;
+for(const refresh of [null,{...proof,generatedAt:day+'T05:01:00.001Z'}]){
+  stored={...committedArchive,refresh};persisted=refresh;events.length=0;
+  refreshOverride=()=>({persisted:false,pending:true});
+  const indexed=structuredClone(stored);
+  assert.equal((await runDaily()).value.reason,'profile_refresh_not_persisted');
+  assert.deepEqual(stored,indexed,'A failed refresh must not discard proof of an uploaded archive');
+  assert.deepEqual(events,['lock','roster','recover','rules','refresh','release']);
+}
+refreshOverride=undefined;stored=structuredClone(committedArchive);persisted=proof;
 readArchiveOverride=undefined;privateConfigured=false;events.length=0;
 assert.equal((await runDaily()).http,503);
 assert.deepEqual(stored,committedArchive);assert.deepEqual(events,['lock','roster','release']);
@@ -175,6 +191,25 @@ privateConfigured=true;
 events.length=0;currentSlug='other';
 assert.equal((await runDaily()).http,503,'mismatched recovered archive cannot complete changed roster');
 assert.equal(stored.refresh.roster[0].slug,'other');assert.ok(events.includes('refresh'));
+assert.equal(stored.previousArchives[0].sha256,committedArchive.sha256);
+currentSlug='test';readArchiveOverride=()=>null;events.length=0;
+const lastIndex=structuredClone(stored);
+assert.equal((await runDaily()).value.reason,'indexed_archive_unverified','A returning roster must verify its former indexed object');
+assert.deepEqual(events,['lock','roster','recover','release']);
+assert.deepEqual(stored,lastIndex,'Missing original may not be replaced with a newly fetched capture');
+readArchiveOverride=undefined;events.length=0;
+assert.equal((await runDaily()).http,200);
+assert.equal(stored.sha256,committedArchive.sha256);
+assert.equal(stored.previousArchives,undefined);
+stored=null;uploadExists=false;readArchiveOverride=()=>null;
+assert.equal((await runDaily()).http,503,'Successful PUT alone does not confirm that a private object is readable');
+assert.equal(stored.archiveStatus,'failed');
+assert.equal(stored.previousArchives[0].sha256,meta.sha256,'Retain the acknowledged digest for subsequent confirmation');
+readArchiveOverride=()=>({...meta,sha256:'e'.repeat(64)});
+assert.equal((await runDaily()).value.reason,'indexed_archive_unverified','A retry cannot accept different bytes after a successful PUT');
+readArchiveOverride=undefined;
+assert.equal((await runDaily()).http,200);
+assert.equal(stored.sha256,committedArchive.sha256);
 events.length=0;failLock=true;assert.equal((await runDaily()).http,503);assert.deepEqual(events,['lock']);failLock=false;
 events.length=0;process.env.VERCEL_ENV='preview';
 assert.equal((await runDaily()).value.reason,'non_production');assert.deepEqual(events,[]);
@@ -212,13 +247,14 @@ if(!hasRedis){
 }else{
   const dir=mkdtempSync(join(tmpdir(),'dalton-redis-audit-')),socket=join(dir,'redis.sock');
   const server=spawn('redis-server',['--port','0','--unixsocket',socket,'--unixsocketperm','700','--save','','--appendonly','no','--dir',dir],{stdio:'ignore'});
-  let restrictedUser=null,database=0;
-  const cli=(...args)=>{
-    const auth=restrictedUser?['--user',restrictedUser,'--pass','local-fixture-password','--no-auth-warning']:[];
-    const r=spawnSync('redis-cli',['-s',socket,'-n',String(database),'--json','-e',...auth,...args.map(String)],{encoding:'utf8',timeout:5000});
+  let restrictedUser=null,database=0,redisTarget=socket;
+  const redisCommand=(target,db,user,args)=>{
+    const auth=user?['--user',user,'--pass','local-fixture-password','--no-auth-warning']:[];
+    const r=spawnSync('redis-cli',['-s',target,'-n',String(db),'--json','-e',...auth,...args.map(String)],{encoding:'utf8',timeout:5000});
     if(r.error||r.status!==0)throw Error((r.stderr||r.stdout||r.error?.message||'Redis failed').trim());
     try{return JSON.parse(r.stdout);}catch{throw Error(r.stdout.trim());}
   };
+  const cli=(...args)=>redisCommand(redisTarget,database,restrictedUser,args);
   try{
     for(let i=0;i<100&&!existsSync(socket);i++)await delay(20);
     assert.equal(cli('PING'),'PONG');
@@ -301,7 +337,9 @@ if(!hasRedis){
         if(mode==='hold-preview-observation'&&op==='EVAL'&&cmd[3]==='dalton-dashboard:live-knowledge:v1:preview:records:v2'){
           mode=null;previewObserved();await continuePreview;
         }
-        return Response.json({result});
+        // redis-cli --json uses an object for RESP3 hashes. Upstash REST
+        // returns alternating field/value entries for HGETALL.
+        return Response.json({result:op==='HGETALL'&&!Array.isArray(result)?Object.entries(result).flat():result});
       }catch(error){return Response.json({error:String(error.message)});}
     };
     const call=async (body,handler=addon)=>{const res=response();await handler({method:'POST',headers:{authorization:'Bearer isolated-fixture'},body},res);return res};
@@ -431,6 +469,18 @@ if(!hasRedis){
     const knowledgeRecords=()=>cli('HKEYS',knowledgeIndex).filter(key=>key.includes(':record:'));
     assert.equal(knowledgeRecords().length,0);
     assert.equal((await loadAddonSyncState('audit-one')).pendingObservations,true);
+    const {loadPublicAddonSyncStates}=await import('./addon-sync-store.mjs');
+    const {loadCurrentDataVersion}=await import('./data-version.mjs');
+    const pendingSummary=(await loadPublicAddonSyncStates(['audit-one']))['audit-one'];
+    const pendingVersion=(await loadCurrentDataVersion()).addonSyncVersion;
+    assert.equal(pendingSummary.pending,true);
+    assert.ok(pendingVersion.includes('audit-one:observation:'+pendingSummary.receivedAt+':pending'));
+    const projectionKey='dalton-dashboard:addon-summary:v1:production:audit-one';
+    const savedProjection=cli('GET',projectionKey),incompleteProjection=JSON.parse(savedProjection);
+    delete incompleteProjection.summary.pending;
+    cli('SET',projectionKey,JSON.stringify(incompleteProjection));
+    try{assert.deepEqual((await loadPublicAddonSyncStates(['audit-one']))['audit-one'],pendingSummary);}
+    finally{cli('SET',projectionKey,savedProjection);}
     const later=payload('Audit One','later',[133,143],now+3);
     const repair=await call(later);
     assert.equal(repair.http,200);assert.equal(repair.value.duplicate,false);
@@ -523,6 +573,13 @@ if(!hasRedis){
     assert.equal((await getLastDailySnapshot()).date,day);
     await releaseDailySnapshotLock(day,guard);
     await assert.rejects(registerDailySnapshot({...meta,refresh:actualProof},guard),/DAILY_LOCK_LOST/);
+    const rosterGuard=await acquireDailySnapshotLock(day);
+    const earlierRoster=cli('GET',rosterKey),indexBefore=cli('HGETALL','dalton-dashboard:history:daily:index:v1');
+    cli('SET',rosterKey,earlierRoster+' ');
+    await assert.rejects(registerDailySnapshot({...meta,refresh:actualProof,marker:'must-not-write'},rosterGuard,{expectedRoster:earlierRoster}),/DAILY_ROSTER_CHANGED/);
+    assert.deepEqual(cli('HGETALL','dalton-dashboard:history:daily:index:v1'),indexBefore,'A changed roster cannot race the indexed approval');
+    cli('SET',rosterKey,earlierRoster);
+    await releaseDailySnapshotLock(day,rosterGuard);
     const aclDay='2026-11-27',aclLock=await acquireDailySnapshotLock(aclDay);
     cli('ACL','SETUSER','limited-index','on','>local-fixture-password','~*','+@all','-hset');
     restrictedUser='limited-index';
@@ -545,6 +602,11 @@ if(!hasRedis){
     const legacyReceipt={...actualProof,generatedAt:new Date(Date.parse(actualProof.generatedAt)+1).toISOString()};
     cli('HSET','dalton-dashboard:data-version:meta:v1','daily-profile-refresh',JSON.stringify(legacyReceipt));
     assert.deepEqual(await loadDailyProfileReceipt(day),legacyReceipt);
+    // The latest legacy receipt is only credible for restoration once a
+    // matching or newer authoritative profile generation is present.
+    const caughtUp=await acquireRefreshLock();
+    await saveCharacters({...roster(),generatedAt:legacyReceipt.generatedAt},caughtUp,{expectedRoster:cli('GET',rosterKey)});
+    await releaseRefreshLock(caughtUp);
     // Prepare an offline old-reader projection from both formats and restore
     // it into a separate local DB, not into the active source database.
     const sourceRoster=roster(),states=[await loadAddonSyncState('audit-one'),await loadAddonSyncState('audit-two')];
@@ -554,10 +616,12 @@ if(!hasRedis){
     legacyRecord.lastObservedAt=legacyRecord.latestSnapshot.capturedAt;
     legacyRecord.latestSnapshot.entries[0].priceCopper=40;legacyRecord.services[0].priceCopper=40;legacyRecord.services[0].lastSeenAt=legacyRecord.lastObservedAt;
     legacyRecord.observationIds.push('intervening-legacy-fixture');
-    const {summarizeRestoreInventory}=await import('./restore-inventory.mjs');
+    const {summarizeRestoreInventory,restoreProfileEvidenceKeys}=await import('./restore-inventory.mjs');
     const input={roster:sourceRoster,addonStates:states,knowledgePairs:[{key:knowledgeKey,modern:JSON.stringify(modernRecord),legacy:JSON.stringify(legacyRecord)}],
       dailyRows:[await getDailySnapshot(day),newRow],quarantineRecords:[],petMetadata:null,modernReceipt:actualProof,legacyReceipt,date:day,scope:'production',
-      modernProfileRaw:cli('GET',versionKey),legacyProfileRaw:cli('HGET','dalton-dashboard:data-version:meta:v1','characters')};
+      modernProfileRaw:cli('GET',restoreProfileEvidenceKeys.compact),
+      legacyProfileRaw:cli('HGET',restoreProfileEvidenceKeys.legacy,restoreProfileEvidenceKeys.legacyField)};
+    assert.deepEqual(JSON.parse(cli('HGET',restoreProfileEvidenceKeys.legacy,restoreProfileEvidenceKeys.legacyReceiptField)),legacyReceipt);
     input.inventory=summarizeRestoreInventory(input);
     for(const patch of [{date:'2026-11-25'},{scope:'preview'},{petMetadata:{changed:true}},{modernReceipt:null},{legacyReceipt:null}]){
       assert.throws(()=>buildLegacyReadProjection({...input,...patch}),/Inventurdifferenz/);
@@ -572,14 +636,31 @@ if(!hasRedis){
     const currentProfile={generatedAt:sourceRoster.generatedAt,slugs:sourceRoster.characters.map(c=>c.slug)};
     const newerProfile={...currentProfile,generatedAt:new Date(Date.parse(sourceRoster.generatedAt)+1).toISOString()};
     const olderProfile={...currentProfile,generatedAt:new Date(Date.parse(sourceRoster.generatedAt)-1).toISOString()};
+    const compactVersion=JSON.parse(input.modernProfileRaw);
+    const aheadReceipt={...actualProof,generatedAt:newerProfile.generatedAt};
+    const wrongRosterReceipt={...legacyReceipt,roster:[{slug:'audit-one',id:32},{slug:'audit-two',id:null}]};
+    for(const [patch,error] of [
+      [{modernReceipt:null},/Tagesbeleg weicht/],
+      [{modernReceipt:{...actualProof,success:1}},/Tagesbeleg weicht/],
+      [{modernReceipt:aheadReceipt,modernProfileRaw:JSON.stringify({...compactVersion,dailyReceipt:aheadReceipt})},/Tagesbeleg neuer/],
+      [{legacyReceipt:aheadReceipt},/Tagesbeleg neuer/],
+      [{legacyReceipt:wrongRosterReceipt},/Tagesbeleg für anderen Roster/],
+      [{legacyReceipt:{...actualProof,success:1}},/widersprüchliche Tagesbelege/],
+      [{legacyReceipt:{...legacyReceipt,source:'manual'}},/Ungültiger gespeicherter Tagesbeleg/],
+      [{legacyReceipt:{...legacyReceipt,success:0}},/Ungültiger gespeicherter Tagesbeleg/]
+    ]){
+      const inconsistent={...input,...patch};
+      inconsistent.inventory=summarizeRestoreInventory(inconsistent);
+      assert.throws(()=>buildLegacyReadProjection(inconsistent),error);
+    }
     for(const patch of [
-      {modernProfileRaw:JSON.stringify({characters:newerProfile})},
+      {modernProfileRaw:JSON.stringify({...compactVersion,characters:newerProfile})},
       {legacyProfileRaw:JSON.stringify(newerProfile)},
-      {modernProfileRaw:JSON.stringify({characters:newerProfile}),legacyProfileRaw:JSON.stringify(currentProfile)},
+      {modernProfileRaw:JSON.stringify({...compactVersion,characters:newerProfile}),legacyProfileRaw:JSON.stringify(currentProfile)},
       {legacyProfileRaw:JSON.stringify({...currentProfile,slugs:['unrelated']})},
-      {modernProfileRaw:'{}',legacyProfileRaw:null},
-      {modernProfileRaw:JSON.stringify({characters:olderProfile}),legacyProfileRaw:null},
-      {modernProfileRaw:JSON.stringify({characters:null})},
+      {modernProfileRaw:JSON.stringify({dailyReceipt:actualProof}),legacyProfileRaw:null},
+      {modernProfileRaw:JSON.stringify({...compactVersion,characters:olderProfile}),legacyProfileRaw:null},
+      {modernProfileRaw:JSON.stringify({...compactVersion,characters:null})},
       {legacyProfileRaw:'{broken'}
     ]){
       const inconsistent={...input,...patch};
@@ -597,6 +678,26 @@ if(!hasRedis){
     }
     const projection=buildLegacyReadProjection(input);
     assert.equal(projection.manifest.latestDate,newDay);assert.equal(projection.manifest.observations,1);
+    const loadArchive=async digest=>digest===meta.sha256?compressed:null;
+    assert.deepEqual(await verifyRestoreArchives(input,input.inventory,loadArchive),{
+      localPrivateCopiesVerified:1,legacyRowsRequiringSeparateReview:0,providerContacted:false
+    });
+    await assert.rejects(verifyRestoreArchives(input,input.inventory,async()=>null),/Archivbytes/);
+    const corrupt=Buffer.from(compressed);corrupt[0]^=0xff;
+    await assert.rejects(verifyRestoreArchives(input,input.inventory,async()=>corrupt),/Archivbytes/);
+    const firstDay=input.dailyRows[0];
+    const changedQuality={...input,dailyRows:[{...firstDay,quality:{...firstDay.quality,successful:0}},newRow]};
+    await assert.rejects(verifyRestoreArchives(changedQuality,summarizeRestoreInventory(changedQuality),loadArchive),/Archivqualität/);
+    const historical={...input,dailyRows:[{date:day,archiveStatus:'failed',previousArchives:[meta]},newRow]};
+    assert.equal((await verifyRestoreArchives(historical,summarizeRestoreInventory(historical),loadArchive)).localPrivateCopiesVerified,1);
+    for(const [archiveStatus,reference,error] of [
+      ['private',meta,/doppelter Privatarchivbeleg/],
+      ['disabled',{...meta,date:newDay},/Ungültiger oder doppelter Privatarchivbeleg/],
+      ['disabled',{...meta,pathname:'foreign'},/private URL/]
+    ]){
+      const archiveInputs={...input,dailyRows:[{...firstDay,archiveStatus,previousArchives:[reference]},newRow]};
+      await assert.rejects(verifyRestoreArchives(archiveInputs,summarizeRestoreInventory(archiveInputs),loadArchive),error);
+    }
     assert.throws(()=>buildLegacyReadProjection({...input,knowledgePairs:[]}),/Export-Inventur/);
     const conflictLegacy=structuredClone(modernRecord);conflictLegacy.observationIds=['disjoint'];conflictLegacy.latestSnapshot.entries[0].priceCopper=99;
     const conflictInput={...input,knowledgePairs:[{key:knowledgeKey,modern:JSON.stringify(modernRecord),legacy:JSON.stringify(conflictLegacy)}]};
@@ -623,6 +724,40 @@ if(!hasRedis){
       const {loadLiveKnowledge}=await import('./live-knowledge-store.mjs');
       assert.equal((await loadLiveKnowledge()).find(x=>x.npc.id===12345).latestSnapshot.entries[0].priceCopper,40);
       assert.deepEqual(await loadDailyProfileReceipt(day),legacyReceipt);
+      // Reopen the offline projection from a physical RDB copy in a new
+      // Redis process. API/store reads must use that process's private socket.
+      assert.equal(cli('SAVE'),'OK');
+      const restored=mkdtempSync(join(tmpdir(),'dalton-redis-rdb-'));
+      const restoreSocket=join(restored,'redis.sock');
+      copyFileSync(join(dir,'dump.rdb'),join(restored,'dump.rdb'));
+      const restoredServer=spawn('redis-server',['--port','0','--unixsocket',restoreSocket,'--unixsocketperm','700','--save','','--appendonly','no','--dir',restored],{stdio:'ignore'});
+      const exited=once(restoredServer,'exit');
+      try{
+        for(let i=0;i<100&&!existsSync(restoreSocket)&&restoredServer.exitCode===null;i++)await delay(20);
+        redisTarget=restoreSocket;
+        assert.equal(cli('PING'),'PONG');
+        const [{loadCharactersForWrite},{readCompactVersion}]=await Promise.all([import('./character-store.mjs'),import('./data-version.mjs')]);
+        assert.equal((await loadCharactersForWrite()).data.generatedAt,sourceRoster.generatedAt);
+        assert.equal((await readCompactVersion()).generatedAt,sourceRoster.generatedAt);
+        assert.equal((await loadAddonSyncState('audit-one')).payload.syncId,states[0].payload.syncId);
+        assert.equal((await loadLiveKnowledge()).find(x=>x.npc.id===12345).latestSnapshot.entries[0].priceCopper,40);
+        assert.equal((await getLastDailySnapshot()).date,newDay);
+        assert.deepEqual(await loadDailyProfileReceipt(day),legacyReceipt);
+        writeFileSync(join(restored,'bundle.json'),JSON.stringify(input));
+        writeFileSync(join(restored,'inventory.json'),JSON.stringify(input.inventory));
+        const runVerifier=()=>spawnSync(process.execPath,[join(import.meta.dirname,'verify-restore-archives.mjs'),join(restored,'bundle.json'),join(restored,'inventory.json'),restored],{encoding:'utf8',timeout:5000});
+        assert.equal(runVerifier().status,1,'A Redis restore does not verify an absent private gzip');
+        writeFileSync(join(restored,meta.sha256+'.json.gz'),compressed);
+        const verified=runVerifier();
+        assert.equal(verified.status,0,verified.stderr);
+        assert.equal(JSON.parse(verified.stdout).localPrivateCopiesVerified,1);
+        console.log('Restore RDB: second Redis process, version/roster, Add-on, knowledge, daily pointer, private gzip and missing-gzip denial: OK');
+      }finally{
+        redisTarget=socket;
+        if(restoredServer.exitCode===null)restoredServer.kill();
+        await exited;
+        rmSync(restored,{recursive:true,force:true});
+      }
     }finally{database=0;}
     assert.equal(cli('GET',rosterKey),rawRoster,'offline projection never changes the source');
     const {loadLiveKnowledge,publicLiveKnowledgeSummary}=await import('./live-knowledge-store.mjs');
@@ -711,8 +846,16 @@ if(!hasRedis){
     assert.equal((await call(pending)).http,503);
     assert.equal((await loadAddonSyncState('audit-one')).pendingObservations,true);
     mode=null;
+    const awaitingConfirmation=(await loadPublicAddonSyncStates(['audit-one']))['audit-one'];
+    const awaitingVersion=(await loadCurrentDataVersion()).addonSyncVersion;
+    assert.equal(awaitingConfirmation.pending,true);
     assert.equal((await call(pending)).value.duplicate,true);
     assert.equal((await loadAddonSyncState('audit-one')).pendingObservations,false);
+    const settledSummary=(await loadPublicAddonSyncStates(['audit-one']))['audit-one'];
+    assert.equal(settledSummary.receivedAt,awaitingConfirmation.receivedAt,'Resuming the same sync leaves its original timestamp unchanged');
+    assert.equal(settledSummary.syncId,awaitingConfirmation.syncId);
+    assert.equal(Object.hasOwn(settledSummary,'pending'),false);
+    assert.notEqual((await loadCurrentDataVersion()).addonSyncVersion,awaitingVersion);
     assert.equal((await loadLiveKnowledge()).find(x=>x.npc.id===12345).latestSnapshot.entries[0].priceCopper,82);
     // Negative proof state is fenced too: restore it before CAS.
     cli('HDEL',knowledgeIndex,proofTarget);restoreProof=validProof;

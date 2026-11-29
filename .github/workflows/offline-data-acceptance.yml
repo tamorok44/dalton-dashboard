@@ -14,9 +14,11 @@ jobs:
       matrix:
         include:
           - redis: "7"
-            node: "22"
+            redis-image: redis:7-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+            node: "22.23.5"
           - redis: "8"
-            node: "26"
+            redis-image: redis:8-bookworm@sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be
+            node: "26.13.1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -42,11 +44,11 @@ jobs:
       - name: Prepare disposable Redis image (no provider credentials)
         shell: bash
         env:
-          REDIS_MAJOR: ${{ matrix.redis }}
+          REDIS_IMAGE: ${{ matrix.redis-image }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dalton-image"
-          printf '%s\n' "FROM redis:${REDIS_MAJOR}-bookworm" 'RUN apt-get update -qq && apt-get install -y --no-install-recommends git libatomic1 && rm -rf /var/lib/apt/lists/*' > "$RUNNER_TEMP/dalton-image/Dockerfile"
+          printf '%s\n' "FROM ${REDIS_IMAGE}" 'RUN apt-get update -qq && apt-get install -y --no-install-recommends git libatomic1 && rm -rf /var/lib/apt/lists/*' > "$RUNNER_TEMP/dalton-image/Dockerfile"
           docker build --tag dalton-offline-acceptance "$RUNNER_TEMP/dalton-image"
           docker image inspect dalton-offline-acceptance --format '{{.Id}}'
       - name: Run data, archive and restore gates without IP networking
@@ -65,7 +67,11 @@ jobs:
             --env "DALTON_AUDIT_CANDIDATE_COMMIT=$EXPECTED_COMMIT" \
             --env HOME=/tmp --env GIT_OPTIONAL_LOCKS=0 \
             --entrypoint /bin/bash dalton-offline-acceptance -euo pipefail -c '
-              printf "mode=offline-fixtures; providerContacted=false; commit=%s\n" "$DALTON_AUDIT_CANDIDATE_COMMIT"
+              interfaces=(/sys/class/net/*)
+              test "${#interfaces[@]}" -eq 1
+              test "${interfaces[0]}" = /sys/class/net/lo
+              test -z "${UPSTASH_REDIS_REST_TOKEN:-}${DALTON_PREVIEW_REDIS_REST_TOKEN:-}${DALTON_PRIVATE_ARCHIVE_TOKEN:-}${BLOB_READ_WRITE_TOKEN:-}${GITHUB_TOKEN:-}"
+              printf "mode=offline-fixtures; network=loopback-only; providerContacted=false; commit=%s\n" "$DALTON_AUDIT_CANDIDATE_COMMIT"
               node --version
               redis-server --version
               test "$(git -C /candidate rev-parse HEAD)" = "$DALTON_AUDIT_CANDIDATE_COMMIT"

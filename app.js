@@ -360,44 +360,42 @@ function loadTalentCatalog(){
   })();
   refreshTalentPanels();
 }
-function addonSyncState(c){
-  const state=displayedData?.addonSync?.[c?.slug];
-  return state&&typeof state==='object'?state:null;
+function addonSyncState(c,state=displayedData?.addonSync?.[c?.slug]){
+  return state&&state.characterSlug===c?.slug&&Number.isFinite(Date.parse(state.receivedAt||''))?state:null;
 }
-function addonDataRequirement(c,{title='Zusätzliche Spieldaten noch nicht verfügbar',detail='die zusätzlichen Spieldaten automatisch im Dashboard angezeigt.'}={}){
-  const state=addonSyncState(c);
-  const received=state&&Number.isFinite(Date.parse(state.receivedAt||''))
-    ?new Date(state.receivedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-    :null;
-  const heading=state?'AddOn erkannt – Daten noch nicht vollständig':'WoW-Forever-AddOn erforderlich';
-  const copy=state
-    ?'Das AddOn wurde bereits synchronisiert'+(received?' · zuletzt '+esc(received):'')+'. '+detail
-    :'Installiere unser WoW-Forever-AddOn über CurseForge. Nach der ersten erfolgreichen Synchronisation werden '+detail;
-  return '<div class="spellbook-sync addon-data-requirement"><div><span class="planner-kicker">ADDON-DATEN</span><h4>'+esc(title)+'</h4><p><strong>'+esc(heading)+'</strong><br>'+esc(copy)+'</p></div></div>';
+function addonDataRequirement(c,{title,state=addonSyncState(c)}={}){
+  let heading='WoW-Forever-AddOn erforderlich';
+  let copy='Installiere und aktiviere das Dalton-Add-on über CurseForge. Melde dich mit diesem Charakter an und lade die Spieloberfläche mit /reload neu oder melde dich ab. Die Daten werden über die eingerichtete Verbindung der Gruppe oder deine eigene Bridge übertragen.';
+  if(state?.pending===true){
+    heading='Synchronisation wird noch abgeschlossen';
+    copy='Lass die eingerichtete Übertragung weiterlaufen. Die Daten erscheinen nach erfolgreichem Abschluss.';
+  }else if(state){
+    heading='Für diesen Bereich fehlen noch Daten';
+    copy='Letzte Übertragung am '+formatAddonDate(state.receivedAt)+'. Neue Spieldaten erscheinen nach der nächsten Synchronisation.';
+  }
+  return '<div class="spellbook-sync addon-data-requirement"><div><h4>'+esc(title)+'</h4><p><strong>'+esc(heading)+'</strong><br>'+esc(copy)+'</p></div></div>';
 }
 
 function formatAddonCoordinate(value){
-  const n=Number(value);
-  return Number.isFinite(n)?(n*100).toFixed(1):null;
+  return Number.isFinite(value)&&value>=0&&value<=1?(value*100).toFixed(1):null;
 }
 function formatAddonDate(value){
   const time=Date.parse(value||'');
   return Number.isFinite(time)?new Date(time).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):null;
 }
-function addonPresence(c,stateOverride=null){
-  const state=stateOverride&&typeof stateOverride==='object'?stateOverride:addonSyncState(c);
-  if(!state)return '';
+function addonPresence(c,stateOverride){
+  const state=addonSyncState(c,stateOverride);
+  if(!state||state.pending===true)return '';
   const location=state.currentLocation&&typeof state.currentLocation==='object'?state.currentLocation:null;
   const bind=location?.bindLocation||null;
   const place=location?[location.zone,location.subZone].filter(Boolean).join(' · '):'';
   const x=location?formatAddonCoordinate(location.x):null;
   const y=location?formatAddonCoordinate(location.y):null;
   const coords=x&&y?x+' / '+y:'';
-  const merchantNpcCount=Number(state.merchantNpcCount);
-  const trainerNpcCount=Number(state.trainerNpcCount);
+  const {merchantNpcCount,trainerNpcCount}=state;
   const npcParts=[];
-  if(Number.isFinite(merchantNpcCount)&&merchantNpcCount>=0)npcParts.push(Math.trunc(merchantNpcCount)+' Händler');
-  if(Number.isFinite(trainerNpcCount)&&trainerNpcCount>=0)npcParts.push(Math.trunc(trainerNpcCount)+' Lehrer');
+  if(Number.isInteger(merchantNpcCount)&&merchantNpcCount>=0)npcParts.push(merchantNpcCount+' Händler');
+  if(Number.isInteger(trainerNpcCount)&&trainerNpcCount>=0)npcParts.push(trainerNpcCount+' Lehrer');
   const npcSummary=npcParts.join(' · ');
   if(!bind&&!place&&!npcSummary)return '';
   return '<div class="character-presence">'+
@@ -406,22 +404,18 @@ function addonPresence(c,stateOverride=null){
     (npcSummary?'<div class="character-presence-npcs"><small>Entdeckte NPCs</small><strong>'+esc(npcSummary)+'</strong></div>':'')+
     '</div>';
 }
-function instanceStatusPanel(c,stateOverride=null){
-  const state=stateOverride&&typeof stateOverride==='object'?stateOverride:addonSyncState(c);
-  if(!state){
+function instanceStatusPanel(c,stateOverride){
+  const state=addonSyncState(c,stateOverride);
+  if(!state||state.pending===true){
     return '<div class="section addon-game-status"><h3>Instanzen &amp; Dungeons</h3>'+
-      addonDataRequirement(c,{
-        title:'Instanzdaten noch nicht verfügbar',
-        detail:'besuchte Instanzen, aktive Bindungen und Bossfortschritte automatisch hier angezeigt.'
-      })+'</div>';
+      addonDataRequirement(c,{title:'Instanzdaten noch nicht verfügbar',state})+'</div>';
   }
 
   const visited=Array.isArray(state.visitedInstances)?state.visitedInstances:[];
   const lockouts=Array.isArray(state.lockouts)?state.lockouts:[];
   const rows=new Map();
   const rowKey=entry=>{
-    const id=Number(entry?.instanceID);
-    const difficulty=Number(entry?.difficultyID);
+    const {instanceID:id,difficultyID:difficulty}=entry;
     return Number.isInteger(id)&&id>0?'id:'+id+':'+(Number.isInteger(difficulty)?difficulty:''):String(entry?.name||'').toLocaleLowerCase('de-DE')+':'+String(entry?.difficultyName||'').toLocaleLowerCase('de-DE');
   };
 
@@ -429,48 +423,59 @@ function instanceStatusPanel(c,stateOverride=null){
     if(!entry?.name)continue;
     rows.set(rowKey(entry),{...entry,visited:true});
   }
+  const now=Date.now();
   for(const entry of lockouts){
     if(!entry?.name)continue;
     const key=rowKey(entry);
     const previous=rows.get(key)||{};
-    rows.set(key,{...previous,...entry,visited:true,activeBinding:true});
+    const activeBinding=(entry.locked===true||entry.extended===true)&&Date.parse(entry.resetAt||'')>now;
+    rows.set(key,{...previous,...entry,activeBinding});
   }
 
   const instances=displayOrder('instances',[...rows.values()]);
   const completedCount=instances.filter(entry=>{
-    const done=Number(entry.encounterProgress),total=Number(entry.numEncounters);
-    return Number.isFinite(done)&&Number.isFinite(total)&&total>0&&done>=total;
+    return entry.activeBinding&&validEncounterProgress(entry)&&entry.encounterProgress===entry.numEncounters;
   }).length;
 
   const list=instances.length?'<div class="addon-instance-list">'+displayList('instances',instances,entry=>{
-    const done=Number(entry.encounterProgress),total=Number(entry.numEncounters);
-    const hasProgress=Number.isFinite(done)&&Number.isFinite(total)&&total>0;
-    const completed=hasProgress&&done>=total;
+    const {encounterProgress:done,numEncounters:total}=entry;
+    const hasProgress=validEncounterProgress(entry);
+    const completed=hasProgress&&done===total;
     const type=entry.isRaid===true||entry.instanceType==='raid'?'Raid':entry.instanceType==='party'?'Dungeon':'Instanz';
     const reset=entry.activeBinding?formatAddonDate(entry.resetAt):null;
-    const meta=[type,entry.difficultyName,reset?('Reset '+reset):null].filter(Boolean);
-    const status=completed?'Abgeschlossen':hasProgress?(done+'/'+total+' Bosse'):entry.activeBinding?'Gebunden':'Besucht';
+    const meta=[type,entry.difficultyName,reset?('Bindung endet am '+reset):null].filter(Boolean);
+    const status=completed?'Abgeschlossen':hasProgress?(done+'/'+total+' Bosse'):entry.activeBinding?'Gebunden':entry.visited?'Besucht':'Zuletzt gemeldet';
     return '<div class="addon-lockout"><div><strong>'+esc(entry.name)+'</strong>'+(meta.length?'<small>'+esc(meta.join(' · '))+'</small>':'')+'</div><span>'+esc(status)+'</span></div>';
   }).join('')+'</div>':'<p class="knowledge-empty">Noch keine Instanz oder Dungeon im AddOn-Verlauf erfasst.</p>';
 
   return '<div class="section addon-game-status"><h3>Instanzen &amp; Dungeons</h3>'+
     '<div class="addon-instance-overview"><strong>'+esc(instances.length)+' erfasst</strong>'+
-      '<span>'+(completedCount?esc(completedCount)+' aktuell als abgeschlossen bestätigt':'Besuche und aktuelle Bossfortschritte aus dem WoW-AddOn')+'</span></div>'+
+      '<span>'+(completedCount?esc(completedCount)+' aktuell als abgeschlossen bestätigt':'Besuche und zuletzt gemeldete Bossfortschritte')+'</span></div>'+
     list+
     '</div>';
 }
-function gameStatusPanel(c,stateOverride=null){return instanceStatusPanel(c,stateOverride);}
+function validEncounterProgress({encounterProgress:done,numEncounters:total}){
+  return Number.isInteger(done)&&Number.isInteger(total)&&total>0&&done>=0&&done<=total;
+}
+function gameStatusPanel(c,stateOverride){return instanceStatusPanel(c,stateOverride);}
 
 function classAbilityRankNumber(rank){
   const match=String(rank||'').match(/\d+/);
   return match?Number(match[0]):0;
 }
-function highestKnownClassAbilities(entries=[]){
+function hasNamedClassAbility(entry){
+  if(!Number.isInteger(Number(entry?.id))||Number(entry.id)<=0||typeof entry.name!=='string')return false;
+  const name=entry.name.trim();
+  return Boolean(name)&&!/^(?:(?:Klassenfähigkeit|Zauber|Spell)\s+)?#?\s*\d+$/iu.test(name);
+}
+function hasConfirmedClassAbilities(c){
+  return c.knownClassAbilitiesVerified===true&&!(c.knownClassAbilitiesSource==='WoW-Spellbook'&&addonSyncState(c)?.pending===true);
+}
+function highestKnownClassAbilities(entries){
   const byAbility=new Map();
   for(const entry of Array.isArray(entries)?entries:[]){
-    if(!Number.isInteger(Number(entry?.id)))continue;
-    const name=String(entry?.name||'').trim();
-    const key=name?name.toLocaleLowerCase('de-DE'):'id:'+Number(entry.id);
+    if(!hasNamedClassAbility(entry))continue;
+    const key=entry.name.trim().toLocaleLowerCase('de-DE');
     const current=byAbility.get(key);
     if(!current){
       byAbility.set(key,entry);
@@ -488,27 +493,23 @@ function highestKnownClassAbilities(entries=[]){
     .sort(compareNamedRecords);
 }
 function classAbilitiesPanel(c){
-  const abilities=highestKnownClassAbilities(c.knownClassAbilities);
-  const verified=c.knownClassAbilitiesVerified===true;
-  const captured=Number.isFinite(Date.parse(c.knownClassAbilitiesCapturedAt||''))
-    ?new Date(c.knownClassAbilitiesCapturedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-    :null;
+  const verified=hasConfirmedClassAbilities(c);
+  const abilities=verified?highestKnownClassAbilities(c.knownClassAbilities):[];
+  const captured=formatAddonDate(c.knownClassAbilitiesCapturedAt);
+  const summary=abilities.length?abilities.length+(abilities.length===1?' gelernte Fähigkeit':' gelernte Fähigkeiten'):'Keine benannten Fähigkeiten verfügbar';
   const learned=verified
-    ?'<div class="spellbook-status is-verified"><strong>'+abilities.length+' gelernte Fähigkeiten</strong><span>Je Fähigkeit der höchste bekannte Rang · direkt aus dem persönlichen WoW-Spellbook'+(captured?' · Stand '+esc(captured):'')+'</span></div>'+
+    ?'<div class="spellbook-status is-verified"><strong>'+summary+'</strong><span>Je Fähigkeit der höchste bekannte Rang aus deinem Zauberbuch'+(captured?' · Stand '+esc(captured):'')+'</span></div>'+
       (abilities.length
         ?'<details class="details spellbook-known" open><summary>Gelernte Fähigkeiten anzeigen · '+abilities.length+'</summary><div class="spellbook-known-list">'+displayList('alphabetical',abilities,entry=>{
           const icon=entry.iconUrl
             ?'<img class="spellbook-ability-icon" src="'+esc(entry.iconUrl)+'" alt="" width="36" height="36" loading="lazy">'
             :'<span class="spellbook-ability-icon is-fallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h5.2c1.1 0 1.8.5 1.8 1.5v13c0-1-.7-1.5-1.8-1.5H5z"/><path d="M19 4.5h-5.2c-1.1 0-1.8.5-1.8 1.5v13c0-1 .7-1.5 1.8-1.5H19z"/><path d="M8 8h2M14 8h2"/></svg></span>';
-          return '<div class="spellbook-known-entry">'+icon+'<div class="spellbook-known-copy"><strong>'+esc(entry.name||('Klassenfähigkeit #'+entry.id))+'</strong>'+
+          return '<div class="spellbook-known-entry">'+icon+'<div class="spellbook-known-copy"><strong>'+esc(entry.name)+'</strong>'+
             (entry.inferredFromHigherRank===true?'<small>Durch höheren bekannten Rang mitgelernt</small>':'')+
             '</div>'+(entry.rank?'<span class="spellbook-known-rank">'+esc(entry.rank)+'</span>':'')+'</div>';
         }).join('')+'</div></details>'
-        :'<p class="spellbook-empty">Im synchronisierten Spellbook wurden keine Klassenfähigkeiten gefunden.</p>')
-    :addonDataRequirement(c,{
-        title:'Klassenfähigkeiten noch nicht verfügbar',
-        detail:'deine persönlichen Klassenfähigkeiten automatisch hier angezeigt.'
-      });
+        :'')
+    :addonDataRequirement(c,{title:'Klassenfähigkeiten noch nicht verfügbar'});
   return '<div class="section class-abilities-section"><h3>Klassenfähigkeiten</h3>'+learned+'</div>';
 }
 
@@ -986,7 +987,7 @@ function setActiveCharacterTab(slug,tab){
   cards.querySelectorAll('[data-character-panel]').forEach(panel=>{
     if(panel.dataset.characterSlug!==slug)return;
     panel.hidden=panel.dataset.characterPanel!==tab;
-    if(panel.hidden||panel.dataset.mounted)return;
+    if(panel.hidden||(panel.dataset.mounted&&tab!=='game'))return;
     panel.innerHTML=characterPanelContent(character,tab,new Set());
     panel.dataset.mounted='true';
     if(tab==='talents')bindTalentPanel(panel,character);
@@ -1374,16 +1375,20 @@ function workshopLearningHtml(result){
         '</div>'
       :'<p>'+esc(result.learningSourcesReason||'Derzeit ist keine konkrete Bezugsquelle bekannt.')+'</p>';
   return '<section class="workshop-learning"><h4>Wer könnte es lernen?</h4>'+
-    '<p class="workshop-recipe-line"><span class="knowledge-title">'+knowledgeIcon(result.item?.iconUrl,28)+'<strong>'+esc(recipe.name||result.item?.name||'Rezept')+'</strong></span>'+requirement+'</p>'+
+    '<p class="workshop-recipe-line"><span class="knowledge-title">'+knowledgeIcon(result.item?.iconUrl,28)+'<strong>'+esc(workshopItemLabel(recipe.name||result.item?.name,'Rezept'))+'</strong></span>'+requirement+'</p>'+
     workshopLearningCandidatesHtml(result)+
     '<div class="workshop-learning-sources"><h5>Bezugsquellen</h5>'+sourceHtml+'</div></section>';
+}
+function workshopItemLabel(name,fallback='Unbekannter Gegenstand'){
+  const label=typeof name==='string'?name.trim():'';
+  return label&&!/^(?:(?:Item|Gegenstand)\s+)?#?\s*\d+$/iu.test(label)?label:fallback;
 }
 function workshopTreeHtml(node,depth=0){
   if(!node?.item)return '';
   const craftable=node.status==='craftable'&&node.recipe;
   const status=craftable
     ?'<span class="workshop-node-status is-craftable">Herstellbar · '+esc(workshopCrafterText(node.recipe.crafters||[]))+'</span>'
-    :node.status==='from-surplus'?'<span class="workshop-node-status is-craftable">Aus bereits geplanter Herstellung</span>':'<span class="workshop-node-status is-obtain">Muss beschafft werden</span>';
+    :node.status==='from-surplus'?'<span class="workshop-node-status is-craftable">Aus bereits geplanter Herstellung</span>':'<span class="workshop-node-status is-obtain">'+(node.status==='unknown-item'?'Bezugsquelle offen':'Muss beschafft werden')+'</span>';
   const recipe=craftable
     ?'<div class="workshop-node-meta"><span>'+esc(node.recipe.profession||'Beruf')+'</span><span>'+esc(node.recipe.craftsRequired)+'× Herstellung</span>'+
       (node.recipe.yieldPerCraft?.variable?'<span>Ausbeute '+esc(node.recipe.yieldPerCraft.min)+'–'+esc(node.recipe.yieldPerCraft.max)+'</span>':'')+
@@ -1391,7 +1396,7 @@ function workshopTreeHtml(node,depth=0){
     :'';
   const children=displayList('materialBranches',node.materials||[],child=>workshopTreeHtml(child,depth+1)).join('');
   return '<div class="workshop-tree-node" style="--workshop-depth:'+depth+'"><div class="workshop-node-card">'+
-    '<div class="workshop-node-title"><strong>'+esc(node.quantity)+'× '+esc(node.item.name)+'</strong>'+status+'</div>'+recipe+'</div>'+
+    '<div class="workshop-node-title"><strong>'+esc(node.quantity)+'× '+esc(workshopItemLabel(node.item.name))+'</strong>'+status+'</div>'+recipe+'</div>'+
     (children?'<div class="workshop-tree-children">'+children+'</div>':'')+'</div>';
 }
 function workshopResultHtml(){
@@ -1406,11 +1411,11 @@ function workshopResultHtml(){
   const issue=result.plan?.issues?.[0]?.code;
   const blockedReason=issue==='cycle-detected'?'Die Rezeptabhängigkeiten bilden einen Kreis.':'Die Berechnung überschreitet eine sichere Mengen- oder Strukturgrenze.';
   return '<article class="workshop-result">'+
-    '<div class="workshop-result-head"><div><span class="workshop-kicker">'+(blocked?'PRODUKTIONSPLAN NICHT BERECHENBAR':craftable?'DIE DALTONS KÖNNEN DAS':'DERZEIT NICHT IM REPERTOIRE')+'</span><h3 class="knowledge-title">'+knowledgeIcon(item.iconUrl,40)+esc(item.name||('Item '+item.id))+'</h3>'+
+    '<div class="workshop-result-head"><div><span class="workshop-kicker">'+(blocked?'PRODUKTIONSPLAN NICHT BERECHENBAR':craftable?'DIE DALTONS KÖNNEN DAS':'DERZEIT NICHT IM REPERTOIRE')+'</span><h3 class="knowledge-title">'+knowledgeIcon(item.iconUrl,40)+esc(workshopItemLabel(item.name))+'</h3>'+
     '<p>'+esc(workshopCrafterText(topCrafters))+'</p></div>'+
     (craftable?'<label class="workshop-quantity"><span>Menge</span><input id="workshopQuantity" type="number" min="1" max="9999" step="1" value="'+esc(workshopState.quantity)+'"></label>':'')+'</div>'+
     (craftable&&tree?'<section class="workshop-production"><h4>Produktionsbaum</h4>'+workshopTreeHtml({...tree,item:{...tree.item,name:item.name||tree.item?.name}},0)+'</section>':'')+
-    (craftable&&base.length?'<section class="workshop-base-materials"><h4>Am Ende zu beschaffen</h4><div class="workshop-material-grid">'+displayList('alphabetical',base,material=>'<div><strong>'+esc(material.quantity)+'×</strong><span>'+esc(material.name)+'</span></div>').join('')+'</div></section>':'')+
+    (craftable&&base.length?'<section class="workshop-base-materials"><h4>Am Ende zu beschaffen</h4><div class="workshop-material-grid">'+displayList('alphabetical',base,material=>'<div><strong>'+esc(material.quantity)+'×</strong><span>'+esc(workshopItemLabel(material.name))+'</span></div>').join('')+'</div></section>':'')+
     (blocked?'<p class="error">'+esc(blockedReason)+' Es kann keine verlässliche Materialliste angezeigt werden.</p>':'')+
     (!craftable&&!blocked?workshopLearningHtml(result):'')+
     (result.source==='foreverdb'?'<p class="workshop-credit">Rezeptdaten: <a href="https://foreverdb.net" target="_blank" rel="noopener">ForeverDB.net</a></p>':'')+
@@ -1897,17 +1902,16 @@ function renderLocationPlanner(){
   let characterSummary='';
   if(selectedCharacter){
     const professionText=displayList('professions',selectedCharacter.professions||[],p=>p.name+' '+(p.current??'–')+'/'+(p.max??'–')).join(' · ');
-    const learnedClassAbilities=Array.isArray(selectedCharacter.knownClassAbilities)?selectedCharacter.knownClassAbilities:[];
-    const spellbookCaptured=Number.isFinite(Date.parse(selectedCharacter.knownClassAbilitiesCapturedAt||''))
-      ?new Date(selectedCharacter.knownClassAbilitiesCapturedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-      :null;
-    const learnedClassDetails=selectedCharacter.knownClassAbilitiesVerified
-      ?'<details class="planner-known-abilities"><summary>Bereits gelernte Klassenränge · '+esc(learnedClassAbilities.length)+(spellbookCaptured?' · Stand '+esc(spellbookCaptured):'')+'</summary><div class="planner-known-ability-list">'+
-        (learnedClassAbilities.length
-          ?displayList('alphabetical',learnedClassAbilities,ability=>'<span><strong>'+esc(ability.name||('Klassenfähigkeit #'+ability.id))+'</strong>'+(ability.rank?'<small>'+esc(ability.rank)+'</small>':'')+(ability.inferredFromHigherRank===true?'<small>durch höheren bekannten Rang mitgelernt</small>':'')+'</span>').join('')
-          :'<span><strong>Noch keine Klassenränge im synchronisierten Spellbook</strong></span>')+
-        '</div></details>'
-      :'<small>Persönlicher Lernstand noch offen · für vollständige Daten das WoW-Forever-AddOn über CurseForge installieren; nach der ersten Synchronisation wird der Lernstand automatisch übernommen.</small>';
+    const spellbookCaptured=formatAddonDate(selectedCharacter.knownClassAbilitiesCapturedAt);
+    const learnedClassAbilities=(Array.isArray(selectedCharacter.knownClassAbilities)?selectedCharacter.knownClassAbilities:[]).filter(hasNamedClassAbility);
+    let learnedClassDetails=addonDataRequirement(selectedCharacter,{title:'Persönlicher Lernstand noch offen'});
+    if(hasConfirmedClassAbilities(selectedCharacter)){
+      learnedClassDetails=learnedClassAbilities.length
+        ?'<details class="planner-known-abilities"><summary>Bereits gelernte Klassenränge · '+esc(learnedClassAbilities.length)+(spellbookCaptured?' · Stand '+esc(spellbookCaptured):'')+'</summary><div class="planner-known-ability-list">'+
+          displayList('alphabetical',learnedClassAbilities,ability=>'<span><strong>'+esc(ability.name)+'</strong>'+(ability.rank?'<small>'+esc(ability.rank)+'</small>':'')+(ability.inferredFromHigherRank===true?'<small>durch höheren bekannten Rang mitgelernt</small>':'')+'</span>').join('')+
+          '</div></details>'
+        :'<p>Für dein Zauberbuch liegen noch keine benannten Klassenränge vor.</p>';
+    }
     characterSummary='<section class="planner-character"><div><span class="planner-kicker">AKTUELLER STAND</span><h3>'+esc(selectedCharacter.name)+' · Level '+esc(selectedCharacter.level??'–')+'</h3>'+(professionText?'<p>'+esc(professionText)+'</p>':'')+learnedClassDetails+'</div>'+
       '<div class="planner-character-count"><strong>'+esc(data.counts?.availableNow??0)+'</strong><span>unterschiedliche aktuell mögliche Erledigungen an allen verfügbaren Orten</span></div></section>';
   }
@@ -1927,7 +1931,7 @@ function renderLocationPlanner(){
     })).filter(npc=>npc.actions.length);
     const unverifiedClassCount=visible.filter(action=>action.category==='class-abilities'&&action.learnedState==='unknown').length;
     const classStatusWarning=unverifiedClassCount
-      ?'<div class="planner-status-warning" role="note"><strong>Persönlicher Klassen-Lernstand offen</strong><span>'+unverifiedClassCount+' Klassenfähigkeit'+(unverifiedClassCount===1?'':'en')+' ist hier grundsätzlich lernbar, aber der persönliche Spellbook-Stand dieses Charakters wird von der Online-Profilquelle derzeit nicht geliefert. Diese Einträge werden deshalb nicht automatisch ausgewählt.</span></div>'
+      ?'<div class="planner-status-warning" role="note"><strong>Persönlicher Klassen-Lernstand offen</strong><span>'+unverifiedClassCount+' Klassenfähigkeit'+(unverifiedClassCount===1?' ist':'en sind')+' hier grundsätzlich lernbar. Solange der Stand deines Zauberbuchs offen ist, bleibt die automatische Auswahl für diese Einträge deaktiviert.</span></div>'
       :'';
     const atLocation=Number(data.counts?.atLocation)||0;
     body=(atLocation?plannerCategoryFilters(data):'')+classStatusWarning+plannerLiveDiscoveriesHtml(data)+
@@ -2088,7 +2092,7 @@ async function load({silent=false,force=false}={}){
           lastGeneratedAt=fallbackData.generatedAt||null;
           render(fallbackData);
           if(location.hash==='#talentplaner'&&!talentPlannerView.hidden)showTalentPlanner();
-          status.textContent='Datenbank derzeit nicht verfügbar – letzter GitHub-Sicherungsstand.';
+          status.textContent='Die aktuellen Spieldaten sind gerade nicht erreichbar. Du siehst den letzten verfügbaren Stand.';
         }catch{
           if(displayedData||requestSequence<appliedPayloadSequence)return false;
           status.innerHTML='<span class="error">Gespeicherte Daten konnten nicht geladen werden.</span>';

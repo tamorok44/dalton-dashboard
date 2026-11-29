@@ -50,7 +50,7 @@ const document={querySelector(selector){
 }};
 const window={addEventListener(){}};
 const location={hash:''};
-const ui=new Function('document','window','location','HUNTER_PET_RULEBOOK_VERSION','hunterPetFamily','hunterPetCombatProfile','hunterPetMechanics','reputationStages','reputationColors','createTalentPlanner','displayedTalentText','resolvePersonalTalentState',executableSource.slice(0,start)+'\nreturn {beginPayloadRequest,sharedVersionCheck,displayOrder,displayList,talentPanel,personalTalentRanks,talentNodeStatus,talentGraph,talentNodeDetail,setTalentCatalog:value=>{displayedTalentCatalog=value},compareGermanNames,sortNamedRecords,sortQuestRecords,questGroupStatus,characterPanelContent,highestKnownClassAbilities,professionKnowledgeForDisplay,cmpSectionRows,questsPanel,render,applyServerPayload,addonSyncState,addonPresence,instanceStatusPanel,recipeRows,professionRows,professionScale,sortProfessionsForDisplay,statsPanel,equipmentSlotOrder,getDisplayedData:()=>displayedData,experienceProgress,totalXpAtLevel,setActiveCharacterTab,hunterPetsPanel,hunterPetCombatPanel,characterTabsFor,classAbilitiesPanel,gameStatusPanel,reputationPanel,plannerState,plannerKnownCopper,plannerPrice,plannerPriceSource,plannerPriceTier,plannerPriceSourceLabel,plannerOffers,plannerCheapestKnownOffer,plannerRequestOfferSelection,plannerConfirmSwitch,plannerKeepSelection,plannerClearSelection,plannerSelectAllVisible,plannerSelectedActions,plannerSelectionHtml,plannerPriceWarningHtml,plannerSwitchHtml,plannerNpcHtml};')(document,window,location,HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics,reputationStages,reputationColors,createTalentPlanner,displayedTalentText,resolvePersonalTalentState);
+const ui=new Function('document','window','location','HUNTER_PET_RULEBOOK_VERSION','hunterPetFamily','hunterPetCombatProfile','hunterPetMechanics','reputationStages','reputationColors','createTalentPlanner','displayedTalentText','resolvePersonalTalentState',executableSource.slice(0,start)+'\nreturn {beginPayloadRequest,sharedVersionCheck,displayOrder,displayList,talentPanel,personalTalentRanks,talentNodeStatus,talentGraph,talentNodeDetail,setTalentCatalog:value=>{displayedTalentCatalog=value},compareGermanNames,sortNamedRecords,sortQuestRecords,questGroupStatus,characterPanelContent,highestKnownClassAbilities,professionKnowledgeForDisplay,cmpSectionRows,questsPanel,render,applyServerPayload,addonSyncState,addonPresence,instanceStatusPanel,recipeRows,professionRows,professionScale,sortProfessionsForDisplay,statsPanel,equipmentSlotOrder,getDisplayedData:()=>displayedData,experienceProgress,totalXpAtLevel,setActiveCharacterTab,hunterPetsPanel,hunterPetCombatPanel,characterTabsFor,classAbilitiesPanel,gameStatusPanel,reputationPanel,plannerState,plannerKnownCopper,plannerPrice,plannerPriceSource,plannerPriceTier,plannerPriceSourceLabel,plannerOffers,plannerCheapestKnownOffer,plannerRequestOfferSelection,plannerConfirmSwitch,plannerKeepSelection,plannerClearSelection,plannerSelectAllVisible,plannerSelectedActions,plannerSelectionHtml,plannerPriceWarningHtml,plannerSwitchHtml,plannerNpcHtml,workshopTreeHtml};')(document,window,location,HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics,reputationStages,reputationColors,createTalentPlanner,displayedTalentText,resolvePersonalTalentState);
 
 const addonPayloadQa={
   data:{generatedAt:'2026-11-24T12:22:51.000Z',characters:[{...data.characters[0],slug:'cole-dalton',name:'Cole Dalton'}]},
@@ -495,18 +495,24 @@ assert.ok(ui.characterTabsFor({slug:'mage-test',classId:8,class:'Magier'}).some(
   'Every character gets the Instanzen & Dungeons tab');
 const spellbookOpen=ui.classAbilitiesPanel({slug:'cole-dalton',name:'Cole Dalton',knownClassAbilitiesVerified:false,knownClassAbilities:[]});
 assert.ok(spellbookOpen.includes('WoW-Forever-AddOn erforderlich'));
-assert.ok(spellbookOpen.includes('CurseForge'));
+assert.ok(spellbookOpen.includes('CurseForge')&&spellbookOpen.includes('/reload')&&spellbookOpen.includes('Verbindung der Gruppe oder deine eigene Bridge'));
 assert.ok(!spellbookOpen.includes('/dalton')&&!spellbookOpen.includes('Spellbook übernehmen'),'Dashboard darf keinen manuellen Spellbook-Code mehr verlangen');
 const gameStatusMissing=ui.gameStatusPanel({slug:'chucky-dalton',name:'Chucky Dalton',classId:11});
 assert.ok(gameStatusMissing.includes('WoW-Forever-AddOn erforderlich')&&gameStatusMissing.includes('CurseForge'),'Instanzbereich erklärt vor dem ersten Sync die AddOn-Voraussetzung');
 const presence=ui.addonPresence({slug:'cole-dalton',name:'Cole Dalton'},{
+  characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',
   currentLocation:{zone:'Die Insel Zephras',subZone:'Valanaar',x:.621,y:.734,bindLocation:'Valanaar'},
   merchantNpcCount:6,trainerNpcCount:2
 });
 assert.ok(presence.includes('Ruhestein')&&presence.includes('Valanaar')&&presence.includes('62.1 / 73.4'),'Ruhestein und letzter Standort stehen direkt bei der Charakteraktivität');
 assert.ok(presence.includes('Entdeckte NPCs')&&presence.includes('6 Händler · 2 Lehrer'),'Eindeutige Händler- und Lehrer-NPCs werden kompakt beim Standort angezeigt');
+const incompletePresence={characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',currentLocation:{zone:'Valanaar',x:null,y:null},merchantNpcCount:null,trainerNpcCount:null};
+assert.doesNotMatch(ui.addonPresence({slug:'cole-dalton'},incompletePresence),/0\.0 \/ 0\.0|0 Händler|0 Lehrer/);
+assert.equal(ui.addonPresence({slug:'other-dalton'},incompletePresence),'','A confirmation belongs to its own character');
+assert.equal(ui.addonPresence({slug:'cole-dalton'},{...incompletePresence,receivedAt:'unbekannt'}),'','An invalid timestamp cannot confirm a sync');
+assert.equal(ui.addonPresence({slug:'cole-dalton'},{...incompletePresence,pending:true}),'','Pending detail is never published in the character card');
 const gameStatusSynced=ui.gameStatusPanel({slug:'cole-dalton',name:'Cole Dalton',classId:8},{
-  receivedAt:'2026-11-24T09:30:00.000Z',
+  characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',
   visitedInstances:[
     {name:'Die Tiefenmine',instanceType:'party',instanceID:321,difficultyID:1,difficultyName:'Normal',lastSeenAt:'2026-11-23T20:00:00.000Z'},
     {name:'Der alte Raid',instanceType:'raid',instanceID:654,difficultyID:1,difficultyName:'Normal',lastSeenAt:'2026-11-22T20:00:00.000Z'}
@@ -522,16 +528,37 @@ assert.ok(gameStatusSynced.includes('Offene Höhlen')&&gameStatusSynced.includes
 assert.ok(gameStatusSynced.includes('Der alte Raid')&&gameStatusSynced.includes('Besucht'),'Historisch erkannte Instanz ohne aktuellen Fortschritt wird nur als besucht bezeichnet');
 assert.ok(!gameStatusSynced.includes('Ruhestein')&&!gameStatusSynced.includes('Letzter Standort'),'Standortdaten sind nicht mehr Teil des Instanz-Reiters');
 assert.ok(!gameStatusSynced.includes('Lockouts'),'Technische Lockout-Terminologie wird nicht angezeigt');
+assert.doesNotMatch(gameStatusSynced,/aktuell als abgeschlossen|Bindung endet am/,'Historical or undated lockouts are not confirmed current');
+const future=new Date(Date.now()+60*60*1000).toISOString();
+const liveLockouts={...incompletePresence,lockouts:[
+  {name:'Gebundene Testinstanz',locked:true,resetAt:future,numEncounters:4,encounterProgress:4},
+  {name:'Testinstanz ohne Bindung',locked:false,resetAt:future,numEncounters:5,encounterProgress:null},
+  {name:'Verlängerte Testinstanz',extended:true,resetAt:future,numEncounters:5,encounterProgress:9}
+]};
+const gameStatusLive=ui.gameStatusPanel({slug:'cole-dalton'},liveLockouts);
+assert.match(gameStatusLive,/1 aktuell als abgeschlossen bestätigt/);
+assert.equal((gameStatusLive.match(/Bindung endet am/g)||[]).length,2);
+assert.doesNotMatch(gameStatusLive,/0\/5 Bosse|9\/5 Bosse/,'Missing and impossible progress must remain unknown');
+const gameStatusPending=ui.gameStatusPanel({slug:'cole-dalton'},{...liveLockouts,pending:true});
+assert.match(gameStatusPending,/Synchronisation wird noch abgeschlossen/);
+assert.doesNotMatch(gameStatusPending,/Gebundene Testinstanz|CurseForge/);
 
 const spellbookVerified=ui.classAbilitiesPanel({
   slug:'cole-dalton',name:'Cole Dalton',knownClassAbilitiesVerified:true,
   knownClassAbilitiesCapturedAt:'2026-11-23T05:55:00.000Z',
   knownClassAbilities:[
     {id:133,name:'Feuerball',rank:'Rang 1',iconUrl:'https://blob.example/spell-133.webp'},
-    {id:143,name:'Feuerball',rank:'Rang 2',iconUrl:'https://blob.example/spell-143.webp',inferredFromHigherRank:true}
+    {id:143,name:'Feuerball',rank:'Rang 2',iconUrl:'https://blob.example/spell-143.webp',inferredFromHigherRank:true},
+    {id:34999,name:'Zauber #34999'},
+    {id:35001,name:null},
+    {id:35002,name:'35002'}
   ]
 });
-assert.ok(spellbookVerified.includes('1 gelernte Fähigkeiten'));
+assert.ok(spellbookVerified.includes('1 gelernte Fähigkeit'));
+assert.doesNotMatch(spellbookVerified,/34999|35001|35002/,'An unlocalized ability never exposes a raw number');
+const unnamedSpellbook=ui.classAbilitiesPanel({slug:'cole-dalton',knownClassAbilitiesVerified:true,knownClassAbilities:[{id:34998}]});
+assert.match(unnamedSpellbook,/Keine benannten Fähigkeiten verfügbar/);
+assert.doesNotMatch(unnamedSpellbook,/0 gelernte Fähigkeiten|34998/);
 assert.ok(spellbookVerified.includes('Feuerball')&&spellbookVerified.includes('Rang 2'));
 assert.ok(spellbookVerified.includes('Durch höheren bekannten Rang mitgelernt'));
 assert.ok(spellbookVerified.includes('class="spellbook-ability-icon"')&&spellbookVerified.includes('https://blob.example/spell-143.webp'),'Gelernte Klassenfähigkeiten zeigen das archivierte Zauberbild vorne an');
@@ -668,6 +695,9 @@ assert.ok(source.includes('Rezeptkatalog · ')&&!source.includes('ForeverDB verb
 assert.ok(source.includes('Eigenständige Dalton-Werkstatt')&&source.includes('Eigenständiger Dalton-Ortsplaner')&&source.includes('https://foreverdb.net'),'Eigene Planung und externe Quellen bleiben transparent getrennt');
 assert.ok(heroHtml.includes('id="workshopView" class="main-view workshop-view"'),'Werkstatt nutzt verbindlichen main-view-Vertrag');
 assert.ok(source.includes("location.hash==='#werkstatt'?'workshop'"),'Werkstatt hat eigene Hash-Route');
+const unknownMaterial=ui.workshopTreeHtml({item:{id:90283,name:'Item 90283'},quantity:2,status:'unknown-item'});
+assert.match(unknownMaterial,/2× Unbekannter Gegenstand.*Bezugsquelle offen/);
+assert.doesNotMatch(unknownMaterial,/90283|Muss beschafft werden/);
 assert.ok(source.includes("workshopFetch('/api/workshop"),'Werkstatt nutzt serverseitige API');
 assert.ok(source.includes("function segmentedControl("),'Binäre Ansichtsfilter verwenden die gemeinsame Segment-Komponente');
 assert.ok(source.includes("segmentedControl('compare-mode'"),'Vergleich nutzt den gemeinsamen Segment-Schalter');

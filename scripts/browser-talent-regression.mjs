@@ -365,10 +365,14 @@ try{
      // without reloading. The actual Redis allocation is tested separately.
      let generationIndex=1;
      const generationPayload=()=>({
-       data:{generatedAt:new Date(Date.parse(checkedAt)+generationIndex).toISOString(),
+       data:{generatedAt:new Date(Date.parse(checkedAt)+Math.min(generationIndex,3)).toISOString(),
          characters:browserRoster.map(c=>c.classId===8?{...c,knownClassAbilitiesVerified:true,
            knownClassAbilitiesCapturedAt:checkedAt,knownClassAbilitiesSyncedAt:checkedAt,
-           knownClassAbilities:[{id:generationIndex===1?133:116,name:generationIndex===1?'QA Feuerball':'QA Frostblitz',rank:'Rang 1'}]}:c)},
+           knownClassAbilitiesSource:generationIndex>=3?'WoW-Spellbook':'blizzard-spellbook',
+           knownClassAbilities:[{id:generationIndex===1?133:116,name:generationIndex===1?'QA Feuerball':'QA Frostblitz',rank:'Rang 1'},
+             {id:34999,name:'Zauber #34999'}]}:c)},
+       addonSync:generationIndex<3?{}:{'qa-class-8':{characterSlug:'qa-class-8',syncId:'qa-stable-sync',receivedAt:checkedAt,
+         ...(generationIndex===3?{pending:true}:{}),lockouts:[{name:'QA Tiefenmine'}],visitedInstances:[],currentLocation:{zone:'QA Valanaar',x:null,y:null}}},
        petRules:browserPetRules,dataVersion:{version:'qa-addon-generation-'+generationIndex}
      });
      await racePage.route(versionGet,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(generationPayload().dataVersion)}));
@@ -376,19 +380,39 @@ try{
      await racePage.bringToFront();
      await racePage.locator('#qa-class-8-tab-abilities').click();
      const abilityPanel=racePage.locator('#qa-class-8-panel-abilities');
-     for(const [index,name] of [[1,'QA Feuerball'],[2,'QA Frostblitz']]){
+     assert.match(await abilityPanel.innerText(),/CurseForge.*\/reload.*Verbindung der Gruppe oder deine eigene Bridge/s);
+     async function checkGeneration(index){
        generationIndex=index;
        await racePage.evaluate(()=>{
-         const before=Date.now.bind(Date);Date.now=()=>before()+120000;
+         const current=Date.now();Date.now=()=>current+120000;
          try{localStorage.removeItem('dalton-public-version-check-v1')}catch{}
          try{Object.defineProperty(navigator,'locks',{configurable:true,value:undefined})}catch{}
          window.dispatchEvent(new Event('online'));
        });
+     }
+     for(const [index,name] of [[1,'QA Feuerball'],[2,'QA Frostblitz']]){
+       await checkGeneration(index);
        await abilityPanel.getByText(name,{exact:true}).waitFor({state:'visible'});
        if(index===2)assert.equal(await abilityPanel.getByText('QA Feuerball',{exact:true}).count(),0);
+       assert.doesNotMatch(await abilityPanel.innerText(),/34999/);
        await racePage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      }
      result.monotonicAddonGenerations=true;
+     await checkGeneration(3);
+     await abilityPanel.getByText('Synchronisation wird noch abgeschlossen',{exact:true}).waitFor({state:'visible'});
+     assert.doesNotMatch(await abilityPanel.innerText(),/QA Frostblitz|34999/);
+     await racePage.locator('#qa-class-8-tab-game').click();
+     const gamePanel=racePage.locator('#qa-class-8-panel-game');
+     assert.match(await gamePanel.innerText(),/Synchronisation wird noch abgeschlossen/);
+     assert.equal(await gamePanel.getByText('QA Tiefenmine',{exact:true}).count(),0);
+     assert.equal(await racePage.getByText('QA Valanaar',{exact:true}).count(),0);
+     await checkGeneration(4);
+     await gamePanel.getByText('QA Tiefenmine',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await racePage.getByText('QA Valanaar',{exact:true}).isVisible(),true);
+     await racePage.locator('#qa-class-8-tab-abilities').click();
+     assert.equal(await abilityPanel.getByText('QA Frostblitz',{exact:true}).isVisible(),true);
+     assert.doesNotMatch(await abilityPanel.innerText(),/34999/);
+     result.addonSyncGuidanceAndSettlement=true;
 
    }finally{releaseOld();await racePage.close();}
 

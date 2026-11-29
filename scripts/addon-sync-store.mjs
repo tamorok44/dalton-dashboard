@@ -136,7 +136,8 @@ export async function loadPublicAddonSyncStates(characterSlugs=[]){
       if(selected.conflict||selected.value!==modern)continue;
       let envelope;try{envelope=JSON.parse(rows[i+1])}catch{continue}
       const summary=envelope?.summary;
-      if(envelope?.schema!==1||summary?.characterSlug!==slug||summary.syncId!==(modern.syncId??null)||summary.receivedAt!==modern.receivedAt||!Array.isArray(summary.lockouts)||!Array.isArray(summary.visitedInstances))continue;
+      if(envelope?.schema!==1||summary?.characterSlug!==slug||summary.syncId!==(modern.syncId??null)||summary.receivedAt!==modern.receivedAt||
+        (summary.pending===true)!==(modern.pending===true)||!Array.isArray(summary.lockouts)||!Array.isArray(summary.visitedInstances))continue;
       result[slug]=summary;missing.delete(slug);
     }
   }catch(error){

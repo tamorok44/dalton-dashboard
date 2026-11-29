@@ -10,7 +10,7 @@ export function versionScope(){return process.env.VERCEL_ENV==='production'?'pro
 export function addonVersionField(slug){return 'addon:'+versionScope()+':'+slug}
 export function characterVersionMetadata(data){return {generatedAt:data?.generatedAt||null,slugs:(data?.characters||[]).map(c=>c.slug).filter(Boolean)}}
 export function petVersionMetadata(state){return state?{checkedAt:state.checkedAt||null,rulebookVersion:state.rulebookVersion||null,overall:state.overall||null}:null}
-export function addonVersionMetadata(state){return state?{syncId:state.payload?.syncId||null,receivedAt:state.receivedAt||null}:null}
+export function addonVersionMetadata(state){return state?{syncId:state.payload?.syncId||null,receivedAt:state.receivedAt||null,...(state.pendingObservations===true?{pending:true}:{})}:null}
 export function parseVersionMetadata(raw){try{return typeof raw==='string'?JSON.parse(raw):raw??null}catch{return null}}
 
 // Accept the historical UTC spellings while keeping one sortable millisecond

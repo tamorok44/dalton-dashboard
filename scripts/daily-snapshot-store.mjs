@@ -5,7 +5,8 @@ const compress=promisify(gzip),decompress=promisify(gunzip);
 import {canonicalRoster,rosterKey} from './daily-roster.mjs';
 import {FOREVER_CHARACTER_ENDPOINTS,foreverProfileSlug} from './blizzard-api.mjs';
 
-const MAX_COMPRESSED=16*1024*1024,MAX_RAW=64*1024*1024;
+export const MAX_DAILY_ARCHIVE_COMPRESSED_BYTES=16*1024*1024;
+const MAX_RAW=64*1024*1024;
 // Minimum known forms for domains used by our own readers. Other endpoints
 // remain in the raw archive with transport evidence only.
 const archiveArrayFields={
@@ -83,6 +84,24 @@ function metadata(snapshot,date,blob,compressed,raw,quality,roster){
     rawBytes:raw.length,gzipBytes:compressed.length,sha256:createHash('sha256').update(compressed).digest('hex'),
     characters:Object.keys(snapshot.characters).length,endpoints:Object.keys(FOREVER_CHARACTER_ENDPOINTS).length};
 }
+async function decodeDailySnapshot(date,blob,compressed,roster,signal,deadlineAt){
+  const raw=await withinArchiveDeadline(()=>decompress(compressed,{maxOutputLength:MAX_RAW}),signal,deadlineAt);
+  const snapshot=JSON.parse(raw.toString('utf8')),quality=classifySnapshot(snapshot,{expectedRoster:roster,date});
+  const meta=metadata(snapshot,date,blob,compressed,raw,quality,roster);
+  assertBudget(signal,deadlineAt);return meta;
+}
+// Validates an exported copy without provider access. The caller must still
+// prove authenticated access to the object from the intended runtime.
+export async function verifyDailySnapshotBytes(reference,compressed,{signal=AbortSignal.timeout(10000),deadlineAt=performance.now()+10000}={}){
+  const {date,roster,sha256,gzipBytes,rawBytes}=reference;
+  verifyBlob(reference,archivePath(date,roster));
+  if(reference.archiveStatus!=='private'||reference.rosterKey!==rosterKey(roster)||
+    !Buffer.isBuffer(compressed)||compressed.length>MAX_DAILY_ARCHIVE_COMPRESSED_BYTES||compressed.length!==gzipBytes||
+    createHash('sha256').update(compressed).digest('hex')!==sha256)throw Error('Archivbytes fehlen oder weichen ab');
+  const actual=await decodeDailySnapshot(date,reference,compressed,roster,signal,deadlineAt);
+  if(actual.rawBytes!==rawBytes||actual.characters!==reference.characters)throw Error('Archivinhalt weicht von der Inventur ab');
+  return actual;
+}
 // Bound the caller even when the SDK is sleeping in its retry backoff.
 // Transport is still signaled; an already accepted immutable object can be
 // recovered next run. Do not equate this with cancelling provider-side work.
@@ -111,7 +130,7 @@ export async function saveDailySnapshot(snapshot,date,{putImpl,signal=AbortSigna
   if(raw.length>MAX_RAW)throw new Error('Archiv zu groß');
   assertBudget(signal,deadlineAt);
   const compressed=await withinArchiveDeadline(()=>compress(raw,{level:6}),signal,deadlineAt);
-  if(compressed.length>MAX_COMPRESSED)throw new Error('Komprimiertes Archiv zu groß');
+  if(compressed.length>MAX_DAILY_ARCHIVE_COMPRESSED_BYTES)throw new Error('Komprimiertes Archiv zu groß');
   const put=putImpl??(await import('@vercel/blob')).put;
   // Yield to the timers even if JSON serialization consumed the budget.
   await new Promise(resolve=>setImmediate(resolve));
@@ -134,12 +153,9 @@ export async function recoverDailySnapshot(date,{getImpl,signal=AbortSignal.time
       const {done,value}=await withinArchiveDeadline(()=>reader.read(),signal,deadlineAt);
       if(done)break;
       size+=value.byteLength;
-      if(size>MAX_COMPRESSED)throw new Error('Komprimiertes Archiv zu groß');
+      if(size>MAX_DAILY_ARCHIVE_COMPRESSED_BYTES)throw new Error('Komprimiertes Archiv zu groß');
       chunks.push(Buffer.from(value));
     }
   }finally{void reader.cancel().catch(()=>{});}
-  const compressed=Buffer.concat(chunks,size),raw=await withinArchiveDeadline(()=>decompress(compressed,{maxOutputLength:MAX_RAW}),signal,deadlineAt);
-  const snapshot=JSON.parse(raw.toString('utf8')),quality=classifySnapshot(snapshot,{expectedRoster:roster,date});
-  const meta=metadata(snapshot,date,result.blob,compressed,raw,quality,roster);
-  assertBudget(signal,deadlineAt);return meta;
+  return decodeDailySnapshot(date,result.blob,Buffer.concat(chunks,size),roster,signal,deadlineAt);
 }

@@ -6,6 +6,7 @@ import {getDailySnapshot,registerDailySnapshot,acquireDailySnapshotLock,releaseD
 import {refreshAndPersist} from '../scripts/refresh-service.mjs';
 import {ensurePetRuleState} from '../scripts/pet-rule-store.mjs';
 import {publicPetRuleState} from '../scripts/pet-rulebook.mjs';
+import {canonicalProfileGeneration} from '../scripts/version-metadata.mjs';
 
 export const config={maxDuration:60};
 
@@ -30,8 +31,13 @@ export function berlinClock(date=new Date()){
 const identities=data=>canonicalRoster(data.characters.map(c=>({slug:c.slug,id:c.blizzardCharacterId??null})));
 export function profileRefreshComplete(receipt,date,expectedRoster=null){
   return receipt?.source==='daily'&&receipt.date===date&&receipt.persisted===true&&
-    Number.isInteger(receipt.total)&&receipt.total>0&&receipt.success===receipt.total&&Number.isFinite(Date.parse(receipt.generatedAt))&&
+    Number.isInteger(receipt.total)&&receipt.total>0&&receipt.success===receipt.total&&Boolean(canonicalProfileGeneration(receipt.generatedAt))&&
     Array.isArray(receipt.roster)&&receipt.roster.length===receipt.total&&rosterMatches(receipt.roster,expectedRoster??receipt.roster);
+}
+function profileRefreshMatchesData(receipt,date,data){
+  const actual=canonicalProfileGeneration(data?.generatedAt);
+  const recorded=canonicalProfileGeneration(receipt?.generatedAt);
+  return Boolean(actual&&recorded&&recorded<=actual&&profileRefreshComplete(receipt,date,identities(data)));
 }
 function privateArchiveComplete(meta,expectedRoster=null){
   try{verifyBlob(meta,archivePath(meta.date,meta.roster));}catch{return false;}
@@ -39,6 +45,16 @@ function privateArchiveComplete(meta,expectedRoster=null){
     typeof meta.url==='string'&&/^https:\/\/[^/]+\.private\.blob\.vercel-storage\.com\//.test(meta.url)&&
     typeof meta.sha256==='string'&&/^[a-f0-9]{64}$/.test(meta.sha256)&&Array.isArray(meta.roster)&&
     meta.characters===meta.roster.length&&rosterMatches(meta.roster,expectedRoster??meta.roster)&&meta.rosterKey===rosterKey(meta.roster);
+}
+const sameArchiveBytes=(a,b)=>['date','url','pathname','sha256','gzipBytes','rawBytes'].every(key=>a[key]===b[key]);
+function findIndexedArchive(day,existing,roster){
+  const path=archivePath(day,roster);
+  const previous=Array.isArray(existing?.previousArchives)?existing.previousArchives:[];
+  const primary=existing?.archiveStatus==='private'?existing:null;
+  const matches=[primary,...previous].filter(ref=>ref&&(ref.pathname===path||rosterMatches(ref.roster,roster)));
+  if(matches.some(ref=>!privateArchiveComplete(ref,roster)||ref.date!==day||!sameArchiveBytes(ref,matches[0])))
+    throw Error('Widersprüchliche Belege für das Privatarchiv');
+  return matches[0]??null;
 }
 // Structural metadata proof only. Reusing an indexed private archive also
 // requires a fresh, uncached authenticated read of the original bytes.
@@ -52,7 +68,7 @@ export async function refreshDailyCharacters(date,{takeLock=acquireRefreshLockWi
   if(!refreshLock)return {pending:true,reason:'refresh_lock_unavailable',persisted:false};
   try{
     const prior=await readReceipt(date);
-    if(profileRefreshComplete(prior,date,identities((await readRoster()).data)))return prior;
+    if(profileRefreshComplete(prior,date)&&profileRefreshMatchesData(prior,date,(await readRoster()).data))return prior;
     const result=await refresh({lockToken:refreshLock,source:'daily',dailyDate:date});
     return result.dailyReceipt??{source:'daily',date,success:result.success||0,persisted:false,reason:'profile_refresh_not_persisted'};
   }finally{
@@ -87,59 +103,70 @@ export function createDailySnapshotHandler(overrides={}){
     dailyLock=await acquireDailySnapshotLock(local.date);
     if(!dailyLock)return res.status(200).json({pending:true,reason:'daily_snapshot_running'});
     const existing=await getDailySnapshot(local.date);
-    async function confirmIndexedArchive(indexed,roster){
+    let confirmedArchive;
+    async function confirmIndexedArchive(indexed,roster,budget){
       if(!archiveConfigured||!privateArchiveComplete(indexed,roster))throw Error('Indexiertes Privatarchiv nicht bestätigt');
-      const remaining=Math.min(12000,50000-(clock()-started));
-      if(remaining<2000)throw Error('Archivfrist abgelaufen');
-      const signal=AbortSignal.timeout(remaining),deadlineAt=performance.now()+remaining;
+      if(confirmedArchive&&sameArchiveBytes(confirmedArchive,indexed))return confirmedArchive;
+      if(!budget){
+        const remaining=Math.min(12000,50000-(clock()-started));
+        if(remaining<2000)throw Error('Archivfrist abgelaufen');
+        budget={signal:AbortSignal.timeout(remaining),deadlineAt:performance.now()+remaining};
+      }
+      const {signal,deadlineAt}=budget;
       const actual=await withinArchiveDeadline(()=>recoverDailySnapshot(local.date,{signal,deadlineAt,expectedRoster:canonicalRoster(roster)}),signal,deadlineAt);
-      if(!privateArchiveComplete(actual,roster)||actual.date!==indexed.date||
-        ['url','pathname','sha256','gzipBytes','rawBytes'].some(key=>actual[key]!==indexed[key]))
+      if(!privateArchiveComplete(actual,roster)||!sameArchiveBytes(actual,indexed))
         throw Error('Indexiertes Privatarchiv fehlt oder weicht ab');
+      confirmedArchive=actual;
+      return actual;
     }
     const archiveUnverified=()=>res.status(503).json({error:'Indexiertes Privatarchiv nicht verifiziert',reason:'indexed_archive_unverified'});
-    const currentRoster=identities((await loadCharacters()).data);
-    if(dailyRefreshComplete(existing,archiveConfigured)&&rosterMatches(existing.refresh.roster,currentRoster)){
+    const rosterSnapshot=await loadCharacters();
+    const currentRoster=identities(rosterSnapshot.data);
+    let currentArchive;
+    try{
+      if(existing?.archiveStatus==='private'&&!privateArchiveComplete(existing))return archiveUnverified();
+      currentArchive=findIndexedArchive(local.date,existing,currentRoster);
+    }catch{return archiveUnverified();}
+    if(dailyRefreshComplete(existing,archiveConfigured)&&profileRefreshMatchesData(existing.refresh,local.date,rosterSnapshot.data)){
+      let snapshot=existing;
       if(existing.archiveStatus==='private'){
-        try{await confirmIndexedArchive(existing,currentRoster);}catch{return archiveUnverified();}
+        try{snapshot={...existing,...await confirmIndexedArchive(currentArchive,currentRoster)};}catch{return archiveUnverified();}
       }
       // Repair a pointer left behind by a pre-atomic historical writer only
       // after verifying that its referenced private object still exists.
-      await registerDailySnapshot(existing,dailyLock);
-      return res.status(200).json({skipped:true,reason:'already_completed',snapshot:existing});
+      await registerDailySnapshot(snapshot,dailyLock,{expectedRoster:rosterSnapshot.raw});
+      return res.status(200).json({skipped:true,reason:'already_completed',snapshot});
     }
     // Never overwrite the evidence of a previously indexed archive for this
     // roster with a new capture, "disabled", or a replacement checksum.
     // Unknown/corrupt roster identity is not proof of a different roster.
-    if(existing?.archiveStatus==='private'){
-      let indexedRoster;
-      try{indexedRoster=canonicalRoster(existing.roster);}catch{return archiveUnverified();}
-      if(!privateArchiveComplete(existing,indexedRoster))return archiveUnverified();
-      if(rosterMatches(indexedRoster,currentRoster)){
-        try{await confirmIndexedArchive(existing,currentRoster);}catch{return archiveUnverified();}
-      }
+    if(currentArchive){
+      try{await confirmIndexedArchive(currentArchive,currentRoster);}catch{return archiveUnverified();}
     }
     const petRuleState=await ensurePetRuleState({force:!existing});
     let refresh=await loadDailyProfileReceipt(local.date);
-    if(!profileRefreshComplete(refresh,local.date,currentRoster))refresh=await refreshDailyCharacters(local.date);
+    if(!profileRefreshMatchesData(refresh,local.date,rosterSnapshot.data))refresh=await refreshDailyCharacters(local.date);
+    const refreshed=profileRefreshComplete(refresh,local.date);
+    // A failed refresh cannot supersede the most recent confirmed archive.
+    if(!refreshed&&existing?.archiveStatus==='private')
+      return res.status(503).json({error:'Profilaktualisierung noch nicht bestätigt',reason:'profile_refresh_not_persisted'});
     // Refresh takes priority. A retry finds its durable receipt, even if the
     // process died after committing the profile but before the daily index.
-    let meta=existing||null,saved=false,recovered=false;
+    let meta=existing||null,saved=false,recovered=false,acknowledgedArchive=null;
     const legacyArchive=existing?.legacyArchive??(existing?.url&&!privateArchiveComplete(existing)?{url:existing.url,pathname:existing.pathname??null,sha256:existing.sha256??null,archiveStatus:'legacy_unverified'}:null);
-    const previousArchives=[...(Array.isArray(existing?.previousArchives)?existing.previousArchives:[])];
-    if(privateArchiveComplete(existing)&&!privateArchiveComplete(existing,refresh?.roster)){
-      const {previousArchives:ignored,refresh:oldReceipt,legacyArchive:legacy,...reference}=existing;
-      if(!previousArchives.some(x=>x.pathname===reference.pathname))previousArchives.push(reference);
+    if(refreshed){
+      try{
+        const known=findIndexedArchive(local.date,existing,refresh.roster);
+        if(known){
+          meta=await confirmIndexedArchive(known,refresh.roster);
+          recovered=known!==existing;
+        }
+      }catch{return archiveUnverified();}
     }
-    // If the refresh established a different roster, do not trust matching
-    // old metadata without checking its original object under the daily lock.
-    if(meta?.archiveStatus==='private'&&rosterMatches(meta.roster,refresh?.roster)&&!rosterMatches(meta.roster,currentRoster)){
-      try{await confirmIndexedArchive(meta,refresh.roster);}catch{return archiveUnverified();}
-    }
-    if(!privateArchiveComplete(meta,refresh?.roster)||!profileRefreshComplete(refresh,local.date)){
+    if(!privateArchiveComplete(meta,refresh?.roster)||!refreshed){
       const failedMeta=archiveStatus=>({date:local.date,createdAt:new Date().toISOString(),archiveStatus,...(legacyArchive?{legacyArchive}:{})});
       if(!archiveConfigured)meta=failedMeta('disabled');
-      else if(!profileRefreshComplete(refresh,local.date))meta=failedMeta('failed');
+      else if(!refreshed)meta=failedMeta('failed');
       else{
         const remaining=Math.min(12000,50000-(clock()-started));
         if(remaining<2000)meta=failedMeta('failed');
@@ -154,7 +181,10 @@ export function createDailySnapshotHandler(overrides={}){
               const fetchImpl=(url,options={})=>fetch(url,{...options,signal:AbortSignal.any([signal,...(options.signal?[options.signal]:[])])});
               const snapshot=await withinArchiveDeadline(()=>fetchForeverSnapshot(slugs,{fetchImpl}),signal,deadlineAt);
               signal.throwIfAborted();
-              meta=await saveDailySnapshot(snapshot,local.date,{signal,deadlineAt,expectedRoster:roster});
+              const uploaded=await saveDailySnapshot(snapshot,local.date,{signal,deadlineAt,expectedRoster:roster});
+              if(!privateArchiveComplete(uploaded,roster))throw Error('Uploadbeleg ungültig');
+              acknowledgedArchive=uploaded;
+              meta=await confirmIndexedArchive(uploaded,roster,{signal,deadlineAt});
               saved=true;
             }
             if(!privateArchiveComplete(meta,refresh.roster))throw new Error('Archivmetadaten nicht bestätigt');
@@ -166,9 +196,19 @@ export function createDailySnapshotHandler(overrides={}){
         }
       }
     }
+    const previousArchives=(Array.isArray(existing?.previousArchives)?existing.previousArchives:[])
+      .filter(ref=>!meta?.pathname||ref?.pathname!==meta.pathname);
+    if(acknowledgedArchive&&!saved)previousArchives.push(acknowledgedArchive);
+    if(privateArchiveComplete(existing)&&existing.pathname!==meta?.pathname){
+      const {previousArchives:ignored,refresh:oldReceipt,legacyArchive:legacy,...reference}=existing;
+      if(!previousArchives.some(ref=>ref?.pathname===reference.pathname))previousArchives.push(reference);
+    }
     const completedMeta={...meta,refresh,...(legacyArchive?{legacyArchive}:{}),...(previousArchives.length?{previousArchives}:{})};
-    await registerDailySnapshot(completedMeta,dailyLock);
-    const complete=dailyRefreshComplete(completedMeta,archiveConfigured)&&rosterMatches(refresh?.roster,identities((await loadCharacters()).data));
+    const complete=dailyRefreshComplete(completedMeta,archiveConfigured);
+    const latestRoster=complete?await loadCharacters():rosterSnapshot;
+    if(complete&&!profileRefreshMatchesData(refresh,local.date,latestRoster.data))
+      return res.status(503).json({error:'Profilstand passt nicht zum Tagesbeleg',reason:'archive_roster_changed'});
+    await registerDailySnapshot(completedMeta,dailyLock,{expectedRoster:latestRoster.raw});
     return res.status(complete?200:503).json({saved,recovered,retried:Boolean(existing),snapshot:completedMeta,refresh,petRules:publicPetRuleState(petRuleState)});
   }catch(error){
     console.error('Tageslauf fehlgeschlagen:',error);

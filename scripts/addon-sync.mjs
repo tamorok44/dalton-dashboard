@@ -26,9 +26,8 @@ function optionalFinite(value){return value===null||value===undefined||value==='
 function text(value,max=240){return typeof value==='string'&&value.trim()?value.trim().slice(0,max):null}
 function epochIso(value){
   const n=finite(value);
-  if(n!==null&&n>0)return new Date(n*1000).toISOString();
-  const parsed=Date.parse(value||'');
-  return Number.isFinite(parsed)?new Date(parsed).toISOString():null;
+  const date=new Date(n!==null&&n>0?n*1000:Date.parse(value||''));
+  return Number.isFinite(date.getTime())?date.toISOString():null;
 }
 function cloneSafe(value){return JSON.parse(JSON.stringify(value??null))}
 
@@ -221,14 +220,15 @@ export function publicAddonSyncSummary(state={}){
     extended:entry?.extended===true,
     isRaid:entry?.isRaid===true,
     maxPlayers:finite(entry?.maxPlayers),
-    numEncounters:finite(entry?.numEncounters??entry?.lock?.encountersTotal),
-    encounterProgress:finite(entry?.encounterProgress??entry?.lock?.encountersCompleted),
+    numEncounters:optionalFinite(entry?.numEncounters??entry?.lock?.encountersTotal),
+    encounterProgress:optionalFinite(entry?.encounterProgress??entry?.lock?.encountersCompleted),
     instanceID:integer(entry?.instanceID)
   })).filter(entry=>entry.name);
   return {
     characterSlug:text(state.characterSlug,80),
     receivedAt:text(state.receivedAt,80),
     syncId:text(payload.syncId,128),
+    ...(state.pendingObservations===true?{pending:true}:{}),
     addonVersion:text(payload.addon?.version,80),
     transport:text(payload.client?.transport,80),
     transportVersion:text(payload.client?.transportVersion,80),

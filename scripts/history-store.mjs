@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {selectDailyPointer} from './storage-reconciliation.mjs';
-import {redis,REDIS_TYPE_GUARD} from './character-store.mjs';
+import {redis,REDIS_TYPE_GUARD,CHARACTER_KEY} from './character-store.mjs';
 
 const CHANGE_KEY='dalton-dashboard:history:changes:v1';
 const DAILY_INDEX='dalton-dashboard:history:daily:index:v1';
@@ -182,11 +182,12 @@ export async function getLastDailySnapshot(){
   const pointer=selectDailyPointer(modern?JSON.parse(modern):null,legacy?JSON.parse(legacy):null);
   return pointer?(await getDailySnapshot(pointer.date))??pointer:null;
 }
-export async function registerDailySnapshot(meta,lockToken){
+export async function registerDailySnapshot(meta,lockToken,{expectedRoster}={}){
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(meta?.date||'')||(!meta?.url&&!['disabled','failed','legacy_public'].includes(meta?.archiveStatus)))throw new Error('Ungültige Snapshot-Metadaten');
   if(!lockToken)throw new Error('Tageslauf-Sperre erforderlich');
-  const lua=REDIS_TYPE_GUARD+"if not valid(KEYS[1],'hash') then return redis.error_reply('INVALID_STORAGE_TYPE') end; if redis.call('GET',KEYS[3])~=ARGV[3] then return redis.error_reply('DAILY_LOCK_LOST') end; local old=redis.call('HGET',KEYS[1],ARGV[4]); local legacy=redis.call('GET',KEYS[2]); local prior=nil; for _,raw in ipairs({old or '',legacy or ''}) do if raw~='' then local p=cjson.decode(raw); if type(p.date)~='string' then return redis.error_reply('INVALID_DAILY_POINTER') end; if not prior or p.date>prior.date then prior=p; old=raw end end end; if prior then old=redis.call('HGET',KEYS[1],prior.date) or old end; if not prior or prior.date<=ARGV[1] then redis.call('HSET',KEYS[1],ARGV[1],ARGV[2],ARGV[4],ARGV[2]) else redis.call('HSET',KEYS[1],ARGV[1],ARGV[2],ARGV[4],old) end; return 'OK'";
-  const result=await redis(['EVAL',lua,3,DAILY_INDEX,DAILY_LAST,DAILY_LOCK_PREFIX+meta.date,meta.date,JSON.stringify(meta),lockToken,DAILY_LAST_FIELD]);
+  if(expectedRoster!==undefined&&(typeof expectedRoster!=='string'||!expectedRoster))throw Error('PROFILE_BASE_REQUIRED');
+  const lua=REDIS_TYPE_GUARD+"if not valid(KEYS[1],'hash') then return redis.error_reply('INVALID_STORAGE_TYPE') end; if redis.call('GET',KEYS[3])~=ARGV[3] then return redis.error_reply('DAILY_LOCK_LOST') end; if ARGV[5]~='' and redis.call('GET',KEYS[4])~=ARGV[5] then return redis.error_reply('DAILY_ROSTER_CHANGED') end; local old=redis.call('HGET',KEYS[1],ARGV[4]); local legacy=redis.call('GET',KEYS[2]); local prior=nil; for _,raw in ipairs({old or '',legacy or ''}) do if raw~='' then local p=cjson.decode(raw); if type(p.date)~='string' then return redis.error_reply('INVALID_DAILY_POINTER') end; if not prior or p.date>prior.date then prior=p; old=raw end end end; if prior then old=redis.call('HGET',KEYS[1],prior.date) or old end; if not prior or prior.date<=ARGV[1] then redis.call('HSET',KEYS[1],ARGV[1],ARGV[2],ARGV[4],ARGV[2]) else redis.call('HSET',KEYS[1],ARGV[1],ARGV[2],ARGV[4],old) end; return 'OK'";
+  const result=await redis(['EVAL',lua,4,DAILY_INDEX,DAILY_LAST,DAILY_LOCK_PREFIX+meta.date,CHARACTER_KEY,meta.date,JSON.stringify(meta),lockToken,DAILY_LAST_FIELD,expectedRoster??'']);
   if(result!=='OK')throw new Error('Tagesindex nicht gespeichert');
 }
 export async function acquireDailySnapshotLock(date){

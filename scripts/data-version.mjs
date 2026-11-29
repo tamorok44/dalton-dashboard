@@ -8,7 +8,7 @@ import {loadPublicAddonSyncStates,loadAddonSyncState} from './addon-sync-store.m
 function addonSyncSignature(addonSync={}){
   return Object.entries(addonSync&&typeof addonSync==='object'?addonSync:{})
     .filter(([,state])=>state&&typeof state==='object')
-    .map(([slug,state])=>[slug,state.syncId||'',state.receivedAt||''].join(':'))
+    .map(([slug,state])=>[slug,state.syncId||'',state.receivedAt||'',...(state.pending===true?['pending']:[])].join(':'))
     .sort()
     .join(',');
 }

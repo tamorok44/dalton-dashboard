@@ -65,6 +65,15 @@ const scopedKey='dalton-dashboard:core:compact:v2:'+(process.env.VERCEL_ENV==='p
 compact.set(coreKey,JSON.stringify({characters:{generatedAt:'2026-11-26T06:00:00Z',slugs:['cole-dalton','dolly-dalton']},addon:{}}));
 const scoped=JSON.parse(compact.get(scopedKey)||'{}');scoped.addon={'cole-dalton':{syncId:'v2',receivedAt:'2026-11-26T06:01:00Z'}};compact.set(scopedKey,JSON.stringify(scoped));
 const modern=await readCompactVersion(inputs);assert.equal(modern.generatedAt,'2026-11-26T06:00:00Z');assert.ok(modern.addonSyncVersion.includes('cole-dalton:v2'));assert.equal(fullReads,4,'modern compact metadata is preferred without full payload reads');
+scoped.addon['cole-dalton'].pending=true;
+compact.set(scopedKey,JSON.stringify(scoped));
+const pending=await readCompactVersion(inputs);
+assert.notEqual(pending.version,modern.version);
+assert.match(pending.addonSyncVersion,/:pending$/);
+delete scoped.addon['cole-dalton'].pending;
+compact.set(scopedKey,JSON.stringify(scoped));
+assert.equal((await readCompactVersion(inputs)).version,modern.version,'Settling the same sync ID changes the public version');
+assert.equal(fullReads,4,'Pending and settled compact states never poll the raw AddOn payload');
 fields.set('characters',JSON.stringify({generatedAt:'2026-11-26T07:00:00Z',slugs:['cole-dalton','dolly-dalton']}));
 const legacyAddonField='addon:'+(process.env.VERCEL_ENV==='production'?'production':'preview')+':cole-dalton';
 fields.set(legacyAddonField,JSON.stringify({syncId:'intervening-v1',receivedAt:'2026-11-26T07:01:00Z'}));
