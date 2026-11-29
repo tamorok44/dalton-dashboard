@@ -154,6 +154,20 @@ for(const read of [()=>null,()=>({...meta,sha256:'f'.repeat(64)}),()=>({...meta,
   assert.deepEqual(stored,committedArchive);
   assert.deepEqual(events,['lock','roster','recover','release']);
 }
+// Exercise the actual archive reader and computed SHA, not only mocked metadata.
+const originalCompressed=Buffer.from(compressed),originalBlob=blob;
+for(const kind of ['missing','different_valid_content','corrupt','original']){
+  blob=kind==='missing'?null:originalBlob;
+  const changed=structuredClone(snapshot);changed.characters.test.profile.data.level++;
+  compressed=kind==='different_valid_content'?gzipSync(JSON.stringify(changed)):kind==='corrupt'?Buffer.from('not gzip'):originalCompressed;
+  readArchiveOverride=()=>recoverDailySnapshot(day,{getImpl,expectedRoster:testRoster});
+  events.length=0;
+  const result=await runDaily();
+  assert.equal(result.http,kind==='original'?200:503);
+  assert.deepEqual(stored,committedArchive);
+  assert.deepEqual(events,kind==='original'?['lock','roster','recover','register','release']:['lock','roster','recover','release']);
+}
+blob=originalBlob;compressed=originalCompressed;
 readArchiveOverride=undefined;privateConfigured=false;events.length=0;
 assert.equal((await runDaily()).http,503);
 assert.deepEqual(stored,committedArchive);assert.deepEqual(events,['lock','roster','release']);

@@ -8,7 +8,9 @@ import {inspectKnowledgePair,knowledgeQuarantine,selectDailyReceipt} from './sto
 // token or sends a command. A complete, quiescent export is a precondition.
 // The resulting projection is for testing old-format READERS in a clone;
 // it does not authorize restoring the previously vulnerable old writers.
-export function buildLegacyReadProjection({roster,addonStates,knowledgePairs,dailyRows,petMetadata,modernReceipt,legacyReceipt,date,scope,inventory,quarantineRecords,modernProfileRaw,legacyProfileRaw}){
+export function buildLegacyReadProjection(bundle){
+  if(!bundle||!Object.hasOwn(bundle,'modernProfileRaw')||!Object.hasOwn(bundle,'legacyProfileRaw'))throw new Error('Profilversionsbelege müssen explizit erfasst sein');
+  const {roster,addonStates,knowledgePairs,dailyRows,petMetadata,modernReceipt,legacyReceipt,date,scope,inventory,quarantineRecords,modernProfileRaw,legacyProfileRaw}=bundle;
   if(!['production','preview'].includes(scope))throw new Error('Ungültiger Speicherbereich');
   if(!Array.isArray(addonStates)||!Array.isArray(knowledgePairs)||!Array.isArray(dailyRows))throw new Error('Vollständiger Export erforderlich');
   // Independent inventory must include both raw halves, their exact hashes,

@@ -74,6 +74,8 @@ jobs:
               node "$run/migration-gate.mjs" --self-test
               node "$run/../pr116-recheck-6a6275e/verify-restore-inventory.mjs" --self-test
               node "$run/provider-acceptance-smoke.mjs" /candidate
+              cd /candidate
+              DALTON_REQUIRE_LOCAL_REDIS=1 node scripts/test-audit-p0.mjs
             ' 2>&1 | tee "$RUNNER_TEMP/dalton-evidence/offline-acceptance.log"
       - name: Archive isolated evidence
         if: always()
