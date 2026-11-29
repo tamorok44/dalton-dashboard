@@ -93,15 +93,20 @@ export async function loadCharacters(){
 export async function loadPublishedCharacters(){
   if(!configured())return bundledCharacters();
   const [raw,compactRaw]=await redis(['MGET',KEY,CORE_COMPACT_KEY]);
+  // MGET masks wrong types. Only allow the historical fallback after GET has
+  // confirmed absence; a concurrent initial commit can be read on retry.
+  if(compactRaw===null&&await redis(['GET',CORE_COMPACT_KEY])!==null)throw Error('PROFILE_METADATA_CONFLICT');
   const compact=compactRaw===null?{}:JSON.parse(compactRaw);
   if(!compact||typeof compact!=='object'||Array.isArray(compact))throw Error('PROFILE_METADATA_CONFLICT');
-  if(!Object.hasOwn(compact,'characters')){
+  const hasCompact=Object.hasOwn(compact,'characters');
+  const legacyRaw=hasCompact?null:await redis(['HGET',VERSION_METADATA_KEY,'characters']);
+  if(!hasCompact&&legacyRaw===null){
     // MGET returns null for non-string keys as well as for missing keys.
     return raw===null?loadCharacters():{data:decodeStoredCharacters(raw),fallback:false};
   }
   if(raw===null)throw Error('PROFILE_METADATA_CONFLICT');
   const data=decodeStoredCharacters(raw),expected=characterVersionMetadata(data);
-  const {characters}=compact;
+  const characters=hasCompact?compact.characters:JSON.parse(legacyRaw);
   if(canonicalProfileGeneration(characters?.generatedAt)!==canonicalProfileGeneration(expected.generatedAt)||
     !Array.isArray(characters.slugs)||characters.slugs.length!==expected.slugs.length||
     new Set(characters.slugs).size!==expected.slugs.length||!characters.slugs.every(slug=>expected.slugs.includes(slug)))

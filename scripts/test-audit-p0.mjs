@@ -1203,6 +1203,19 @@ if(!hasRedis){
           assert.equal(mixed.http,503,'Never publish an inconsistent partially restored roster');
           assert.equal(cli('GET',rosterKey),raw,'Reading a mixed restore never changes authoritative bytes');
         }
+        cli('DEL',versionKey);
+        cli('HSET',versionKey,'characters',JSON.stringify(profileMetadata.characters));
+        const wrongType=response();await charactersApi({method:'GET',query:{}},wrongType);
+        assert.equal(wrongType.http,503,'MGET must not interpret a wrong-type compact key as historical absence');
+        assert.equal(cli('GET',rosterKey),raw);
+        const historicalMeta='dalton-dashboard:data-version:meta:v1';
+        const previousHistorical=cli('HGET',historicalMeta,'characters');
+        cli('DEL',versionKey);
+        cli('HSET',historicalMeta,'characters',JSON.stringify({...profileMetadata.characters,generatedAt:next}));
+        const historicalConflict=response();await charactersApi({method:'GET',query:{}},historicalConflict);
+        assert.equal(historicalConflict.http,503,'An earlier roster remains unconfirmed when only the newer legacy hint survives');
+        if(previousHistorical===null)cli('HDEL',historicalMeta,'characters');
+        else cli('HSET',historicalMeta,'characters',previousHistorical);
         cli('SET',versionKey,compactBytes);
         cli('DEL',rosterKey);
         const missingRoster=response();await charactersApi({method:'GET',query:{}},missingRoster);
