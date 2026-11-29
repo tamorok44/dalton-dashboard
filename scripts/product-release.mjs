@@ -8,19 +8,22 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const release = JSON.parse(readFileSync(new URL('../docs/releases/products.json', import.meta.url), 'utf8'));
 
 export function releaseTarget(product, variant) {
-  const isProduct = Object.hasOwn(release.products, product);
-  const entry = isProduct ? release.products[product] : Object.hasOwn(release.tools, product) ? release.tools[product] : null;
+  const entries = [release.products, release.interfaces, release.tools, release.deployments];
+  const entry = entries.find(group => Object.hasOwn(group, product))?.[product];
   if (!entry) throw new Error('Unbekanntes Produkt: ' + product);
-  const deployment = product === 'dashboard' && variant === 'deployment';
-  if (!deployment && !Object.hasOwn(entry.packages, variant)) throw new Error('Unbekannte Paketvariante: ' + variant);
+  const deployment = variant === 'deployment' && Boolean(entry.deployment);
+  if (!deployment && !Object.hasOwn(entry.packages ?? {}, variant)) throw new Error('Unbekannte Paketvariante: ' + variant);
   const version = entry.version ?? release.contracts[entry.versionFrom];
-  const name = (deployment ? 'DaltonDashboard-Web' : entry.packages[variant]) + '-' + version;
-  const contracts = Object.fromEntries(entry.contracts.map(name => [name, release.contracts[name]]));
-  return { name, version, product, variant, deployment, contracts };
+  const name = `${deployment ? entry.deployment : entry.packages[variant]}-${version}`;
+  const components = entry.products?.map(id => [id, release.products[id]]);
+  const contractNames = entry.contracts ?? components.flatMap(([, component]) => component.contracts);
+  const contracts = Object.fromEntries(contractNames.map(name => [name, release.contracts[name]]));
+  const productVersions = components && Object.fromEntries(components.map(([id, component]) => [id, component.version]));
+  return { name, version, product, variant, deployment, contracts, productVersions };
 }
 
 export async function writeReleaseEvidence(target, directory) {
-  const { name, version, product, variant, deployment, contracts } = target;
+  const { name, version, product, variant, deployment, contracts, productVersions } = target;
   const checkout = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
   const sourceDirty = Boolean(execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=no'], {cwd: root, encoding: 'utf8'}));
   const commit = sourceDirty ? null : checkout;
@@ -40,7 +43,8 @@ export async function writeReleaseEvidence(target, directory) {
     sha256 = hash.digest('hex');
     if (!bytes) throw new Error('Leeres Paket: ' + artifact);
   }
-  const evidence = { schemaVersion: 1, product, version, variant, commit, sourceDirty, contracts, artifact, sha256, bytes };
+  const evidence = { schemaVersion: 2, product, version, variant, commit, sourceDirty, contracts, artifact, sha256, bytes };
+  if (productVersions) evidence.productVersions = productVersions;
   const report = resolve(directory, `${name}.evidence.json`);
   await fs.writeFile(report, JSON.stringify(evidence, null, 2) + '\n');
   return {report, evidence};

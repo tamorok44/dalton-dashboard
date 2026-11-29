@@ -45,6 +45,8 @@ node dalton-sync-client.mjs --watch
 
 WoW schreibt SavedVariables regulär bei **Logout** bzw. **/reload**. Danach synchronisiert der Companion Coles eigenen Datensatz und alle neuen Einträge aus dem Relay-Postfach nacheinander. Innerhalb des Spiels läuft dadurch kein Dateimonitoring und kein Internetverkehr.
 
+Bei einem Ausfall von Netz oder Server versucht die Bridge die noch nicht bestätigte Synchronisierung im Hintergrund mit wachsenden Abständen erneut. Sobald die Bestätigung vorliegt, wartet sie auf die nächste Dateiänderung. Die Bridge liest beim erneuten Versuch den neuesten verfügbaren Spielstand aus den SavedVariables. Eine eindeutig abgelehnte Geräteberechtigung erfordert die Prüfung der Kopplung und einen Neustart der Bridge.
+
 ## Echter Preview-Sync
 
 Der private Schlüssel wird niemals als Kommandozeilenargument oder im Addon gespeichert. Er liegt nur in der lokalen Umgebung:

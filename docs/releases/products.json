@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "contracts": {
     "publicData": 3,
     "characterStorage": 2,
@@ -8,23 +8,23 @@
     "syncPayload": 1,
     "savedVariables": 1,
     "relay": 1,
-    "bridgeCore": "0.1.0-beta.2"
+    "bridgeCore": "0.1.0-beta.3"
   },
   "products": {
-    "dashboard": {
-      "version": "0.1.0-beta.1",
-      "tagPrefix": "dashboard/v",
-      "contracts": ["publicData", "characterStorage", "deviceApi", "deviceRecord", "syncPayload"],
-      "packages": {}
-    },
-    "addon": {
+    "dashboard-frontend": {
       "version": "0.1.0-beta.2",
-      "tagPrefix": "addon/v",
-      "contracts": ["savedVariables", "relay"],
-      "packages": {"curseforge": "DaltonDashboard"}
+      "tagPrefix": "dashboard-frontend/v",
+      "contracts": ["publicData"],
+      "deployment": "DaltonDashboard-Frontend"
+    },
+    "dashboard-backend": {
+      "version": "0.1.0-beta.2",
+      "tagPrefix": "dashboard-backend/v",
+      "contracts": ["publicData", "characterStorage", "deviceApi", "deviceRecord", "syncPayload"],
+      "deployment": "DaltonDashboard-Backend"
     },
     "bridge-windows": {
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "tagPrefix": "bridge-windows/v",
       "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
       "packages": {
@@ -33,13 +33,28 @@
       }
     },
     "bridge-macos": {
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "tagPrefix": "bridge-macos/v",
       "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
       "packages": {
         "operator": "DaltonDashboardBridge-macOS",
         "player": "DaltonDashboardBridge-Spieler-macOS"
       }
+    }
+  },
+  "interfaces": {
+    "addon": {
+      "version": "0.1.0-beta.3",
+      "tagPrefix": "addon/v",
+      "contracts": ["savedVariables", "relay"],
+      "packages": {"curseforge": "DaltonDashboard"}
+    }
+  },
+  "deployments": {
+    "dashboard": {
+      "version": "0.1.0-beta.2",
+      "deployment": "DaltonDashboard-Web",
+      "products": ["dashboard-frontend", "dashboard-backend"]
     }
   },
   "tools": {

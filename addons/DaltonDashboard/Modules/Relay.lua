@@ -15,6 +15,8 @@ local THROTTLE_RETRY_LIMIT = 8
 local THROTTLE_COOLDOWN_SECONDS = 30
 local HISTORY_LIMIT = 30
 local INTERACTION_LIMIT = 20
+local RELAY_SECTIONS = { character = true, spellbook = true, location = true,
+  locationHistory = true, instances = true, hunter = true, interactions = true }
 
 local TRUSTED = {
   ["cole dalton"] = true,
@@ -36,6 +38,7 @@ local function canonicalName(value)
   value = value:gsub("^%s+", ""):gsub("%s+$", "")
   return value:lower()
 end
+local hubIdentity = canonicalName(HUB_NAME)
 
 local function trusted(value)
   return TRUSTED[canonicalName(value)] == true
@@ -43,6 +46,10 @@ end
 
 local function relayClock()
   return GetTime and GetTime() or ns.Now()
+end
+
+local function deliveryNumber(value)
+  return type(value) == "number" and value > 0 and value <= 9007199254740991 and value % 1 == 0 and value or nil
 end
 
 local function playerName()
@@ -54,7 +61,7 @@ local function playerName()
 end
 
 local function isHub()
-  return canonicalName(playerName()) == canonicalName(HUB_NAME)
+  return canonicalName(playerName()) == hubIdentity
 end
 
 local function unitTarget(unit)
@@ -262,20 +269,20 @@ end
 
 local function relayState()
   local db = ns.GetDB()
-  db.relay = db.relay or {}
+  if type(db.relay) ~= "table" then db.relay = {} end
   return db.relay
 end
 
 local function relayDiagnostics()
   local db = ns.GetDB()
-  db.diagnostics.relay = db.diagnostics.relay or {}
+  if type(db.diagnostics.relay) ~= "table" then db.diagnostics.relay = {} end
   return db.diagnostics.relay
 end
 
 local function globalRelay()
   ns.EnsureDB()
-  DaltonDashboardDB.relayInbox = DaltonDashboardDB.relayInbox or {}
-  DaltonDashboardDB.relayMeta = DaltonDashboardDB.relayMeta or {}
+  if type(DaltonDashboardDB.relayInbox) ~= "table" then DaltonDashboardDB.relayInbox = {} end
+  if type(DaltonDashboardDB.relayMeta) ~= "table" then DaltonDashboardDB.relayMeta = {} end
   return DaltonDashboardDB.relayInbox, DaltonDashboardDB.relayMeta
 end
 
@@ -300,27 +307,59 @@ local function purgeRx()
   end
 end
 
-local function storeReceived(sender, payload)
+local function captureTime(payload)
+  local meta = type(payload) == "table" and payload.meta
+  return type(meta) == "table" and deliveryNumber(meta.lastUpdatedAt) or nil
+end
+
+local function storeReceived(sender, payload, session, hash)
   if type(payload) ~= "table" or type(payload.character) ~= "table" then return false, "Charakterdaten fehlen" end
+  if payload.schemaVersion ~= nil and payload.schemaVersion ~= ns.SCHEMA_VERSION then
+    return false, "Relay-Datenformat wird nicht unterstützt"
+  end
   local name = payload.character.name
   if not trusted(name) or canonicalName(name) ~= canonicalName(sender) then
     return false, "Absender und Charakter passen nicht"
   end
-  payload.inventory = nil
-  payload.economy = nil
-  payload.diagnostics = nil
-  payload.relay = nil
+  local capturedAt = captureTime(payload)
+  local sentAt, sequence
+  if payload.relay ~= nil then
+    if type(payload.relay) ~= "table" then return false, "Unvollständiger Relay-Beleg" end
+    sentAt, sequence = deliveryNumber(payload.relay.sentAt), deliveryNumber(payload.relay.sequence)
+    if not sentAt or not sequence then return false, "Unvollständiger Relay-Beleg" end
+  end
 
   local inbox, meta = globalRelay()
   local key = canonicalName(name)
+  local previous = type(inbox[key]) == "table" and inbox[key]
+  local previousDelivery = previous and type(previous.delivery) == "table" and previous.delivery or {}
+  if previousDelivery.session == session and previousDelivery.hash == hash then return true end
+  local previousSequence = deliveryNumber(previousDelivery.sequence)
+  local previousSentAt = deliveryNumber(previousDelivery.sentAt)
+  local comparableDeliveries = sequence and previousSequence and previousSentAt
+  -- Older senders know the observation time but have no delivery sequence.
+  -- Compare observation times at that compatibility boundary, not send delay.
+  local incomingTime = comparableDeliveries and sentAt or (capturedAt or sentAt)
+  local previousTime = comparableDeliveries and previousSentAt or (captureTime(previous and previous.charDb) or previousSentAt)
+  if previousTime and (not incomingTime or incomingTime < previousTime or
+    (incomingTime == previousTime and (not comparableDeliveries or sequence <= previousSequence))) then
+    return false
+  end
+
+  local snapshot = { schemaVersion = payload.schemaVersion }
+  if type(payload.meta) == "table" then snapshot.meta = payload.meta end
+  for section in pairs(RELAY_SECTIONS) do
+    if type(payload[section]) == "table" then snapshot[section] = payload[section] end
+  end
   inbox[key] = {
     receivedAt = ns.Now(),
     sender = tostring(sender),
-    charDb = payload
+    charDb = snapshot,
+    delivery = { sentAt = sentAt, sequence = sequence, session = session, hash = hash }
   }
   meta.lastReceivedAt = ns.Now()
   meta.lastSender = tostring(sender)
-  return true
+  return true, nil, true
 end
 
 local function receiveData(sender, message)
@@ -370,9 +409,13 @@ local function receiveData(sender, message)
   local payload, err = decodeSnapshot(encoded)
   if not payload then ns.RecordError("Relay.Decode", err) return end
 
-  local stored, storeErr = storeReceived(sender, payload)
-  if not stored then ns.RecordError("Relay.Store", storeErr) return end
+  local confirmed, storeErr, changed = storeReceived(sender, payload, session, expectedHash)
+  if not confirmed then
+    if storeErr then ns.RecordError("Relay.Store", storeErr) end
+    return
+  end
   sendAck(sender, session, expectedHash)
+  if not changed then return end
 
   local diagnostics = relayDiagnostics()
   diagnostics.lastReceivedAt = ns.Now()
@@ -477,6 +520,10 @@ local function trySend(force)
     return
   end
 
+  local sequence = (deliveryNumber(state.lastSequence) or 0) + 1
+  local now = deliveryNumber(GetServerTime and GetServerTime()) or deliveryNumber(ns.Now())
+  local sentAt = math.max(now or 0, deliveryNumber(state.lastDeliveryAt) or 0)
+  if deliveryNumber(sentAt) and deliveryNumber(sequence) then snapshot.relay = { sentAt = sentAt, sequence = sequence } end
   local encoded, err = encodeSnapshot(snapshot)
   if not encoded then
     ns.RecordCompatibility("Relay.Encode", err)
@@ -485,8 +532,7 @@ local function trySend(force)
 
   local hash = checksum(encoded)
 
-  state.lastSequence = (tonumber(state.lastSequence) or 0) + 1
-  local session = hash .. "-" .. tostring(ns.Now() % 10000) .. "-" .. tostring(state.lastSequence)
+  local session = hash .. "-" .. tostring(ns.Now() % 10000) .. "-" .. tostring(sequence)
   local messages = chunkPayload(encoded, session, hash)
   if not messages then
     ns.RecordError("Relay.Size", "Relay-Datensatz ist zu groß")
@@ -500,6 +546,8 @@ local function trySend(force)
   ns._relaySending = delivery
   ns._relayAwaiting = delivery
   state.pending = true
+  state.lastSequence = sequence
+  state.lastDeliveryAt = sentAt
   state.lastSentSession = session
   state.lastSentHash = hash
   state.lastSentContentHash = contentHash
@@ -519,24 +567,19 @@ local function requestPeers()
   if not isHub() then return end
   for _, unit in ipairs(groupUnits()) do
     local target = unitTarget(unit)
-    if target and trusted(target) and canonicalName(target) ~= canonicalName(HUB_NAME) then
+    if target and trusted(target) and canonicalName(target) ~= hubIdentity then
       sendMessage(target, "R|" .. PROTOCOL_VERSION)
     end
   end
 end
 
 function ns.RelaySectionChanged(section)
-  if not ({
-    character = true,
-    spellbook = true,
-    location = true,
-    instances = true,
-    hunter = true,
-    interactions = true
-  })[section] then return end
+  if not RELAY_SECTIONS[section] then return end
+  local ownIdentity = canonicalName(playerName())
+  if not TRUSTED[ownIdentity] then return end
 
   local state = relayState()
-  if isHub() then
+  if ownIdentity == hubIdentity then
     state.pending = false
     return
   end
@@ -567,11 +610,10 @@ function module:Initialize()
 end
 
 function module:OnEvent(event, ...)
-  if not trusted(playerName()) then return end
-
   if event == "CHAT_MSG_ADDON" then
     local prefix, message, channel, sender = ...
-    if prefix ~= PREFIX or channel ~= "WHISPER" or type(message) ~= "string" or type(sender) ~= "string" or not trusted(sender) then return end
+    if prefix ~= PREFIX or channel ~= "WHISPER" or type(message) ~= "string" or type(sender) ~= "string" or
+      not trusted(sender) or not trusted(playerName()) then return end
 
     if message:match("^D|") then
       receiveData(sender, message)
@@ -579,7 +621,7 @@ function module:OnEvent(event, ...)
     end
 
     local session, hash = message:match("^A|([^|]+)|([^|]+)$")
-    if session and hash and not isHub() and canonicalName(sender) == canonicalName(HUB_NAME) then
+    if session and hash and not isHub() and canonicalName(sender) == hubIdentity then
       local delivery = ns._relayAwaiting
       local state = relayState()
       if delivery and relayClock() > delivery.deadline + ACK_GRACE_SECONDS then
@@ -599,12 +641,13 @@ function module:OnEvent(event, ...)
     end
 
     local version = tonumber(message:match("^R|(%d+)$"))
-    if version == PROTOCOL_VERSION and not isHub() and canonicalName(sender) == canonicalName(HUB_NAME) then
+    if version == PROTOCOL_VERSION and not isHub() and canonicalName(sender) == hubIdentity then
       scheduleSend(true)
     end
     return
   end
 
+  if not trusted(playerName()) then return end
   if event == "PLAYER_LOGIN" then
     ns.Schedule(4.0, "relay-login", function()
       if isHub() then requestPeers() else scheduleSend(false) end
@@ -621,13 +664,15 @@ end
 
 function ns.RelayStatus()
   local state = relayState()
-  local inbox = DaltonDashboardDB and DaltonDashboardDB.relayInbox or {}
+  local inbox = DaltonDashboardDB and DaltonDashboardDB.relayInbox
   local count = 0
-  for _ in pairs(inbox or {}) do count = count + 1 end
+  if type(inbox) == "table" then
+    for _ in pairs(inbox) do count = count + 1 end
+  end
   local hub = isHub()
   return {
     role = hub and "Hub" or "Peer",
-    pending = hub and false or state.pending == true,
+    pending = not hub and state.pending == true,
     lastAckAt = state.lastAckAt,
     lastAttemptAt = state.lastAttemptAt,
     inboxCount = count,

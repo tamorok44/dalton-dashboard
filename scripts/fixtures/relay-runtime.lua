@@ -1,8 +1,9 @@
 local relayFile = arg[1] or "addons/DaltonDashboard/Modules/Relay.lua"
+local coreFile = arg[2] or "addons/DaltonDashboard/Core.lua"
 
 local function world(name)
   local now, scheduled, timerKeys = 0, {}, {}
-  local stats = { attempts = 0, encodes = 0, sessions = {}, targets = {}, errors = {} }
+  local stats = { attempts = 0, encodes = 0, sessions = {}, targets = {}, errors = {}, snapshots = {}, incoming = {} }
   local db = { character = { name = name, level = 15 }, diagnostics = {} }
   local ns = { SCHEMA_VERSION = 1 }
   local module
@@ -38,20 +39,22 @@ local function world(name)
 
   DaltonDashboardDB = {}
   function GetTime() return now end
+  function GetServerTime() return ns.Now() + (stats.clockAdjustment or 0) end
   function UnitFullName() return name end
   function GetNumSubgroupMembers() return 0 end
   C_Timer = { After = after }
   C_EncodingUtil = {
     SerializeCBOR = function(snapshot)
       stats.encodes = stats.encodes + 1
+      stats.snapshots[#stats.snapshots + 1] = snapshot
       return tostring(snapshot.character.level) .. string.rep("Q", stats.padding or 9800)
     end,
     CompressString = function(value) return value end,
     EncodeBase64 = function(value) return value end,
     DecodeBase64 = function(value) return value end,
     DecompressString = function(value) return value end,
-    DeserializeCBOR = function()
-      return { character = { name = "Chucky Dalton", level = 15 }, inventory = { draft = true }, economy = { draft = true } }
+    DeserializeCBOR = function(encoded)
+      return stats.incoming[encoded] or { character = { name = "Chucky Dalton", level = 15 }, inventory = { draft = true }, economy = { draft = true } }
     end,
   }
   C_ChatInfo = {
@@ -214,7 +217,102 @@ function tests.boundedReceive()
   assert(record.charDb.character.level == 15 and record.charDb.inventory == nil and record.charDb.economy == nil)
 end
 
-local order = { "changeDuringTransfer", "permanentThrottle", "onlyCurrentReceipts", "reversionDuringLostReceipt", "offlineRelay", "boundedReceive" }
+function tests.receiveEvidenceAndOrdering()
+  local sim = world("Cole Dalton")
+  local function payload(level, at, sequence)
+    return { schemaVersion = 1, character = { name = "Chucky Dalton", level = level },
+      meta = { lastUpdatedAt = at }, relay = sequence and { sentAt = at, sequence = sequence },
+      inventory = { localOnly = true }, otherPrivateData = { localOnly = true } }
+  end
+  local function message(session, value, part, total, sentHash)
+    sim.message("D|" .. session .. "|" .. (part or 1) .. "|" .. (total or 1) .. "|" .. (sentHash or hash(value)) .. "|" .. value,
+      "Chucky Dalton")
+  end
+  local function inbox() return DaltonDashboardDB.relayInbox["chucky dalton"] end
+
+  -- Older versions have capture metadata without a transmission sequence.
+  sim.incoming.legacy = payload(15, 10001)
+  sim.incoming.legacy.schemaVersion = nil
+  message("legacy", "legacy")
+  assert(inbox().charDb.character.level == 15, "historical relay stays readable")
+
+  sim.incoming.older = payload(16, 10002, 11)
+  sim.incoming.newer = payload(17, 10002, 12)
+  sim.incoming.older.relay.sentAt = 10008
+  sim.incoming.newer.relay.sentAt = 10008
+  message("old", "ol", 1, 2, hash("older"))
+  message("new", "newer")
+  assert(inbox().charDb.character.level == 17)
+  local newer = inbox()
+  message("old", "der", 2, 2, hash("older"))
+  assert(inbox() == newer, "a late older transfer must not replace the confirmed inbox")
+  assert(sim.attempts == 2, "a discarded older transfer is not acknowledged as current")
+  message("new", "newer")
+  assert(sim.attempts == 3 and inbox() == newer, "retry of the same receipt keeps immutable inbox evidence")
+  assert(newer.charDb.relay == nil and newer.charDb.inventory == nil and newer.charDb.otherPrivateData == nil,
+    "only bridge-safe snapshot domains may reach the relay postbox")
+
+  sim.incoming.future = payload(19, 10003, 13)
+  sim.incoming.future.schemaVersion = 2
+  message("future", "future")
+  assert(inbox() == newer and sim.attempts == 3, "unknown formats must not evict a usable record")
+
+  sim.incoming.currentLegacy = payload(18, 10004)
+  message("legacy-current", "currentLegacy")
+  assert(inbox().charDb.character.level == 18 and sim.attempts == 4,
+    "newer legacy capture must stay compatible even when the prior snapshot was sent later")
+  sim.incoming.staleLegacy = payload(16, 10003)
+  message("legacy-stale", "staleLegacy")
+  assert(inbox().charDb.character.level == 18, "older legacy capture is held even when it starts arriving late")
+end
+
+function tests.relayVersionMonotoneDuringClockAdjustment()
+  local sim = world("Chucky Dalton")
+  sim.padding = 20
+  sim.change(15)
+  sim.advance(6)
+  sim.clockAdjustment = -30
+  sim.change(16)
+  sim.advance(12)
+  local first, second = sim.snapshots[1].relay, sim.snapshots[2].relay
+  assert(second.sentAt == first.sentAt and second.sequence == first.sequence + 1,
+    "relay order must remain monotone when the available clock moves backward")
+end
+
+function tests.savedVariablesInitialization()
+  local buildReads = 0
+  function GetBuildInfo()
+    buildReads = buildReads + 1
+    return "1.60.1", "71139", "date", 16001
+  end
+  DaltonDashboardDB = { settings = true }
+  local retained = { where = "Spellbook", message = "historical entry" }
+  local untouched = { level = 18 }
+  DaltonDashboardCharDB = { meta = "old invalid value", character = untouched,
+    diagnostics = { errors = {{ where = "RegisterEvent:LEGACY" }, retained, true}, modules = { QA = true }, compatibility = false } }
+  local ns = {}
+  assert(loadfile(coreFile))("DaltonDashboard", ns)
+  local db = ns.GetDB()
+  assert(db.character == untouched and db.meta.interface == 16001 and type(DaltonDashboardDB.settings) == "table")
+  local errors = db.diagnostics.errors
+  assert(#errors == 1 and errors[1] == retained)
+  assert(ns.Run({ name = "QA", OnEvent = function() return true end }, "OnEvent"))
+  for _ = 1, 1000 do assert(ns.GetDB() == db) end
+  assert(buildReads == 1 and db.diagnostics.errors == errors, "ordinary events must reuse initialized metadata and diagnostics")
+  DaltonDashboardCharDB = { diagnostics = true }
+  assert(type(ns.GetDB().diagnostics.errors) == "table" and buildReads == 2, "a replaced historical table must initialize independently")
+end
+
+function tests.unregisteredCharactersDoNotScheduleRelay()
+  local sim, _, db = world("Unregistered Character")
+  sim.change(18)
+  assert(sim.waiting() == 0 and not db.relay)
+  sim.advance(100)
+  assert(sim.attempts == 0 and sim.encodes == 0)
+end
+
+local order = { "changeDuringTransfer", "permanentThrottle", "onlyCurrentReceipts", "reversionDuringLostReceipt", "offlineRelay", "boundedReceive",
+  "receiveEvidenceAndOrdering", "relayVersionMonotoneDuringClockAdjustment", "savedVariablesInitialization", "unregisteredCharactersDoNotScheduleRelay" }
 local failed = 0
 for _, name in ipairs(order) do
   local ok, err = pcall(tests[name])

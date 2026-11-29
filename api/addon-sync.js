@@ -81,7 +81,7 @@ async function syncRequest(req,ownership){
     // an already successful sync for another character.
     ownership.token=randomUUID();
     lockToken=await acquireRefreshLock({addon:true,token:ownership.token});
-    if(!lockToken){return reply(409,{error:'Gerade läuft eine andere Datenaktualisierung. Bitte die Synchronisierung erneut auslösen.'});}
+    if(!lockToken){return reply(409,{code:'SYNC_BUSY',error:'Gerade läuft eine andere Datenaktualisierung. Bitte die Synchronisierung erneut auslösen.'});}
     const {data:before,raw:expectedRoster}=await loadCharactersForWrite({allowPreviewMissing:previewIsolated});
     const characterSection=payload.sections.character;
     const target=resolveSpellbookCharacter(before,{characterSlug:characterSection.name,classId:characterSection.classID,realm:characterSection.realm},{allowLegacyFirstName:false});
@@ -174,6 +174,8 @@ async function syncRequest(req,ownership){
     console.error('Addon-Synchronisierung fehlgeschlagen:',error);
     if(String(error.message).includes('DEVICE_AUTH_REVOKED'))return reply(401,{error:'Geräteberechtigung nicht mehr gültig'});
     const status=/^(SYNC_CONFLICT|STALE_SPELLBOOK)/.test(String(error.message))?409:/Charakter nicht gefunden|Klasse .*passt|Charakterlevel|zeitlich|unvollständig|nicht unterstützt/.test(String(error.message))?400:503;
-    return status===503?unconfirmedSync(error):reply(status,{error:String(error.message).slice(0,180)});
+    if(status===503)return unconfirmedSync(error);
+    const code=status===409?{code:'SYNC_CONFLICT'}:{};
+    return reply(status,{...code,error:String(error.message).slice(0,180)});
   }
 }

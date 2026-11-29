@@ -106,6 +106,14 @@ const publicState=publicAddonSyncSummary({
   }}
 });
 assert.equal(publicState.lockouts.length,1);
+assert.equal(Object.hasOwn(publicState,'pending'),false,'Settled and historical public AddOn metadata retain the established format');
+assert.equal(publicAddonSyncSummary({pendingObservations:true}).pending,true,'Durable observation work is shown as pending until confirmed');
+const {lockouts:invalidBounds}=publicAddonSyncSummary({payload:{sections:{instances:{entries:[
+  {name:'Testinstanz',resetAt:1e20,lock:{encountersTotal:null,encountersCompleted:null}}
+]}}}});
+assert.equal(invalidBounds[0].resetAt,null,'An invalid reset cannot prevent unrelated data from being projected');
+assert.equal(invalidBounds[0].numEncounters,null);
+assert.equal(invalidBounds[0].encounterProgress,null,'An explicitly missing progress value is not zero');
 assert.equal(publicState.lockouts[0].name,'Die Tiefenmine');
 assert.equal(publicState.lockouts[0].difficultyID,1);
 assert.equal(publicState.lockouts[0].encounterProgress,1);
@@ -311,7 +319,7 @@ try{
     assert.deepEqual(calls.pop(),{url:'https://selected.invalid/api/addon-device-enroll',auth:undefined});
     // Sync path has the same precedence; the explicit master credential may
     // be used for a consciously chosen target, the saved one never travels.
-    await main(['--file','scripts/fixtures/bridge-savedvariables.lua','--endpoint',selected],{readConfig});
+    await assert.rejects(main(['--file','scripts/fixtures/bridge-savedvariables.lua','--endpoint',selected],{readConfig}),/Nicht alle SavedVariables/);
     assert.ok(calls.length>0,'sync fixture must actually exercise transport');
     for(const call of calls)assert.deepEqual(call,{url:selected,auth:'Bearer synthetic-explicit-master'});
     calls.length=0;
@@ -456,6 +464,14 @@ try{
     assert.ok(!Object.hasOwn(final,'revokedAt'));
     await assert.rejects(readFile(pendingFile),{code:'ENOENT'});
     assert.equal(await readFile(traffic,'utf8'),'revoke\nenroll\nenroll\n');
+    const malformedConfig='{"'+oldToken+'"';
+    await writeFile(file,malformedConfig);
+    const rejectedConfig=await run(['--revoke-device']);
+    assert.equal(rejectedConfig.code,1);
+    assert.match(rejectedConfig.output,/Ungültige Bridge-Konfiguration/);
+    assert.ok(!rejectedConfig.output.includes(oldToken),'Parsing diagnostics must never print credential bytes');
+    assert.equal(await readFile(file,'utf8'),malformedConfig,'An invalid config is preserved for local recovery');
+    assert.equal(await readFile(traffic,'utf8'),'revoke\nenroll\nenroll\n','An invalid config cannot dispatch management requests');
     env.DALTON_BRIDGE_STARTUP_NONCE='a'.repeat(32);
     const startupReceipt=join(dir,'.startup-'+env.DALTON_BRIDGE_STARTUP_NONCE);
     await writeFile(file,originalConfig);

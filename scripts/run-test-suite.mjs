@@ -62,6 +62,7 @@ const phases=[
     "files": [
       "scripts/test-spellbook-sync.mjs",
       "scripts/test-addon-sync.mjs",
+      "scripts/test-bridge-watch.mjs",
       "scripts/test-audit-p0.mjs",
       "scripts/test-addon-structure.mjs"
     ]
@@ -110,7 +111,7 @@ for(const phase of phases){
   }
 }
 const failed=results.filter(x=>x.status==='failed');
-const report={schemaVersion:1,node:process.version,commit:process.env.GITHUB_SHA??null,externalTests:externalTests.map(t=>({...t,status:'separate_ci_not_run_here'})),passed:results.length-failed.length,failed:failed.length,results};
+const report={schemaVersion:1,node:process.version,commit:process.env.DALTON_TEST_COMMIT??process.env.GITHUB_SHA??null,externalTests:externalTests.map(t=>({...t,status:'separate_ci_not_run_here'})),passed:results.length-failed.length,failed:failed.length,results};
 console.log('\nGesamttest: '+report.passed+'/'+results.length+' bestanden; '+failed.length+' fehlgeschlagen.');
 if(failed.length)console.error('Fehler:\n'+failed.map(x=>x.phase+' | '+x.test+' | '+(x.error??x.signal??x.exitCode)).join('\n'));
 if(process.env.DALTON_TEST_REPORT)writeFileSync(process.env.DALTON_TEST_REPORT,JSON.stringify(report,null,2)+'\n');

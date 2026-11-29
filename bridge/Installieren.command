@@ -1,5 +1,6 @@
 #!/bin/zsh
 set -euo pipefail
+umask 077
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ARCH="$(uname -m)"
@@ -39,6 +40,7 @@ trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
 printf '%s\n' "$OWNER" > "$LOCK/owner"
 mkdir -p "$TARGET_DIR"
+chmod 700 "$TARGET_DIR"
 cp "$SOURCE" "$STAGED"
 chmod 700 "$STAGED"
 xattr -d com.apple.quarantine "$STAGED" >/dev/null 2>&1 || true

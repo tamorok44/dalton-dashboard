@@ -47,36 +47,46 @@ function ns.Chat(message)
   end
 end
 
-local function pruneLegacyRegistrationErrors(errors)
-  if type(errors) ~= "table" then return {} end
+local function tableOrEmpty(value)
+  return type(value) == "table" and value or {}
+end
+
+local function savedDiagnostics(entries, pruneLegacyRegistrations)
   local kept = {}
-  for _, entry in ipairs(errors) do
-    if type(entry) ~= "table" or not tostring(entry.where or ""):match("^RegisterEvent:") then
+  for _, entry in ipairs(tableOrEmpty(entries)) do
+    if type(entry) == "table" and not (pruneLegacyRegistrations and tostring(entry.where or ""):match("^RegisterEvent:")) then
       kept[#kept + 1] = entry
+      if #kept == 20 then break end
     end
   end
   return kept
 end
 
+local initializedAccount, initializedCharacter
 function ns.EnsureDB()
-  if type(DaltonDashboardDB) ~= "table" then DaltonDashboardDB = {} end
-  DaltonDashboardDB.schemaVersion = ns.SCHEMA_VERSION
-  DaltonDashboardDB.settings = DaltonDashboardDB.settings or {}
+  if initializedAccount == nil or DaltonDashboardDB ~= initializedAccount then
+    DaltonDashboardDB = tableOrEmpty(DaltonDashboardDB)
+    DaltonDashboardDB.schemaVersion = ns.SCHEMA_VERSION
+    DaltonDashboardDB.settings = tableOrEmpty(DaltonDashboardDB.settings)
+    initializedAccount = DaltonDashboardDB
+  end
 
-  if type(DaltonDashboardCharDB) ~= "table" then DaltonDashboardCharDB = {} end
+  if initializedCharacter ~= nil and DaltonDashboardCharDB == initializedCharacter then return initializedCharacter end
+  DaltonDashboardCharDB = tableOrEmpty(DaltonDashboardCharDB)
   local db = DaltonDashboardCharDB
+  local gameVersion, build, _, interface = GetBuildInfo()
   db.schemaVersion = ns.SCHEMA_VERSION
-  db.meta = db.meta or {}
+  db.meta = tableOrEmpty(db.meta)
   db.meta.addonVersion = ns.VERSION
-  db.meta.gameVersion, db.meta.build = GetBuildInfo()
-  db.meta.interface = select(4, GetBuildInfo())
+  db.meta.gameVersion, db.meta.build, db.meta.interface = gameVersion, build, interface
   db.meta.locale = GetLocale and GetLocale() or nil
   db.meta.lastUpdatedAt = db.meta.lastUpdatedAt or ns.Now()
 
-  db.diagnostics = db.diagnostics or {}
-  db.diagnostics.errors = pruneLegacyRegistrationErrors(db.diagnostics.errors or {})
-  db.diagnostics.compatibility = db.diagnostics.compatibility or {}
-  db.diagnostics.modules = db.diagnostics.modules or {}
+  db.diagnostics = tableOrEmpty(db.diagnostics)
+  db.diagnostics.errors = savedDiagnostics(db.diagnostics.errors, true)
+  db.diagnostics.compatibility = savedDiagnostics(db.diagnostics.compatibility, false)
+  db.diagnostics.modules = tableOrEmpty(db.diagnostics.modules)
+  initializedCharacter = db
   return db
 end
 
@@ -137,7 +147,7 @@ function ns.Run(module, method, ...)
 
   local db = ns.EnsureDB()
   local name = module.name or "?"
-  local previous = db.diagnostics.modules[name] or {}
+  local previous = tableOrEmpty(db.diagnostics.modules[name])
   local runs = (tonumber(previous.runs) or 0) + 1
   local totalDuration = (tonumber(previous.totalDurationMs) or 0) + (duration or 0)
   db.diagnostics.modules[name] = {

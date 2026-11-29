@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {existsSync,promises as fs,watch} from 'node:fs';
+import {constants,existsSync,promises as fs,watch} from 'node:fs';
 import {dirname,basename,join,resolve} from 'node:path';
 import {homedir,platform} from 'node:os';
 import {execFile} from 'node:child_process';
@@ -10,7 +10,8 @@ import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
 import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
 
 const execFileAsync=promisify(execFile);
-const VERSION='0.1.0-beta.1';
+const VERSION='0.1.0-beta.3';
+const TRANSPORT_VERSION='0.1.0-beta.1';
 const DEFAULT_ENDPOINT='https://dalton-dashboard-eight.vercel.app/api/addon-sync';
 const TRUSTED_NAMES=new Set(['cole dalton','chucky dalton','dolly dalton','viola dalton']);
 const TRUSTED_SLUGS=new Set([...TRUSTED_NAMES].map(name=>name.replace(' ','-')));
@@ -30,7 +31,11 @@ async function readLocalState(file,missing={}){
     const value=JSON.parse(await fs.readFile(file,'utf8'));
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Ungültige Bridge-Konfiguration');
     return value;
-  }catch(error){if(error.code==='ENOENT')return missing;throw error;}
+  }catch(error){
+    if(error.code==='ENOENT')return missing;
+    if(error instanceof SyntaxError)throw Error('Ungültige Bridge-Konfiguration');
+    throw error;
+  }
 }
 const loadConfig=()=>readLocalState(configFile());
 // Exclusive interprocess lock outside the installation directory. Never
@@ -95,10 +100,32 @@ function enrollmentEndpoint(endpoint){
   url.pathname='/api/addon-device-enroll';
   return url;
 }
-async function confirmedJson(response,operation){
+class BridgeHttpError extends Error{
+  constructor(operation,status,{code=null,retryAfterMs=0}={}){
+    super(operation+' fehlgeschlagen (HTTP '+status+')');
+    this.status=status;
+    this.code=code;
+    this.retryAfterMs=retryAfterMs;
+  }
+}
+function retryAfterMs(response){
+  const raw=response.headers?.get('retry-after');
+  if(!raw)return 0;
+  const delay=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now();
+  return Number.isFinite(delay)?Math.max(0,delay):0;
+}
+async function confirmedJson(response,operation,{sync=false}={}){
   const type=response.headers?.get('content-type')?.split(';')[0].trim().toLowerCase();
-  if(!response.ok)throw Error(operation+' fehlgeschlagen (HTTP '+response.status+')');
-  if(response.status!==200||type!=='application/json')return null;
+  if(!response.ok){
+    const inspectCode=sync&&response.status===409&&type==='application/json';
+    const code=inspectCode?(await response.json().catch(()=>null))?.code:null;
+    if(!inspectCode)await response.body?.cancel().catch(()=>{});
+    throw new BridgeHttpError(operation,response.status,{code,retryAfterMs:retryAfterMs(response)});
+  }
+  if(response.status!==200||type!=='application/json'){
+    await response.body?.cancel().catch(()=>{});
+    return null;
+  }
   const body=await response.json().catch(()=>null);
   return body&&typeof body==='object'&&!Array.isArray(body)&&!Object.hasOwn(body,'error')?body:null;
 }
@@ -529,7 +556,7 @@ async function spotlightSavedVariables(){
   try{
     const {stdout}=await execFileAsync('/usr/bin/mdfind',[
       "kMDItemFSName == 'DaltonDashboard.lua'c"
-    ],{maxBuffer:1024*1024});
+    ],{maxBuffer:1024*1024,timeout:5000});
     const candidates=String(stdout||'')
       .split(/\r?\n/)
       .map(value=>value.trim())
@@ -548,13 +575,13 @@ async function spotlightSavedVariables(){
   }
 }
 async function discoverFiles(){
-  const wowRoots=[
-    process.env.DALTON_WOW_ROOT,
+  const explicitRoot=process.env.DALTON_WOW_ROOT;
+  const wowRoots=(explicitRoot?[explicitRoot]:[
     process.platform==='darwin'?'/Applications/World of Warcraft':null,
     process.platform==='darwin'?join(homedir(),'Applications','World of Warcraft'):null,
     process.env['PROGRAMFILES(X86)']?join(process.env['PROGRAMFILES(X86)'],'World of Warcraft'):null,
     process.env.PROGRAMFILES?join(process.env.PROGRAMFILES,'World of Warcraft'):null
-  ].filter(Boolean).filter(existsSync);
+  ]).filter(Boolean).filter(existsSync);
 
   const accountRoots=[];
   for(const root of wowRoots){
@@ -570,7 +597,7 @@ async function discoverFiles(){
     }
   }
 
-  const found=[...(await spotlightSavedVariables())];
+  const found=explicitRoot?[]:await spotlightSavedVariables();
   async function walkSavedVariables(dir,depth){
     if(depth>7)return;
     let entries;
@@ -581,8 +608,8 @@ async function discoverFiles(){
         if(entry.name==='Cache'||entry.name==='Logs')continue;
         await walkSavedVariables(full,depth+1);
       }else if(entry.isFile()&&entry.name==='DaltonDashboard.lua'&&/SavedVariables/i.test(full)){
-        const stat=await fs.stat(full);
-        found.push({file:full,mtime:stat.mtimeMs,source:'WoW-Pfad'});
+        const stat=await fs.stat(full).catch(()=>null);
+        if(stat?.isFile())found.push({file:full,mtime:stat.mtimeMs,source:'WoW-Pfad'});
       }
     }
   }
@@ -595,57 +622,69 @@ async function discoverFiles(){
   }
   return [...unique.values()].sort((a,b)=>b.mtime-a.mtime);
 }
-async function classifyCandidates(matches,{characterName=null}={}){
-  const character=[],relay=[];
+const MAX_SAVED_VARIABLES_BYTES=16*1024*1024;
+async function readSavedVariables(file){
+  const handle=await fs.open(file,constants.O_RDONLY|(constants.O_NONBLOCK??0));
+  try{
+    const stat=await handle.stat();
+    if(!stat.isFile()||stat.size>MAX_SAVED_VARIABLES_BYTES)
+      throw Error('SavedVariables müssen eine reguläre Datei mit höchstens 16 MiB sein');
+    const buffer=Buffer.allocUnsafe(stat.size+1);
+    let offset=0;
+    while(offset<buffer.length){
+      const {bytesRead}=await handle.read(buffer,offset,buffer.length-offset,offset);
+      if(bytesRead===0)break;
+      offset+=bytesRead;
+    }
+    const current=await handle.stat();
+    if(offset!==stat.size||current.size!==stat.size||current.mtimeMs!==stat.mtimeMs||current.ctimeMs!==stat.ctimeMs)
+      throw Error('SavedVariables wurden während des Lesens verändert');
+    return buffer.toString('utf8',0,offset);
+  }finally{
+    await handle.close();
+  }
+}
+async function classifyCandidates(matches,{characterName=null,findCharacter=true,findRelay=true}={}){
+  let characterFile=null,relayFile=null;
   const wanted=characterName?normalizedName(characterName):null;
   for(const item of matches){
+    if((!findCharacter||characterFile)&&(!findRelay||relayFile))break;
     let raw;
-    try{raw=await fs.readFile(item.file,'utf8')}catch{continue}
-    if(variablePattern('DaltonDashboardCharDB').test(raw)){
+    try{raw=await readSavedVariables(item.file)}catch{continue}
+    if(findCharacter&&!characterFile&&variablePattern('DaltonDashboardCharDB').test(raw)){
       try{
         const db=parseLuaSavedVariable(raw,'DaltonDashboardCharDB');
-        if(trustedCharacter(db)&&(!wanted||normalizedName(db.character?.name)===wanted))character.push({...item,charDb:db});
+        if(trustedCharacter(db)&&(!wanted||normalizedName(db.character?.name)===wanted))characterFile=item.file;
       }catch{}
     }
-    if(variablePattern('DaltonDashboardDB').test(raw)&&raw.includes('relayInbox')){
-      relay.push({...item,raw});
-    }
+    if(findRelay&&!relayFile&&variablePattern('DaltonDashboardDB').test(raw)&&raw.includes('relayInbox'))relayFile=item.file;
   }
-  return {character,relay};
+  return {characterFile,relayFile};
 }
-async function resolveSources(explicit,{characterName=null}={}){
+async function resolveSources(explicit,{characterName=null,includeRelay=true}={}){
   let explicitCharacter=null,explicitRelay=null;
   if(explicit){
     const file=resolve(explicit);
     if(!existsSync(file))throw new Error('SavedVariables-Datei nicht gefunden: '+file);
-    const raw=await fs.readFile(file,'utf8');
+    const raw=await readSavedVariables(file);
     if(variablePattern('DaltonDashboardCharDB').test(raw)){
       const explicitDb=parseLuaSavedVariable(raw,'DaltonDashboardCharDB');
-      if(!characterName||normalizedName(explicitDb.character?.name)===normalizedName(characterName))explicitCharacter={file,raw};
+      if(!characterName||normalizedName(explicitDb.character?.name)===normalizedName(characterName))explicitCharacter=file;
     }
-    if(variablePattern('DaltonDashboardDB').test(raw)&&raw.includes('relayInbox'))explicitRelay={file,raw};
+    if(includeRelay&&variablePattern('DaltonDashboardDB').test(raw)&&raw.includes('relayInbox'))explicitRelay=file;
     if(!explicitCharacter&&!explicitRelay)throw new Error('Die angegebene Datei enthält keine Dalton-Dashboard-SavedVariables.');
   }
 
-  const matches=await discoverFiles();
-  const classified=await classifyCandidates(matches,{characterName});
-  const characterFile=explicitCharacter?.file||classified.character[0]?.file||null;
-  const relayFile=explicitRelay?.file||classified.relay[0]?.file||null;
+  const findCharacter=!explicitCharacter,findRelay=includeRelay&&!explicitRelay;
+  const matches=findCharacter||findRelay?await discoverFiles():[];
+  const classified=await classifyCandidates(matches,{characterName,findCharacter,findRelay});
+  const characterFile=explicitCharacter||classified.characterFile;
+  const relayFile=explicitRelay||classified.relayFile;
 
   if(!characterFile&&!relayFile){
     throw new Error('Keine passenden DaltonDashboard.lua gefunden. Bitte WoW mit aktiviertem AddOn starten und einmal /reload ausführen.');
   }
   return {characterFile,relayFile};
-}
-async function resolveSourcesWithRetry(explicit,watchMode,{characterName=null}={}){
-  while(true){
-    try{return await resolveSources(explicit,{characterName})}
-    catch(error){
-      if(!watchMode)throw error;
-      console.error('Dalton Bridge wartet auf WoW-SavedVariables: '+String(error.message||error).slice(0,180));
-      await new Promise(resolve=>setTimeout(resolve,30000));
-    }
-  }
 }
 function localDiagnosticsSummary(charDb){
   const interactions=charDb?.diagnostics?.interactions;
@@ -667,21 +706,28 @@ function localDiagnosticsSummary(charDb){
 }
 function payloadRecord(charDb,{key,transport,source,diagnostics=null}){
   const safePayload=buildSafeAddonSyncPayload(charDb);
-  safePayload.client={transport,transportVersion:VERSION};
+  safePayload.client={transport,transportVersion:TRANSPORT_VERSION};
   const hash=createHash('sha256').update(JSON.stringify(addonSyncContentIdentity(safePayload))).digest('hex');
+  // Idle deduplication ignores capture clocks. A wire receipt must instead
+  // distinguish a later return to the same game state, and match exact retries.
+  const syncId=createHash('sha256').update(JSON.stringify(safePayload,(_key,value)=>
+    value&&typeof value==='object'&&!Array.isArray(value)
+      ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value)).digest('hex');
   return {
     key,
     hash,
-    payload:{...safePayload,syncId:hash},
+    payload:{...safePayload,syncId},
     source,
     localDiagnostics:diagnostics
   };
 }
-async function readCharacterRecord(file){
+async function readCharacterRecord(file,characterName){
   if(!file)return null;
-  const raw=await fs.readFile(file,'utf8');
+  const raw=await readSavedVariables(file);
   const charDb=parseLuaSavedVariable(raw,'DaltonDashboardCharDB');
   if(!trustedCharacter(charDb))return null;
+  if(characterName&&normalizedName(charDb.character.name)!==normalizedName(characterName))
+    throw Error('Charakter in SavedVariables passt nicht zur lokalen Kopplung');
   return payloadRecord(charDb,{
     key:'local:'+normalizedName(charDb.character.name),
     transport:'dalton-local-bridge',
@@ -719,22 +765,20 @@ export function relayRecordsFromGlobalDb(globalDb,{source='relay'}={}){
 }
 async function readRelayRecords(file){
   if(!file)return [];
-  const raw=await fs.readFile(file,'utf8');
+  const raw=await readSavedVariables(file);
   const globalDb=parseLuaSavedVariable(raw,'DaltonDashboardDB');
   return relayRecordsFromGlobalDb(globalDb,{source:file});
 }
-async function readRecords(sources){
+async function readRecords(sources,{characterName=null}={}){
   const records=[];
   const errors=[];
   try{
-    const local=await readCharacterRecord(sources.characterFile);
+    const local=await readCharacterRecord(sources.characterFile,characterName);
     if(local)records.push(local);
   }catch(error){errors.push(error)}
   try{records.push(...await readRelayRecords(sources.relayFile))}
   catch(error){errors.push(error)}
-  if(!records.length&&errors.length)throw errors[0];
-  for(const error of errors)console.error('SavedVariables-Quelle übersprungen: '+String(error.message||error).slice(0,180));
-  return records;
+  return {records,errors};
 }
 export function previewCookieFromSetCookie(values=[]){
   return values
@@ -748,11 +792,16 @@ function validateShareUrl(shareUrl,expectedOrigin){
   if(url.protocol!=='https:'||url.username||url.password||(expectedOrigin!==undefined&&url.origin!==expectedOrigin))throw new Error('Preview-Share-Link muss denselben HTTPS-Ursprung wie der Sync-Endpunkt verwenden');
   return url;
 }
-async function previewCookie(shareUrl,expectedOrigin){
+function requestSignal(timeout,signal){
+  const timeoutSignal=AbortSignal.timeout(timeout);
+  return signal?AbortSignal.any([timeoutSignal,signal]):timeoutSignal;
+}
+async function previewCookie(shareUrl,expectedOrigin,signal=null){
   const url=validateShareUrl(shareUrl,expectedOrigin);
   if(!url)return null;
-  const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)});
-  if(response.status<200||response.status>=400)throw new Error('Preview-Freigabe HTTP '+response.status);
+  const response=await fetch(url,{redirect:'manual',signal:requestSignal(15000,signal)});
+  await response.body?.cancel().catch(()=>{});
+  if(response.status<200||response.status>=400)throw new BridgeHttpError('Preview-Freigabe',response.status,{retryAfterMs:retryAfterMs(response)});
   const raw=typeof response.headers.getSetCookie==='function'
     ?response.headers.getSetCookie()
     :[response.headers.get('set-cookie')].filter(Boolean);
@@ -760,7 +809,7 @@ async function previewCookie(shareUrl,expectedOrigin){
   if(!cookie)throw new Error('Preview-Freigabe hat keinen Vercel-Zugangscookie geliefert');
   return cookie;
 }
-export async function postPayload(endpoint,auth,payload,{cookie=null}={}){
+export async function postPayload(endpoint,auth,payload,{cookie=null,signal=null}={}){
   const url=secureBridgeEndpoint(endpoint);
   const headers={
     Authorization:auth,
@@ -773,17 +822,247 @@ export async function postPayload(endpoint,auth,payload,{cookie=null}={}){
     redirect:'error',
     headers,
     body:JSON.stringify(payload),
-    signal:AbortSignal.timeout(20000)
+    signal:requestSignal(32000,signal)
   });
-  const body=await confirmedJson(response,'Sync');
+  const body=await confirmedJson(response,'Sync',{sync:true});
   if(!body||typeof body.duplicate!=='boolean'||typeof body.character?.slug!=='string'||
     !body.summary||typeof body.summary!=='object'||Array.isArray(body.summary)||
+    body.summary.pending===true||
     (body.acceptedSyncId??body.summary.syncId)!==payload.syncId||
     typeof body.character.name!=='string'||normalizedName(body.character.name)!==normalizedName(payload.sections?.character?.name))
     throw Error('Synchronisation wurde nicht eindeutig bestätigt; Daten bleiben für einen erneuten Versuch erhalten');
   return body;
 }
-export async function main(argv=process.argv.slice(2),{readConfig=loadConfig}={}){
+function dryRunRecord(record){
+  console.log(JSON.stringify({
+    dryRun:true,
+    key:record.key,
+    transport:record.payload.client?.transport,
+    summary:publicAddonSyncSummary({characterSlug:null,receivedAt:null,payload:record.payload}),
+    localDiagnostics:record.localDiagnostics
+  },null,2));
+}
+function printSyncReceipt(record,result){
+  console.log('Synchronisiert: '+String(result.character?.name||result.character?.slug||record.key)+
+    ' · Transport '+String(record.payload.client?.transport||'unbekannt')+
+    ' · Spellbook '+String(result.summary?.spellbookEntryCount??0)+
+    ' · Orte '+String(result.summary?.locationHistoryCount??0)+
+    ' · Händler '+String(result.summary?.merchantNpcCount??result.summary?.merchantObservationCount??0)+' NPCs'+
+    ' · Lehrer '+String(result.summary?.trainerNpcCount??result.summary?.trainerObservationCount??0)+' NPCs');
+}
+function receiptSender(options,target,auth,signal){
+  let cookie=null,refreshAvailable=true;
+  const origin=options.dryRun?null:secureBridgeEndpoint(target.endpoint).origin;
+  return async record=>{
+    if(options.dryRun){dryRunRecord(record);return}
+    signal?.throwIfAborted();
+    if(target.previewShareUrl&&!cookie)cookie=await previewCookie(target.previewShareUrl,origin,signal);
+    let result;
+    try{
+      signal?.throwIfAborted();
+      result=await postPayload(target.endpoint,auth,record.payload,{cookie,signal});
+    }catch(error){
+      if(!cookie||!refreshAvailable||![401,403].includes(error.status))throw error;
+      refreshAvailable=false;
+      signal?.throwIfAborted();
+      cookie=null;
+      cookie=await previewCookie(target.previewShareUrl,origin,signal);
+      signal?.throwIfAborted();
+      result=await postPayload(target.endpoint,auth,record.payload,{cookie,signal});
+    }
+    refreshAvailable=true;
+    if(!signal?.aborted)printSyncReceipt(record,result);
+  };
+}
+function sendDisposition(error,attempt){
+  if(!(error instanceof BridgeHttpError))return 'retry';
+  if(error.status===401)return 'authorization';
+  if(error.status===409)return error.code==='SYNC_BUSY'||(error.code==null&&attempt<3)?'retry':'rejected';
+  if(error.status===429)return 'throttled';
+  return error.status>=500||[408,425].includes(error.status)?'retry':'rejected';
+}
+function logSources(sources){
+  if(sources.characterFile)console.log('Eigener Charakter: '+sources.characterFile);
+  if(sources.relayFile)console.log('Relay-Postfach: '+sources.relayFile);
+}
+function accountRelayFile(characterFile){
+  if(!characterFile)return null;
+  const account=dirname(dirname(dirname(dirname(characterFile))));
+  return basename(dirname(account)).toLowerCase()==='account'&&basename(dirname(dirname(account))).toLowerCase()==='wtf'
+    ?join(account,'SavedVariables','DaltonDashboard.lua'):null;
+}
+function watcherName(value){
+  const name=String(value);
+  return process.platform==='darwin'||process.platform==='win32'?name.toLowerCase():name;
+}
+async function directoryWatchList(files,probes){
+  const result=new Map();
+  for(const file of new Set([...files,...probes].filter(Boolean))){
+    let child=file,dir=dirname(file),watchingDirectory=false;
+    while(dir!==child){
+      const stat=await fs.stat(dir).catch(()=>null);
+      if(stat?.isDirectory()){
+        const entry=result.get(dir)??{dev:stat.dev,ino:stat.ino,names:new Map()};
+        const name=watcherName(basename(child));
+        const eventType=child!==file?'directory':files.includes(file)?'data':'probe';
+        entry.names.set(name,entry.names.get(name)??eventType);
+        result.set(dir,entry);
+        if(watchingDirectory)break;
+        watchingDirectory=true;
+      }
+      child=dir;
+      dir=dirname(dir);
+    }
+  }
+  return result;
+}
+const WATCH_TIMINGS={debounceMs:900,retryMs:5000,maxRetryMs:300000,discoveryMs:30000};
+async function watchSync(options,sourceOptions,send,signal,timing){
+  const {debounceMs,retryMs,maxRetryMs,discoveryMs}={...WATCH_TIMINGS,...timing};
+  const watchers=new Map(),acknowledged=new Map(),pending=new Map();
+  const explicit=options.file?resolve(options.file):null;
+  let sources={},sourceAt=0,readAt=Infinity,retryAt=Infinity,providerAt=0;
+  let timer=null,running=false,incompleteReads=0,authorized=true,waitingForSources=false;
+  console.log('Beobachtung aktiv. Nach /reload oder Logout synchronisiert die Bridge die freigegebenen Daten automatisch.');
+
+  function wake(){
+    clearTimeout(timer);
+    const due=Math.min(sourceAt,readAt,retryAt);
+    if(!running&&!signal.aborted&&Number.isFinite(due))
+      timer=setTimeout(run,Math.min(2147483647,Math.max(0,Math.ceil(due-performance.now()))));
+  }
+  function closeWatcher(dir,entry){
+    watchers.delete(dir);
+    entry.watcher.close();
+  }
+  async function updateWatchers(){
+    const relayProbe=sourceOptions.includeRelay&&!sources.relayFile?accountRelayFile(sources.characterFile):null;
+    const directories=await directoryWatchList([sources.characterFile,sources.relayFile],[explicit,relayProbe]);
+    if(signal.aborted)return false;
+    let healthy=true;
+    for(const [dir,entry] of watchers){
+      const desired=directories.get(dir);
+      if(!desired||desired.dev!==entry.dev||desired.ino!==entry.ino)closeWatcher(dir,entry);
+    }
+    for(const [dir,description] of directories){
+      const existing=watchers.get(dir);
+      if(existing){existing.names=description.names;continue}
+      const entry={...description,watcher:null};
+      function recover(){
+        if(watchers.get(dir)!==entry)return;
+        closeWatcher(dir,entry);
+        sourceAt=Math.min(sourceAt,performance.now()+discoveryMs);
+        wake();
+      }
+      try{
+        entry.watcher=watch(dir,(event,filename)=>{
+          if(signal.aborted||watchers.get(dir)!==entry)return;
+          const kind=filename?entry.names.get(watcherName(filename)):'probe';
+          if(!kind)return;
+          if(kind==='probe'||kind==='directory'&&event==='rename')sourceAt=Math.min(sourceAt,performance.now()+debounceMs);
+          else if(kind==='data'){incompleteReads=0;readAt=performance.now()+debounceMs}
+          wake();
+        });
+        entry.watcher.on('error',recover);
+        entry.watcher.on('close',recover);
+        watchers.set(dir,entry);
+      }catch{healthy=false}
+    }
+    return healthy;
+  }
+  async function resolveWatchedSources(){
+    try{
+      const found=await resolveSources(explicit,sourceOptions);
+      if(signal.aborted)return;
+      if(found.characterFile!==sources.characterFile||found.relayFile!==sources.relayFile)logSources(found);
+      sources=found;
+      waitingForSources=false;
+    }catch{
+      if(signal.aborted)return;
+      if(!waitingForSources)console.error('Dalton Bridge wartet auf WoW-SavedVariables. Bitte das Add-on aktivieren und einmal /reload ausführen.');
+      waitingForSources=true;
+      sourceAt=Math.min(sourceAt,performance.now()+discoveryMs);
+    }
+    if(!await updateWatchers())sourceAt=Math.min(sourceAt,performance.now()+discoveryMs);
+  }
+  async function deliver(){
+    const {records,errors}=await readRecords(sources,sourceOptions);
+    if(errors.length){
+      if(incompleteReads++===0)console.error('SavedVariables konnten noch nicht vollständig gelesen werden.');
+      if(errors.some(error=>['ENOENT','ENOTDIR'].includes(error.code)))
+        sourceAt=Math.min(sourceAt,performance.now()+discoveryMs);
+      else if(incompleteReads<=2)readAt=Math.min(readAt,performance.now()+debounceMs*incompleteReads);
+    }else incompleteReads=0;
+    for(const record of records){
+      if(signal.aborted||!authorized)return;
+      if(acknowledged.get(record.key)===record.hash){pending.delete(record.key);continue}
+      const before=pending.get(record.key);
+      const sameCandidate=before?.allowedAt===Infinity?before.syncId===record.payload.syncId:before?.hash===record.hash;
+      const previous=sameCandidate?before:null;
+      const allowedAt=Math.max(providerAt,previous?.allowedAt??0);
+      if(allowedAt>performance.now()){retryAt=Math.min(retryAt,allowedAt);continue}
+      try{
+        // A response can be lost after a different snapshot was committed.
+        // The last receipt no longer proves which content the server holds.
+        acknowledged.delete(record.key);
+        await send(record);
+        if(signal.aborted)return;
+        acknowledged.set(record.key,record.hash);
+        pending.delete(record.key);
+      }catch(error){
+        if(signal.aborted)return;
+        const attempts=(previous?.attempts??0)+1;
+        const disposition=sendDisposition(error,attempts);
+        if(disposition==='authorization'){
+          authorized=false;
+          console.error('Bridge-Zugang abgelehnt. Bitte die Einrichtung prüfen und die Bridge neu starten.');
+          return;
+        }
+        if(disposition==='rejected'){
+          pending.set(record.key,{syncId:record.payload.syncId,allowedAt:Infinity});
+          console.error('Synchronisierung abgelehnt. Die SavedVariables wurden nicht verändert.');
+          continue;
+        }
+        if(attempts===1)console.error('Synchronisierung konnte nicht bestätigt werden. Die Bridge versucht es automatisch erneut.');
+        const backoff=Math.min(maxRetryMs,retryMs*2**Math.min(16,attempts-1));
+        const retry=performance.now()+Math.max(backoff,error.retryAfterMs??0);
+        pending.set(record.key,{hash:record.hash,allowedAt:retry,attempts});
+        if(disposition==='throttled')providerAt=retry;
+        retryAt=Math.min(retryAt,retry);
+      }
+    }
+  }
+  async function run(){
+    running=true;
+    const now=performance.now();
+    const resolveNow=sourceAt<=now;
+    if(resolveNow)sourceAt=Infinity;
+    if(readAt<=now)readAt=Infinity;
+    if(retryAt<=now)retryAt=Infinity;
+    try{
+      if(resolveNow)await resolveWatchedSources();
+      if(!signal.aborted&&authorized&&(sources.characterFile||sources.relayFile))await deliver();
+    }catch{
+      if(!signal.aborted){
+        console.error('Bridge konnte die Beobachtung nicht abschließen. Sie setzt sie automatisch fort.');
+        sourceAt=Math.min(sourceAt,performance.now()+discoveryMs);
+      }
+    }finally{
+      running=false;
+      wake();
+    }
+  }
+  if(signal.aborted)return;
+  await new Promise(resolve=>{
+    signal.addEventListener('abort',()=>{
+      clearTimeout(timer);
+      for(const [dir,entry] of watchers)closeWatcher(dir,entry);
+      resolve();
+    },{once:true});
+    wake();
+  });
+}
+export async function main(argv=process.argv.slice(2),{readConfig=loadConfig,signal=null,watchTiming}={}){
   const options=args(argv);
   if(options.help){help();return}
   if(options.enroll||options.revokeDevice||options.cancelEnrollment||options.resumeEnrollment||options.finishInstall){
@@ -856,81 +1135,43 @@ export async function main(argv=process.argv.slice(2),{readConfig=loadConfig}={}
     assertStoredDeviceOrigin(config,target.endpoint);
     await fs.writeFile(join(dirname(configFile()),'.startup-'+startupNonce),'ready\n',{flag:'wx',mode:0o600});
   }
-  const sources=await resolveSourcesWithRetry(options.file,options.watch,{characterName:config.deviceToken?config.characterName:null});
-  if(sources.characterFile)console.log('Eigener Charakter: '+sources.characterFile);
-  if(sources.relayFile)console.log('Relay-Postfach: '+sources.relayFile);
-
-  const lastHashes=new Map();
-  let running=false;
-  let rerun=false;
-  const previewAuthCookie=options.dryRun?null:await previewCookie(target.previewShareUrl,secureBridgeEndpoint(target.endpoint).origin);
-
-  const sync=async()=>{
-    if(running){rerun=true;return}
-    running=true;
-    try{
-      const records=await readRecords(sources);
-      if(!records.length)return;
-
-      for(const record of records){
-        if(lastHashes.get(record.key)===record.hash)continue;
-        const localSummary=publicAddonSyncSummary({characterSlug:null,receivedAt:null,payload:record.payload});
-        if(options.dryRun){
-          console.log(JSON.stringify({
-            dryRun:true,
-            key:record.key,
-            transport:record.payload.client?.transport,
-            summary:localSummary,
-            localDiagnostics:record.localDiagnostics
-          },null,2));
-          lastHashes.set(record.key,record.hash);
-          continue;
-        }
-
-        try{
-          const result=await postPayload(options.endpoint,auth,record.payload,{cookie:previewAuthCookie});
-          lastHashes.set(record.key,record.hash);
-          console.log('Synchronisiert: '+String(result.character?.name||result.character?.slug||record.key)+
-            ' · Transport '+String(record.payload.client?.transport||'unbekannt')+
-            ' · Spellbook '+String(result.summary?.spellbookEntryCount??0)+
-            ' · Orte '+String(result.summary?.locationHistoryCount??0)+
-            ' · Händler '+String(result.summary?.merchantNpcCount??result.summary?.merchantObservationCount??0)+' NPCs'+
-            ' · Lehrer '+String(result.summary?.trainerNpcCount??result.summary?.trainerObservationCount??0)+' NPCs');
-        }catch(error){
-          console.error(record.key+': '+String(error.message||error).slice(0,220));
-        }
-      }
-    }finally{
-      running=false;
-      if(rerun){rerun=false;setTimeout(()=>sync().catch(error=>console.error(error.message)),1000)}
-    }
+  const sourceOptions={
+    characterName:config.deviceToken?config.characterName:null,
+    includeRelay:!auth||auth!=='Device '+config.deviceToken||!TRUSTED_SLUGS.has(config.characterSlug)||config.characterSlug==='cole-dalton'
   };
-
-  await sync();
-  if(!options.watch)return;
-
-  console.log('Beobachtung aktiv. Nach /reload oder Logout synchronisiert der Companion Coles Daten und das Relay-Postfach automatisch.');
-  const files=[sources.characterFile,sources.relayFile].filter(Boolean);
-  const byDirectory=new Map();
-  for(const file of files){
-    const dir=dirname(file);
-    if(!byDirectory.has(dir))byDirectory.set(dir,new Set());
-    byDirectory.get(dir).add(basename(file));
+  if(options.watch){
+    if(signal)return watchSync(options,sourceOptions,receiptSender(options,target,auth,signal),signal,watchTiming);
+    const controller=new AbortController();
+    const stop=()=>controller.abort();
+    process.once('SIGINT',stop);
+    process.once('SIGTERM',stop);
+    try{
+      return await watchSync(options,sourceOptions,receiptSender(options,target,auth,controller.signal),controller.signal,watchTiming);
+    }finally{
+      process.removeListener('SIGINT',stop);
+      process.removeListener('SIGTERM',stop);
+    }
   }
-
-  let timer=null;
-  const watchers=[];
-  for(const [dir,names] of byDirectory){
-    const watcher=watch(dir,(event,filename)=>{
-      if(filename&&!names.has(String(filename)))return;
-      clearTimeout(timer);
-      timer=setTimeout(()=>sync().catch(error=>console.error(error.message)),900);
-    });
-    watchers.push(watcher);
+  const sources=await resolveSources(options.file,sourceOptions);
+  logSources(sources);
+  const {records,errors}=await readRecords(sources,sourceOptions);
+  if(!records.length&&errors.length)throw errors[0];
+  for(const error of errors)console.error('SavedVariables-Quelle übersprungen: '+String(error.message||error).slice(0,180));
+  const send=receiptSender(options,target,auth,signal);
+  const acknowledged=new Map();
+  let failed=!options.dryRun&&errors.length>0;
+  for(const record of records){
+    if(acknowledged.get(record.key)===record.hash)continue;
+    try{
+      await send(record);
+      acknowledged.set(record.key,record.hash);
+    }catch(error){
+      failed=true;
+      console.error(record.key+': '+(error instanceof BridgeHttpError
+        ?error.message:'Synchronisierung konnte nicht bestätigt werden.'));
+    }
   }
-  const close=()=>{for(const watcher of watchers)watcher.close();process.exit(0)};
-  process.on('SIGINT',close);
-  process.on('SIGTERM',close);
+  if(failed)throw Error('Nicht alle SavedVariables konnten verarbeitet werden');
 }
 function reportEnrollment(enrolled){
   console.log('Bridge gekoppelt: '+enrolled.characterName);

@@ -24,9 +24,9 @@ for(const file of required){
 }
 
 const toc=readFileSync(root+'/DaltonDashboard.toc','utf8');
-const {products}=JSON.parse(readFileSync(new URL('../docs/releases/products.json',import.meta.url),'utf8'));
+const {interfaces}=JSON.parse(readFileSync(new URL('../docs/releases/products.json',import.meta.url),'utf8'));
 assert.ok(toc.includes('## Interface: 16001'));
-assert.equal(toc.match(/^## Version: (.+)$/m)?.[1],products.addon.version);
+assert.equal(toc.match(/^## Version: (.+)$/m)?.[1],interfaces.addon.version);
 assert.ok(toc.includes('## SavedVariables: DaltonDashboardDB'));
 assert.ok(toc.includes('## SavedVariablesPerCharacter: DaltonDashboardCharDB'));
 
@@ -85,7 +85,12 @@ assert.ok(relay.includes('return name .. " " .. second'),'Der Forever-Zweitname 
 const characterSource=readFileSync(root+'/Modules/Character.lua','utf8');
 assert.ok(characterSource.includes('fullName = name .. " " .. second'),'SavedVariables müssen den vollständigen Forever-Charakternamen speichern');
 for(const name of ['Cole Dalton','Chucky Dalton','Dolly Dalton','Viola Dalton'])assert.ok(relay.toLowerCase().includes(name.toLowerCase()),'Dalton-Roster fehlt: '+name);
-assert.ok(relay.includes('payload.inventory = nil')&&relay.includes('payload.economy = nil'),'Empfangene Relay-Daten müssen private Bereiche zusätzlich entfernen');
+const relaySections=relay.match(/local RELAY_SECTIONS = \{([^}]+)\}/)?.[1]??'';
+assert.deepEqual([...relaySections.matchAll(/(\w+)\s*=\s*true/g)].map(match=>match[1]).sort(),
+  ['character','hunter','instances','interactions','location','locationHistory','spellbook'],
+  'Empfangene Relay-Daten müssen auf die erlaubten Domänen beschränkt bleiben');
+assert.ok(relay.includes('charDb = snapshot')&&relay.includes('snapshot[section] = payload[section]'),
+  'Nur der projizierte Empfangsdatensatz darf gespeichert werden');
 
 for(const unsupported of [
   'LEARNED_SPELL_IN_TAB',
@@ -106,7 +111,7 @@ assert.ok(inventory.includes('letzter gültiger Stand bleibt erhalten'),'Inventa
 assert.ok(!bundle.includes('https://dalton-dashboard-eight.vercel.app/api/addon-sync'),'WoW-Addon darf keinen Netzwerk-Endpunkt enthalten');
 assert.ok(!bundle.includes('Dalton-Gruppenmitglieder'),'Statushilfe darf den direkten Relay nicht fälschlich auf Gruppenmitglieder beschränken');
 assert.ok(!readFileSync(root+'/README.md','utf8').includes('Ein Versand startet nur, wenn Cole tatsächlich in derselben Gruppe ist'),'README darf den alten Gruppen-Zwang nicht beschreiben');
-assert.equal(readFileSync(root+'/CHANGELOG.md','utf8').match(/^## (.+)$/m)?.[1],products.addon.version,
+assert.equal(readFileSync(root+'/CHANGELOG.md','utf8').match(/^## (.+)$/m)?.[1],interfaces.addon.version,
   'Release-Paket braucht einen aktuellen, versionsbezogenen Changelog-Eintrag');
 
 console.log('Dalton Dashboard Addon: Struktur, Forever-Events, Privacy-Grenze und Datendomänen: OK');

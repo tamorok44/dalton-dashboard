@@ -1,13 +1,15 @@
 # Produktversionen und Freigaben
 
-Das Monorepo enthält vier eigenständig versionierte Produkte. [`products.json`](products.json) führt ihre Kandidatenversionen und die beanspruchten Schnittstellenverträge. Die beiden Bridges verwenden einen gemeinsamen Kern. Der Node Sync Companion ist ein Diagnose- und Testpaket desselben Kerns.
+Das Monorepo enthält vier eigenständig versionierte Produkte. [`products.json`](products.json) führt ihre Kandidatenversionen und Schnittstellenverträge. Frontend und Backend bilden weiterhin gemeinsam das Dashboard-Deployment. Die beiden Bridges verwenden einen gemeinsamen Kern. Das Add-on ist eine separat versionierte Integrationskomponente. Der Node Sync Companion ist ein Diagnose- und Testpaket desselben Bridge-Kerns.
 
 | Produkt | Auslieferung | Tag für eine genehmigte Veröffentlichung | Produktbezogene Nachweise |
 |---|---|---|---|
-| Dashboard einschließlich Backend | Vercel-Deployment | `dashboard/v<version>` | Node 22/26, Redis 7/8, Browser/PWA, Speicher- und API-Vertrag, isolierte Providerabnahme |
-| WoW-Forever-Add-on | CurseForge-ZIP, TOC und Changelog unter `addons/DaltonDashboard/` | `addon/v<version>` | Lua 5.1, Struktur, historisch/current SavedVariables, tatsächlicher WoW-Build, Relay und Leistungsgrenze |
+| Dashboard Frontend und PWA | Gemeinsames Vercel-Deployment mit dem Backend | `dashboard-frontend/v<version>` | Browser- und Gerätematrix, PWA, Datenaktualität, Versionsanker der öffentlichen API |
+| Dashboard Backend und Dateninfrastruktur | Gemeinsames Vercel-Deployment mit dem Frontend | `dashboard-backend/v<version>` | Node 22/26, Redis 7/8, Speicher- und API-Verträge, isolierte Betriebsabnahme mit Providern |
 | Windows Bridge | Eigenständiges Windows-x64-ZIP, Administrations- und Spielervariante | `bridge-windows/v<version>` | Gemeinsam genutzte CLI, Redis-Gerätewechsel, Syntaxcheck, natives Installieren/Update/Autostart/Widerrufen sowie Wiederanlauf und Ressourcenverbrauch |
 | macOS Bridge | Eigenständiges ZIP für Apple Silicon und Intel, Administrations- und Spielervariante | `bridge-macos/v<version>` | Gemeinsam genutzte CLI, Redis-Gerätewechsel, Paket- und Shellprüfung, native Geräteprüfung auf beiden Architekturen |
+
+Das CurseForge-ZIP enthält das WoW-Forever-Add-on mit TOC und Changelog. Der dafür vorgesehene Tag ist `addon/v<version>`. Die Abnahme umfasst Lua 5.1, historische und aktuelle SavedVariables, Relay, Ressourcenverbrauch und den tatsächlichen WoW-Build.
 
 Die Produktversion unterscheidet sich von den Vertragsversionen und vom beobachteten Spiel-/Buildstand. Add-on-Updates erhöhen die TOC-Version gemeinsam mit dem Manifest, wenn sich die ausgelieferten Add-on-Quellen ändern. Patch- oder Minor-Updates setzen ausdrücklich bestätigte Kompatibilität voraus. Verhalten, das einen gestaffelten Wechsel benötigt, erhält einen explizit neuen oder weiterhin versioniert angebotenen Vertrag und eine dokumentierte Übergangsfolge. Ein gemeinsamer Core-Wechsel betrifft beide Bridge-Produkte. Reine Windows- oder macOS-Wrapper-Änderungen können unabhängig veröffentlicht werden.
 
@@ -52,9 +54,11 @@ Die Übergreifprobe verbindet den tatsächlichen WoW-Build und das installierte 
 
 ## Kandidatenidentität und Freigabeprotokoll
 
-Der Paket-Workflow baut am exakten PR-Head und erzeugt pro ZIP einen Nachweis mit Git-SHA, Produktversion, Variante, Vertragsversionen, SHA-256 der ZIP-Datei und Dateigröße. Der Dashboard-Workflow erzeugt einen Quellnachweis zur tatsächlich getesteten Revision. GitHub kann beim PR-Test eine separate Merge-Revision verwenden. Für eine Freigabe GitHub-Run- und Artefakt-ID sowie den tatsächlich getesteten Quellstand mit dem exakten Provider-Deployment bzw. dem Paketbuild verbinden. Ein CI-Quellnachweis enthält bewusst keine Provider-ID. Die GitHub-Archiv-Prüfsumme ist von der Prüfsumme der eingebetteten ZIP-Datei zu unterscheiden. Ein lokal geänderter Quellstand ohne SHA ist Diagnosematerial. [Paket-Workflow](../../.github/workflows/addon-ci.yml) · [Dashboard-Workflow](../../.github/workflows/update-data.yml)
+Der Paket-Workflow baut am exakten PR-Head und erzeugt pro ZIP einen Nachweis mit Git-SHA, Produktversion, Variante, Vertragsversionen, SHA-256 der ZIP-Datei und Dateigröße. Die Add-on-Paketquelle stammt aus dem Git-Baum dieses Commits. Der ZIP-Schritt sortiert Dateipfade, setzt feste Zeitstempel und definiert die Berechtigungen für ausführbare macOS-Dateien. Bei identischen Eingabedateien und gleicher Python-/zlib-Laufzeit erzeugt er identische ZIP-Bytes. Die nativen Bridges verwenden Bun 1.4.5 mit deaktivierter automatischer Konfigurationssuche für `.env` und `bunfig.toml`. Explizite Umgebungsvariablen der Startumgebung und die Bridge-Konfiguration gelten weiter. Die Prüfung identischer ZIP-Bytes belegt die Wiederholbarkeit der Archivierung. Kompilat, Signatur und installierte Plattform bleiben eigene Nachweise. [Paket-Workflow](../../.github/workflows/addon-ci.yml) · [ZIP-Prüfung](../../scripts/test-release-archive.py)
 
-Die aktuelle CLI-Hilfe zeigt die historische Transportkennung. Produktversion und Paketidentität von Windows und macOS stehen im Paketnamen und seinem Nachweis. Die Transportkennung bleibt für die Deduplizierung bestehender Sync-Daten stabil.
+Der Dashboard-Workflow prüft den exakten PR-Head und erzeugt zwei Produktquellnachweise sowie den gemeinsamen Rollout-Nachweis `dashboard deployment`, der beide Produktversionen erfasst. Alle drei referenzieren die getestete Revision. Für eine Freigabe GitHub-Run und Artefakt-ID mit dem exakten Provider-Deployment bzw. Paketbuild verbinden. Die Prüfung der Provider-ID und der Laufzeitkonfiguration erfolgt bei der Betriebsabnahme. Ein lokal geänderter Quellstand ohne SHA ist Diagnosematerial. GitHub-Transportarchiv und eingebettetes ZIP haben jeweils eine eigene Prüfsumme. [Dashboard-Workflow](../../.github/workflows/update-data.yml)
+
+Die CLI-Hilfe zeigt die Version des gemeinsamen Bridge-Kerns. Produktversion und Paketidentität von Windows und macOS stehen im Paketnamen und seinem Nachweis. Das Feld `client.transportVersion` bleibt bei dieser Aktualisierung stabil.
 
 Reproduzierbarer lokaler Nachweis für ein bereits gebautes ZIP, ohne Veröffentlichung:
 
@@ -64,6 +68,18 @@ variant=player
 package=$(node scripts/product-release.mjs name "$product" "$variant")
 node scripts/product-release.mjs evidence "$product" "$variant" dist
 shasum -a 256 "dist/$package.zip"
+```
+
+Die ZIP-Erzeugung lässt sich für das Add-on aus einem unveränderten Checkout wiederholen. Die temporäre Paketquelle enthält nur die im Commit gespeicherten Add-on-Dateien.
+
+```sh
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+package=$(node scripts/product-release.mjs name addon curseforge)
+git archive --format=tar HEAD addons/DaltonDashboard | tar -x -C "$scratch"
+python3 scripts/release-archive.py "$scratch/addons/DaltonDashboard" "dist/$package.zip" --prefix DaltonDashboard
+unzip -t "dist/$package.zip"
+DALTON_RELEASE_EXPECTED_COMMIT=$(git rev-parse HEAD) node scripts/product-release.mjs evidence addon curseforge dist
 ```
 
 Für jede Freigabe festhalten: Produkt, Version, Changelog, Quell-SHA, CI-Run und Artefakt-ID, Paket-Hash, Zielplattform und Spiel-Build soweit anwendbar, vorherige kompatible Version, Prüfergebnis einschließlich offener Teilfragen, Entscheidung und Datum. Für Dashboard außerdem verifizierte isolierte und später autorisierte Produktions-Deployment-ID sowie Versionsanker. Für CurseForge gehören Datei-ID und bestätigter Zielkanal ins Protokoll, für native Pakete die geprüfte Distribution einschließlich etwaiger Signatur- oder Plattformwarnungen. Die bisherige CI-Namensversion kann nachgelagerten neuen Kandidatenbelegen nicht rückwirkend zugewiesen werden.
@@ -79,8 +95,8 @@ Für jede Freigabe festhalten: Produkt, Version, Changelog, Quell-SHA, CI-Run un
 
 ## Produktrelease, Systemrelease und Rückfall
 
-1. Für einen Produktrelease aus dem geprüften Commit nur den betroffenen Produkt-Tag und die zugehörigen Paket-/Deployment-IDs erfassen. Freigegebene Paketbytes, Produktversion und Prüfsumme bleiben unverändert. Ein neuer Build mit anderer Prüfsumme benötigt erneute Zuordnung und Prüfung. Ein Add-on-Release beinhaltet ausschließlich das Add-on-ZIP für CurseForge.
-2. Ein Systemrelease referenziert mit `system/<YYYY-MM-DD>.<laufende Nummer>` eine Liste exakter, kompatibler Produktstände und den gemeinsamen E2E-Nachweis. Die Produkte können aus verschiedenen geprüften Commits stammen. Der System-Tag markiert den Stand des Freigabeprotokolls und ersetzt keine der Produktidentitäten.
+1. Für einen Produktrelease aus dem geprüften Commit den betroffenen Produkt-Tag und die zugehörigen Paket-/Deployment-IDs erfassen. Freigegebene Paketbytes, Produktversion und Prüfsumme bleiben unverändert. Ein neuer Build mit anderer Prüfsumme benötigt erneute Zuordnung und Prüfung. Ein Add-on-Release beinhaltet ausschließlich das Add-on-ZIP für CurseForge.
+2. Ein Systemrelease referenziert mit `system/<YYYY-MM-DD>.<laufende Nummer>` die exakten kompatiblen Produktstände, die Add-on-Version und den gemeinsamen E2E-Nachweis. Bridge- und Add-on-Pakete können aus anderen geprüften Commits stammen. Für Frontend und Backend gilt derselbe Deployment-Commit. Das gemeinsame Rollout-Protokoll führt beide Produktversionen.
 3. Vor dem Produktionswechsel Entscheidung der Produktverantwortung, technische und isolierte Betriebsabnahme, Produktnachweise, getestete Rückfallreihenfolge und das Fenster der Writer-Sperre festhalten. Alte Writer stilllegen und ihre Providerberechtigung einzeln entziehen, laufende Fristen abwarten, danach autoritativ sichern und Restore/Versionskonsistenz nachweisen. Schreibschranken bleiben bis zum jeweiligen Freigabepunkt aktiv.
 4. Die neue Geräte-API muss eindeutig aktiv und mit gültigem Altbestand kompatibel sein, bevor die neue Windows- oder macOS-Bridge verteilt wird. Neue Datenbankwriter erst bei bestätigtem Writer-Cutover und Restore-/Versionsnachweis freigeben. Danach isolierte End-to-End-Belege, kontrollierter Produktionstest nach Genehmigung und stufenweise Verteilung der tatsächlich geänderten Produkte. Bei veränderter Release-Reihenfolge erneut Kompatibilität prüfen.
 5. Bei fehlendem Nachweis oder einem Fehler neue Writer und Verteilung anhalten. Offene Bridge-Akten mit einer kompatiblen Geräte-API und derselben oder einer nachweislich kompatiblen Bridge-Version beenden oder widerrufen. Vor Backend-Rollback die Offline-Projektion und beide Versionsausgaben prüfen, nach Provider-Restore ältere Einladungen und nachfolgende Widerrufe abgleichen. Alte Writer bleiben bis zur dokumentierten Freigabe gesperrt. [Betriebsabnahme](../audits/2026-11-28-sanierung/Betriebsabnahme.md)
