@@ -1,0 +1,16 @@
+name: Dalton produktbezogene Restore-Policy
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/product-recovery-policy.mjs','scripts/test-product-recovery-policy.mjs']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/test-product-recovery-policy.mjs
