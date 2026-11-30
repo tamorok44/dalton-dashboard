@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: '557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b'
+          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -24,5 +24,5 @@ jobs:
       - run: |
           npm --prefix candidate ci --ignore-scripts --no-audit --no-fund
           cp scripts/qa-archive-relocation.mjs scripts/isolated-backup-engine.mjs scripts/test-real-bridge-api.mjs candidate/scripts/
-          cp scripts/sync-deadline.mjs candidate/scripts/sync-deadline.mjs
+          test "$(git -C candidate rev-parse HEAD)" = "819dc2fa103f7cae12983f80ee4df5e3d16856f5"
           node candidate/scripts/test-real-bridge-api.mjs

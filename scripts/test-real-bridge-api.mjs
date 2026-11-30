@@ -14,7 +14,7 @@ import {saveDailySnapshot,verifyDailySnapshotBytes} from './daily-snapshot-store
 import {FOREVER_CHARACTER_ENDPOINTS} from './blizzard-api.mjs';
 import {planArchiveRelocation} from './qa-archive-relocation.mjs';
 import {summarizeRestoreInventory} from './restore-inventory.mjs';
-const candidate='557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b',slug='cole-dalton',day='2026-11-26',generatedAt=day+'T05:00:00.000Z';
+const candidate='819dc2fa103f7cae12983f80ee4df5e3d16856f5',slug='cole-dalton',day='2026-11-26',generatedAt=day+'T05:00:00.000Z';
 const addonKey='dalton-dashboard:addon-sync:v1:production:'+slug,summaryKey='dalton-dashboard:addon-summary:v1:production:'+slug,indexKey='dalton-dashboard:history:daily:index:v1',lastKey='dalton-dashboard:history:daily:last:v1',knowledgePrefix='dalton-dashboard:live-knowledge:v1:production:';
 const fixed=new Set([CHARACTER_KEY,CORE_COMPACT_KEY,VERSION_METADATA_KEY,REFRESH_LOCK_KEY,addonKey,summaryKey,indexKey,lastKey,knowledgePrefix+'version',knowledgePrefix+'records:v2','dalton-dashboard:history:daily:lock:'+day]);
 const isPermit=k=>/^dalton-dashboard:refresh:lock:permit:[0-9a-f-]{36}$/.test(k);
