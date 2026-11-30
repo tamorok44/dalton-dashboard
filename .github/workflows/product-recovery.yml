@@ -1,0 +1,27 @@
+name: Dalton Produkt-Recovery-Kette
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/test-product-recovery.mjs']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: '557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          npm --prefix candidate ci --ignore-scripts --no-audit --no-fund
+          cp scripts/qa-archive-relocation.mjs scripts/isolated-backup-engine.mjs scripts/test-product-recovery.mjs candidate/scripts/
+          node candidate/scripts/test-product-recovery.mjs
