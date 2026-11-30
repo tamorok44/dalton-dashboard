@@ -573,12 +573,17 @@ try{
        await page.route(url=>url.origin!==origin,r=>r.abort());
        await page.goto(origin+'/#charaktere');
        await page.waitForFunction(()=>document.querySelector('#cards')?.childElementCount>0);
+       await page.keyboard.press('Tab');
+       assert.equal(await page.evaluate(()=>document.activeElement?.id),'skipToContent','Skip link is the first keyboard target');
+       await page.keyboard.press('Enter');
+       assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
+       assert.equal(new URL(page.url()).hash,'#charaktere','Skip link must not reset application navigation');
        for(const [hash,selector] of [['charaktere','#charactersView'],['vergleich','#compareView'],['werkstatt','#workshopView'],['ortsplaner','#plannerView'],['talentplaner','#talentPlannerView']]){
          await page.locator('a[href="#'+hash+'"]').click();
          await page.locator(selector).waitFor({state:'visible'});
          const results=await page.evaluate(async()=>{
            const audit=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
-           return {violations:audit.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:audit.incomplete.map(v=>({id:v.id,count:v.nodes.length})),passedRules:audit.passes.length};
+           return {violations:audit.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:audit.incomplete.map(v=>({id:v.id,count:v.nodes.length,examples:v.nodes.slice(0,20).map(n=>n.target)})),passedRules:audit.passes.length};
          });
          report.accessibility.push({viewport:viewport.width,view:hash,...results});
        }

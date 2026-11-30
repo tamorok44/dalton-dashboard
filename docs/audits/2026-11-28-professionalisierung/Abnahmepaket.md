@@ -1,0 +1,11 @@
+# Einmalige Vorbereitung der externen Abnahme
+
+Das neue Offline-Werkzeug erzeugt eine gemeinsame, maschinenlesbare Arbeitsakte für 37 Testfälle (Provider, native Geräte, mobile PWA, Spiel und Assistenztechnik). Es ruft keine Infrastruktur auf und enthält keine Zugänge. Die bestehenden detaillierten Abnahmebedingungen sind unverändert verbindlich.
+
+1. Im unveränderten Checkout des zu prüfenden Kandidaten ausführen: `node scripts/acceptance-packet.mjs init "$(git rev-parse HEAD)" abnahme.json`.
+2. Der Betreiber ergänzt die getrennten Projekt-, Redis-, Blob- und Deployment-IDs, die geschützte Test-Origin, die zweite Prüferrolle sowie die schriftlich bestätigte kostenfreie Teststrecke. Quotenbeleg als bereinigte lokale Datei ablegen und SHA-256 erfassen. Keine Tokens, Share-URLs, Passwörter oder realen Spielerdaten in diese Akte.
+3. Die CI-Evidence-Dateien und originalen ZIPs der Spielerpakete sowie die getrennten Dashboard-Quellnachweise in einem lokalen Verzeichnis ablegen. Artefakt-IDs und frühere Upgrade-Paketidentitäten ergänzen. Das Werkzeug prüft Commit, Version, Verträge und tatsächliche ZIP-Hashes.
+4. Die verantwortlichen Personen bearbeiten die vorbereiteten Testfälle nach den unveränderten [Betriebs-](platform/Isolierte-Betriebsabnahme.md), [Cutover-](platform/Cutover.md) und [Geräte-/Spielplänen](Geraete-und-Spielabnahme.md). Pro Fall nur bereinigte Nachweisdatei, SHA-256, UTC, Umgebung und Ergebnis dokumentieren. Eine bestandene lokale Fixture darf keinen externen Fall als bestanden markieren.
+5. `node scripts/acceptance-packet.mjs check abnahme.json nachweise` listet fehlende oder inkonsistente Belege. Exit 2 bedeutet unvollständig, Exit 1 ungültig. Auch Exit 0 besagt nur strukturelle Vollständigkeit; die manuelle unabhängige Prüfung und ausdrückliche Produktfreigabe bleiben Pflicht.
+
+Die Vorlage kann ausschließlich neu angelegt werden (kein Überschreiben bereits erfasster Nachweise). Sie vergleicht Test-/Produktionsidentitäten, Origin und Rollen, verwirft nicht vorgesehene Felder und akzeptiert keinen unbestätigten Kostenrahmen. Die strukturelle Prüfung kann die tatsächliche Identität, Richtigkeit und Zulässigkeit der externen Beobachtungen nicht selbst attestieren. Keine automatische Veröffentlichung oder produktive Migration.

@@ -7,7 +7,7 @@ Die Bridge ist bewusst vom WoW-Addon getrennt. Auf Christians Rechner läuft sie
 - Das WoW-Addon Dalton Dashboard ist installiert.
 - Für die normale Nutzung ist **kein Node.js, Bun oder Terminal** erforderlich: Windows und macOS erhalten jeweils eine eigenständige Bridge-Datei.
 - Jeder Dalton-Spieler erhält einen einmaligen Einrichtungscode. Daraus wird ein eigener Gerätezugang erzeugt, der ausschließlich den zugeordneten Charakter synchronisieren darf.
-- Windows und macOS sind gleichwertig unterstützt. Windows nutzt den Benutzer-Autostart, macOS einen LaunchAgent.
+- Windows und macOS sind gleichwertig unterstützt. Windows nutzt einen benutzergebundenen Task mit Wiederanlaufprüfung, macOS einen LaunchAgent.
 - Preview-Endpunkt und Vercel-Share-Link sind ausschließlich für interne Tests gedacht und gehören nicht in das spätere Benutzerpaket.
 
 ## Datenschutz
@@ -58,7 +58,7 @@ export DALTON_SYNC_PREVIEW_SHARE_URL='https://<preview>/?_vercel_share=...'
 node dalton-sync-client.mjs --watch
 ```
 
-Für Max, Valentin und Stephan bleibt der Ingame-Relay zu Cole der erste Fallback. Wer die optionale Bridge installiert, bekommt zusätzlich den Solo-Weg: Nach `/reload` oder Logout werden die freigegebenen Daten selbst dann hochgeladen, wenn Christian komplett offline ist. Die Windows-Bridge startet über den Benutzer-Autostart ohne sichtbares Fenster; macOS nutzt einen LaunchAgent.
+Für Max, Valentin und Stephan bleibt der Ingame-Relay zu Cole der erste Fallback. Wer die optionale Bridge installiert, bekommt zusätzlich den Solo-Weg: Nach `/reload` oder Logout werden die freigegebenen Daten selbst dann hochgeladen, wenn Christian komplett offline ist. Die Windows-Bridge startet über die Benutzeraufgabe ohne sichtbares Fenster; macOS nutzt einen LaunchAgent.
 
 
 ## Installation für Spieler
@@ -78,7 +78,7 @@ Die heruntergeladenen Installationsdateien können danach gelöscht werden.
 1. Bridge-Paket entpacken.
 2. `Installieren.cmd` starten und den einmaligen Einrichtungscode eingeben.
 3. Die Bridge wird unter `%LOCALAPPDATA%\DaltonDashboardBridge\` installiert.
-4. Eine Verknüpfung im Benutzer-Autostart startet sie künftig unsichtbar.
+4. Die Benutzeraufgabe startet sie künftig unsichtbar bei der Anmeldung und prüft minütlich, ob ein Neustart erforderlich ist. Bei einer offenen Kopplung oder einer gehaltenen Verwaltungssperre startet kein neuer Watcher.
 5. Im Windows-Startmenü wird **Dalton Dashboard Bridge deinstallieren** angelegt.
 
 Die heruntergeladenen Installationsdateien können danach gelöscht werden.

@@ -16,6 +16,7 @@ const phases=[
     "files": [
       "scripts/test-architecture-contract.mjs",
       "scripts/test-product-release.mjs",
+      "scripts/test-acceptance-packet.mjs",
       "scripts/test-game-catalog.mjs",
       "scripts/test-player-terminology.mjs",
       "scripts/test-game-language.mjs",

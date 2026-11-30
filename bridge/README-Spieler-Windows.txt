@@ -23,6 +23,7 @@ Danach
 ------
 Die Bridge startet künftig automatisch bei deiner Windows-Anmeldung und läuft ohne sichtbares Fenster im Hintergrund.
 Nach /reload oder beim Ausloggen aus WoW werden freigegebene Dalton-Daten automatisch synchronisiert.
+Nach einem unerwarteten Prozessabsturz startet die Benutzeraufgabe die Bridge wieder. Eine offene Einrichtung muss zuerst fortgesetzt werden.
 Du musst die Bridge nicht manuell starten.
 
 Nach erfolgreicher Installation können dieses ZIP und der entpackte Download-Ordner gelöscht werden.

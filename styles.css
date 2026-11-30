@@ -1292,3 +1292,8 @@ footer p{color:#928e8b;line-height:1.5;margin:9px 0 0;font-size:var(--type-small
 
 /* Dedicated live refresh authorization; no credential in persistent storage. */
 .refresh-authorization{box-sizing:border-box;width:min(92vw,430px);max-width:100%;padding:22px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--night);box-shadow:0 12px 45px #000a}.refresh-authorization::backdrop{background:#0009}.refresh-authorization form{display:grid;gap:12px}.refresh-authorization h2,.refresh-authorization p{margin:0}.refresh-authorization label{color:var(--paper)}.refresh-authorization small{color:var(--muted)}.refresh-authorization input{box-sizing:border-box;width:100%;padding:11px;border:1px solid var(--line);border-radius:4px;background:var(--ink);color:var(--text);font:inherit}.refresh-authorization-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.refresh-authorization-actions button{padding:9px 13px;border:1px solid var(--line);border-radius:4px;color:var(--text);background:var(--wood);font:inherit;cursor:pointer}
+
+/* Keyboard-only access to the primary content; independent of hash navigation. */
+.skip-to-content{position:fixed;top:12px;left:12px;z-index:10000;transform:translateY(calc(-100% - 24px));background:#182c32;color:#fff4db;padding:12px 18px;border:2px solid #80d7d6;border-radius:4px;text-decoration:underline;font-weight:700}
+.skip-to-content:focus{transform:none;outline:3px solid #fff4db;outline-offset:3px}
+#main-content:focus-visible{outline:2px solid var(--sky);outline-offset:2px}

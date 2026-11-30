@@ -75,7 +75,7 @@ const row=(a,b)=>`<div class="row"><span>${esc(a)}</span><strong>${esc(b)}</stro
 // WoW Classic/Forever: ein gemeinsamer Maßstab von 0 bis 300, vier Stufen zu je 75.
 const professionStages=[75,150,225,300];
 function professionScale(){
-  return '<div class="profession-scale" aria-label="Berufsskala: 75, 150, 225, 300">'+
+  return '<div class="profession-scale" role="group" aria-label="Berufsskala: 75, 150, 225, 300">'+
     professionStages.map(end=>'<span>'+end+'</span>').join('')+
     '</div>';
 }
@@ -276,7 +276,7 @@ function talentNodeDetail(node,tree,personal,level,catalogStale,{planned=false}=
     '<p class="talent-detail-state">'+esc(label)+'</p>'+(node.reviewNotice?'<p class="talent-catalog-notice">'+esc(node.reviewNotice)+(node.reviewSources?.length?' Quellen: '+displayList('fixedControls',node.reviewSources,s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label)+'</a>').join(', '):'')+'</p>':'')+
     '<div class="talent-requirements"><strong>Voraussetzungen</strong><p>'+ (planned&&effectiveTalentLevel(node,personal)!==node.requiredLevel?'Mit Talentiert Rang '+esc(personal.plannedLegacyRank)+' ab Stufe '+esc(effectiveTalentLevel(node,personal))+' (regulär '+esc(node.requiredLevel)+')':'Regulär ab Stufe '+esc(node.requiredLevel))+' · '+esc(required)+' Punkte in vorherigen Reihen dieses Baums'+(before===null?'':' ('+before+' vorhanden)')+'</p>'+
     (pre?'<ul class="talent-prerequisites">'+pre+'</ul>':'')+'</div>'+
-    '<div class="talent-rank-list" aria-label="Alle Talentränge">'+rankRows+'</div></div>';
+    '<div class="talent-rank-list" role="group" aria-label="Alle Talentränge">'+rankRows+'</div></div>';
 }
 function talentGraph(tree,personal,level,catalogStale,selectedId,characterSlug='character'){
   // 4 columns; 1 unit = one cell. SVG connectors only, buttons remain accessible.
@@ -1048,7 +1048,7 @@ const levels=chars.map(c=>c.level).filter(n=>Number.isInteger(n)&&n>0);
       <h2 class="name">${esc(c.name)}</h2>
       <p class="player">Abenteurer: <strong>${esc(c.player)}</strong></p>
     </div>
-    <div class="level" aria-label="Stufe ${esc(c.level)}"><div class="level-inner"><span>Stufe</span><strong>${esc(c.level)}</strong></div></div>
+    <div class="level"><div class="level-inner"><span>Stufe</span><strong>${esc(c.level)}</strong></div></div>
   </div>
   ${renderPortrait(c)}
   <p class="status activity-note">${lastActivity(c)}</p>
@@ -1223,7 +1223,7 @@ function renderComparison(){
   ).join('')+'</fieldset>';
   const content=selected.length<2?'<p class="compare-empty">Bitte mindestens zwei Charaktere auswählen, um den Vergleich zu starten.</p>':
     '<div class="compare-toolbar"><span>'+selected.length+' Charaktere · alphabetisch geordnet</span>'+segmentedControl('compare-mode',comparisonState.mode,[['all','Alle Werte'],['differences','Nur Unterschiede']],'Vergleichsansicht')+'</div>'+
-    '<div class="compare-scroll" tabindex="0" aria-label="Vergleichstabelle horizontal scrollen"><table class="compare-table"><thead><tr><th scope="col">Merkmal</th>'+selected.map(c=>'<th scope="col"><span class="compare-character-name">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+
+    '<div class="compare-scroll" role="region" tabindex="0" aria-label="Vergleichstabelle horizontal scrollen"><table class="compare-table"><thead><tr><th scope="col">Merkmal</th>'+selected.map(c=>'<th scope="col"><span class="compare-character-name">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+
     comparisonSections.map(([id,label])=>{
       const rows=cmpSectionRows(id,selected);
       const visible=comparisonState.mode==='differences'?rows.filter(row=>{const cells=[...row.matchAll(/<span class="compare-value">([^<]*)<\/span>/g)].map(m=>m[1]);return new Set(cells).size>1;}):rows;
@@ -2215,6 +2215,13 @@ async function refreshLive(){
 }
 button.innerHTML='<span aria-hidden="true">↻</span> Aktualisieren';
 button.addEventListener('click',refreshLive);
+document.getElementById('skipToContent')?.addEventListener('click',event=>{
+  const main=document.getElementById('main-content');
+  if(!main)return;
+  // Do not change the fragment-based application navigation.
+  event.preventDefault();
+  main.focus();
+});
 load();
 syncMainView();
 
