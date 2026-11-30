@@ -1,0 +1,24 @@
+name: Dalton Kandidaten-Redis-Vorprüfung
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/temporary-candidate-redis.mjs']
+permissions:
+  contents: read
+jobs:
+  candidate-profile-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'b3334865adae95b647118fb74a1b99d307226b36'
+          path: candidate
+          persist-credentials: false
+      - name: Exakten Kandidaten und echte Redis-Semantik prüfen
+        run: |
+          test "$(git -C candidate rev-parse HEAD)" = 'b3334865adae95b647118fb74a1b99d307226b36'
+          node scripts/temporary-candidate-redis.mjs
