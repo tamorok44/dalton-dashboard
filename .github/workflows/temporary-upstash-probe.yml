@@ -1,0 +1,17 @@
+name: Dalton einmalige Upstash-Vorprüfung
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/temporary-upstash-probe.mjs']
+permissions:
+  contents: read
+jobs:
+  synthetic-rest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Isolierte temporäre Redis-Vorprüfung
+        run: node scripts/temporary-upstash-probe.mjs
