@@ -1,0 +1,1870 @@
+{
+  "candidate": "819dc2fa103f7cae12983f80ee4df5e3d16856f5",
+  "labFix": "4d41f98eba15e46b001ef44f03cbbd295b6c9e07",
+  "total": [
+    {
+      "product": "Gesamt",
+      "criteria": 55,
+      "denominator": 100,
+      "old": 75.75,
+      "score": 77.2,
+      "gap": 17.8
+    },
+    {
+      "product": "Frontend",
+      "criteria": 46,
+      "denominator": 78.2,
+      "old": 78.2,
+      "score": 78.2,
+      "gap": 16.8
+    },
+    {
+      "product": "Backend",
+      "criteria": 47,
+      "denominator": 87.8,
+      "old": 74.2,
+      "score": 75.85,
+      "gap": 19.15
+    },
+    {
+      "product": "Windows",
+      "criteria": 47,
+      "denominator": 86.4,
+      "old": 66.84,
+      "score": 67.59,
+      "gap": 27.41
+    },
+    {
+      "product": "macOS",
+      "criteria": 47,
+      "denominator": 86.4,
+      "old": 66.38,
+      "score": 67.13,
+      "gap": 27.87
+    }
+  ],
+  "scoreChanged": {
+    "DB04": {
+      "slots": [
+        0,
+        2
+      ],
+      "points": 5,
+      "note": "Reale synthetische Recovery mit zwei Redis-Datenbanken und privatem Blob, Teilnachweis. Der neue DUMP-Preflight wurde separat unter Redis 7/8 lokal geprüft."
+    },
+    "SEC02": {
+      "slots": [
+        0,
+        2
+      ],
+      "points": 5,
+      "note": "Reale Upstash-Read-only-Abweisung bei unveränderten Bytes und anonymer privater Blob-GET abgewiesen. Vollständige Zweitrollen-/Zieltrennung offen."
+    },
+    "PERF04": {
+      "slots": [
+        3,
+        4
+      ],
+      "points": 5,
+      "note": "Je rund eine Stunde nativer synthetischer Windows-/Intel-Langzeitlauf. Bridge-Quellpfade bis zum exakten Kandidaten unverändert. Kein reales Spielergerät beziehungsweise ARM."
+    },
+    "QA04": {
+      "slots": [
+        3,
+        4
+      ],
+      "points": 5,
+      "note": "Original-CI-ZIP-Bytes am exakten Kandidaten separat verifiziert; Vorgänger-Nutzlasten identisch. Lokale macOS-ZIPs stimmen überein, Windows-ZIPs differieren."
+    }
+  },
+  "records": [
+    {
+      "id": "ARC01",
+      "name": "Zerlegung",
+      "weightPercent": 2,
+      "previous": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "evidence": null,
+      "remaining": "Bei Änderung: neue Architekturgrenzen prüfen.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "ARC02",
+      "name": "gemeinsame Master",
+      "weightPercent": 2,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": "11 Domänen und 93 Datenpfade überprüft; Erweiterungen erfordern eine Zuordnung.",
+      "remaining": "Echte neue Katalogquellen und Herkunft bestätigen.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Bridge- und Add-on-Quellenregister gegen das tatsächlich installierte Spielpaket und dessen aktivierte Datenadapter abgleichen (W1/N1)."
+      }
+    },
+    {
+      "id": "ARC03",
+      "name": "Versionierung",
+      "weightPercent": 2,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Tatsächliche Deployment-IDs, Paketidentität und Freigabe.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "T+E",
+        "detail": "Für Windows die Byteabweichung mit Original- und Rebuild-ZIP je Datei aufschlüsseln. Für beide Plattformen die installierten Vorgänger-/Kandidatenversionen und den Übergang in N3 belegen."
+      }
+    },
+    {
+      "id": "ARC04",
+      "name": "Grenzen/Isolation",
+      "weightPercent": 2,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Reale Redis-/Blob-Ressourcentrennung, Rollen, Benutzergrenzen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Redis und Blob je mit physisch getrennter Ziel-ID attestieren. Zweite Rolle liest zurück und scheitert am Schreiben. Geschützte Bridge-HTTPS-Origin und Geräte-Scope nachweisen (B1/N1)."
+      }
+    },
+    {
+      "id": "ARC05",
+      "name": "Betriebsverträge",
+      "weightPercent": 2,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Benannte Rollen, externe Übergabe und reale Artefakte.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Einen vollständigen festgehaltenen Restore mit Zielvertrag, Abnahmekriterien, Operator und unabhängigem Prüfer ausführen (B4/B7)."
+      }
+    },
+    {
+      "id": "CODE01",
+      "name": "Syntax",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "evidence": null,
+      "remaining": "Nur bei geänderter Laufzeit neue Gegenprobe.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "CODE02",
+      "name": "Lesbarkeit/Wiederverwendung",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Neue unabhängige Codebeurteilung bei größerem Umbau.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Im vollständigen Inventur-/Restore-Lauf den Pfad je Schlüssel- und Archivfamilie nachvollziehen. Erst konkrete unklassifizierte Laufzeitverzweigung bearbeiten (B4)."
+      }
+    },
+    {
+      "id": "CODE03",
+      "name": "Fehlerpfade",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Echte Providerfehler, Spiel- und installierte Gerätepfade.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Unterbrechung während echtem Vercel-Refresh und während realer Installation auslösen. Neustart mit Journal und verifiziertem Endzustand beobachten (B2/N4)."
+      }
+    },
+    {
+      "id": "CODE04",
+      "name": "Konkurrenz/Monotonie",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Altwriter-Stopp und reale konkurrierende Betriebsprozesse.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Zwei kontrollierte konkurrierende Schreiber an der isolierten Zielumgebung mit altem Writer gesperrt beobachten. Generationen und Ablehnungen protokollieren (B2/B7)."
+      }
+    },
+    {
+      "id": "CODE05",
+      "name": "Eingabeverträge",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Physische Plattformübergabe und reale Spielprofile.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Altes und aktuelles Bridge-Paket am isolierten API-Endpunkt nacheinander koppeln. Abweichenden Scope und alte widerrufene Bindung ablehnen (N1/N3/N5)."
+      }
+    },
+    {
+      "id": "DB01",
+      "name": "Modell",
+      "weightPercent": 2.6,
+      "previous": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Altbestandsinventar und realer Versionsanker.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Vollständige physische Schlüssel-/Typ-/TTL-Inventur mit v1/v2-Abgleich und zugeordnetem Blob-Manifest aufnehmen (B4/B7)."
+      }
+    },
+    {
+      "id": "DB02",
+      "name": "Transaktionen",
+      "weightPercent": 2.6,
+      "previous": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Upstash-/Blob-Konsistenz, Fristen, echte Rollen.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Produkt-Synchronisation und Tageslauf mit realen Test-Anbieterrollen vom Fencing bis zum bestätigten Wiederanlauf ausführen (B2/B3)."
+      }
+    },
+    {
+      "id": "DB03",
+      "name": "Cache/Kompression",
+      "weightPercent": 2.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Reale Bandbreite, Daten-/Buildvolumen und Cachewachstum.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Kalte und warme Lesewege sowie Schreib-, Retry-, Netzwerk- und Archivkosten unter derselben Test-Inventur messen (B5)."
+      }
+    },
+    {
+      "id": "DB04",
+      "name": "Live-/Restore-Beleg",
+      "weightPercent": 2.6,
+      "previous": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "verified": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "evidence": "Gerätekonfiguration und Journal aus isolierter Kopie gelesen; beschädigter oder verlinkter Zustand wird abgewiesen.",
+      "remaining": "Providerbackup, privater Blob-Klon, RPO/RTO und Rollen.",
+      "current": [
+        10,
+        null,
+        10,
+        5,
+        5
+      ],
+      "adjustment": "Reale synthetische Recovery mit zwei Redis-Datenbanken und privatem Blob, Teilnachweis. Der neue DUMP-Preflight wurde separat unter Redis 7/8 lokal geprüft.",
+      "rest": {
+        "mode": "E",
+        "detail": "Vollständigen isolierten Export in separate Redis-/private Blob-Ziele wiederherstellen. Unabhängige Byte-, Inventur-, Typ-, TTL- und Referenzprüfung plus RPO/RTO und Folgewriter belegen (B4)."
+      }
+    },
+    {
+      "id": "DB05",
+      "name": "Aufbewahrung/Datenschutz",
+      "weightPercent": 2.6,
+      "previous": [
+        15,
+        10,
+        15,
+        10,
+        10
+      ],
+      "verified": [
+        15,
+        10,
+        15,
+        10,
+        10
+      ],
+      "evidence": "Synthetischer Frist-, Auskunfts-, Lösch- und Restore-Nachweis einschließlich gehaltenen und konkurrierend geänderten Bestands.",
+      "remaining": "Echte Nutzungsrechte, Bestände, Zugriff und Retention.",
+      "current": [
+        15,
+        10,
+        15,
+        10,
+        10
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Datenverantwortliche bestätigen Klassen, Löschfristen und Rechte. Reale Altarchiv-Inventur und isolierte Frist-/Löschprobe gegen die Regel abzeichnen (B6)."
+      }
+    },
+    {
+      "id": "SRC01",
+      "name": "Zuordnung",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "evidence": null,
+      "remaining": "Neue Quellen erst bei tatsächlicher Zuordnung.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "SRC02",
+      "name": "Übersetzungs-/Buildbelege",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Aktuelle Originaltexte, Ränge, Build, Spiel-/Quellenbelege.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Die offenen Rohstrukturzeilen und zwölf quantitativen Talenttexte am exakten WoW-Build mit Originalquelle/Spielmessung auflösen (W4)."
+      }
+    },
+    {
+      "id": "SRC03",
+      "name": "Aktualität",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Frische real genutzter Spiel- und Providerdaten.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Einen frischen realen WoW-Stand und aktuelle Armory-/Archivbelege über Sync und Tageslauf erfassen (B3/W1/W2)."
+      }
+    },
+    {
+      "id": "SRC04",
+      "name": "Nutzungsrechte/Live-Rohprofile",
+      "weightPercent": 1.6,
+      "previous": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "verified": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "evidence": null,
+      "remaining": "Bestätigte Nutzungs-/Archivierungsrechte und echte Rohprofile.",
+      "current": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Nutzungsrechte für die tatsächlich eingesetzten Quellen schriftlich bestätigen und ein autorisiertes Profil je benötigter Datenfamilie belegen (B6/W2)."
+      }
+    },
+    {
+      "id": "SRC05",
+      "name": "Lückenführung",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": "Maschinenlesbare Regel-, Profil-, Rang- und Vergleichslücken aus vorhandenen Nachweisen. 12 unbestätigte quantitative Effekte bleiben offen.",
+      "remaining": "Fehlende Quellinhalte nur mit echter Evidenz schließen.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Offene Spiel- und Quellenlücken am exakten Clientbuild mit realen Versions-/Typdaten bestätigen und den Installationsumfang je Bridge verifizieren (N1/W4)."
+      }
+    },
+    {
+      "id": "FACH01",
+      "name": "Basisabläufe",
+      "weightPercent": 2.8,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Installierte Anwendung, echte WoW-/Provider-E2E.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Auf normalen physischen Testkonten installieren, koppeln und synchronisieren. Erfolgreichen Codepfad und Widerruf erfassen (N1/N5)."
+      }
+    },
+    {
+      "id": "FACH02",
+      "name": "Quellenkontrolle",
+      "weightPercent": 2.8,
+      "previous": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Echte Serverfreischaltungen und aktuelle Quellen.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Reale Serverfreischaltungen und Referenzprofile mit Quellen- und Buildbindung erfassen und gegeneinander prüfen (W2/W4)."
+      }
+    },
+    {
+      "id": "FACH03",
+      "name": "Regelmodell",
+      "weightPercent": 2.8,
+      "previous": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Aktuelle Frost-/Rang-/Pet-Regeln am Spiel oder Originalbeleg.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Wirksame Frost-/Vermächtnis-/Pet-Regeln über reproduzierbare Beobachtungen am aktuellen Build belegen (W4)."
+      }
+    },
+    {
+      "id": "FACH04",
+      "name": "Grenzfälle",
+      "weightPercent": 2.8,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Aktuelle Spielrandfälle und integrierte Gerätepfade.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Reale negative Antworten und Ausfallfälle für Restore, Tageslauf und WoW-Grenzwerte erfassen (B3/B4/W4)."
+      }
+    },
+    {
+      "id": "FACH05",
+      "name": "Spiel-/Personevidenz",
+      "weightPercent": 2.8,
+      "previous": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "verified": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "evidence": null,
+      "remaining": "WoW-Servergrant, Ränge, Pets, autorisierte Person-/Gerätenutzung.",
+      "current": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Autorisierte Spielteilnehmer melden tatsächliche Servergrants, Ränge, Frost- und Pet-Werte samt Build (W2/W4)."
+      }
+    },
+    {
+      "id": "SEC01",
+      "name": "Auth-Bausteine",
+      "weightPercent": 3.2,
+      "previous": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "verified": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "evidence": null,
+      "remaining": "Betriebsrollen unter SEC02/SEC05 separat.",
+      "current": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "SEC02",
+      "name": "tatsächliche Zugriffsgrenzen",
+      "weightPercent": 3.2,
+      "previous": [
+        10,
+        10,
+        10,
+        15,
+        10
+      ],
+      "verified": [
+        10,
+        10,
+        10,
+        15,
+        10
+      ],
+      "evidence": "Native Windows-CI belegt die beiden DACL-Rollen, die Vererbung bei Neuanlage und das Abweisen eines Junction-Pfads.",
+      "remaining": "Physische Providertrennung, anonyme Blob-Ablehnung, tatsächliche Benutzer.",
+      "current": [
+        15,
+        10,
+        15,
+        15,
+        10
+      ],
+      "adjustment": "Reale Upstash-Read-only-Abweisung bei unveränderten Bytes und anonymer privater Blob-GET abgewiesen. Vollständige Zweitrollen-/Zieltrennung offen.",
+      "rest": {
+        "mode": "E",
+        "detail": "Redis- und Blob-Rollen auf physisch getrennten Zielen mit zweitem Konto prüfen. Native Benutzer- und Dateigrenzen auf realen Geräten nachweisen (B1/N1/N5)."
+      }
+    },
+    {
+      "id": "SEC03",
+      "name": "Validierung/Secrets",
+      "weightPercent": 3.2,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Tatsächliche Deploy-Secrets, Dateirechte und Altbestand.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Verwahrung und Rotation des Schlüssels für den realen Backup-Satz sowie echte OS-Schutz-/Dateirechte je Gerät unabhängig prüfen (B4/N1)."
+      }
+    },
+    {
+      "id": "SEC04",
+      "name": "Archiv-/Replaygrenzen",
+      "weightPercent": 3.2,
+      "previous": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Echte anonyme Providerabweisung, Altarchive, Restore-Replay.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Privatarchiv-Referenz und DUMP-Inhalt vor Restore binden und Altgrants nach Rückspielen und Neukopplung am Ziel nachweislich abweisen (B4/N3/N5)."
+      }
+    },
+    {
+      "id": "SEC05",
+      "name": "Scope/Rechte",
+      "weightPercent": 3.2,
+      "previous": [
+        10,
+        null,
+        10,
+        10,
+        10
+      ],
+      "verified": [
+        10,
+        null,
+        10,
+        10,
+        10
+      ],
+      "evidence": null,
+      "remaining": "Preview-/Produktionsrollen, Altwriter, private Archivrolle, Gerätebefugnisse.",
+      "current": [
+        10,
+        null,
+        10,
+        10,
+        10
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Schreib-/Lesekonten und ihre Provider-Ziel-IDs getrennt attestieren. Ein ausgeschiedener Altwriter und ein widerrufenes Gerät müssen abgewiesen werden (B1/B7/N5)."
+      }
+    },
+    {
+      "id": "PERF01",
+      "name": "App-Warmtest",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "verified": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Schwache Endgeräte, echte Daten- und Netzprofile.",
+      "current": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Kalt-/Warmstart sowie wiederholte PWA-Navigation auf echten iOS-/Android-Geräten mit demselben Artefakt messen (M1/M3)."
+      }
+    },
+    {
+      "id": "PERF02",
+      "name": "DOM-Effizienz",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "verified": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Physische Last separat.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "PERF03",
+      "name": "Cache/Budget",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Tarife, Providerverbrauch, reale Bandbreite.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Lesen, Schreiben und Retry bei Tageslauf und realem Gerätewechsel erfassen. Cache- und Providerbudget mit demselben Zeitfenster vergleichen (B3/B5/N2)."
+      }
+    },
+    {
+      "id": "PERF04",
+      "name": "Nutzergeräte/Serverlast",
+      "weightPercent": 1.6,
+      "previous": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "verified": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "evidence": null,
+      "remaining": "Mehrstündige reale Nutzung, Wire-Bytes, schwache Geräte, WoW und Provider-p95/p99.",
+      "current": [
+        10,
+        10,
+        10,
+        15,
+        15
+      ],
+      "adjustment": "Je rund eine Stunde nativer synthetischer Windows-/Intel-Langzeitlauf. Bridge-Quellpfade bis zum exakten Kandidaten unverändert. Kein reales Spielergerät beziehungsweise ARM.",
+      "rest": {
+        "mode": "E",
+        "detail": "Backend-Mischlast mit Fehlern und pro Lastgruppe belastbarer Stichprobe, ARM nativ sowie Ressourcenmessung auf realen Spielergeräten und im Spiel (B5/N2/M3/W5)."
+      }
+    },
+    {
+      "id": "PERF05",
+      "name": "Kostenbelege",
+      "weightPercent": 1.6,
+      "previous": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "verified": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "evidence": null,
+      "remaining": "Projektbezogene Zähler, Preise, kostenlose Restkontingente.",
+      "current": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Endgültige Providerabrechnung inklusive Abnahmezeitraum gegen freigegebenen einmaligen Rahmen und unveränderte Fixkosten abgleichen (B5)."
+      }
+    },
+    {
+      "id": "UI01",
+      "name": "Struktur/Wiedererkennung",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Native Übergabe und tatsächliche Installationsoberfläche.",
+      "current": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Auf realen Windows-/Mac-Geräten Installer/Update-Dialoge und OS-Schutztexte prüfen (N1/N3)."
+      }
+    },
+    {
+      "id": "UI02",
+      "name": "Barrierefreiheit",
+      "weightPercent": 1.6,
+      "previous": [
+        15,
+        15,
+        null,
+        5,
+        5
+      ],
+      "verified": [
+        15,
+        15,
+        null,
+        5,
+        5
+      ],
+      "evidence": null,
+      "remaining": "Kontrast über Bild-/Verlaufshintergründen, Screenreader, native Assistenztechnik.",
+      "current": [
+        15,
+        15,
+        null,
+        5,
+        5
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Screenreader, Tastatur, Fokus und Kontrast auf illustrierten Flächen mit echter Assistenztechnik prüfen. Bridge-Statusmeldungen in den Bedienablauf einbeziehen."
+      }
+    },
+    {
+      "id": "UI03",
+      "name": "responsive Stichproben",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "verified": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Physische Geräte unter UI05.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "UI04",
+      "name": "Update/Offline-Breite",
+      "weightPercent": 1.6,
+      "previous": [
+        20,
+        20,
+        null,
+        10,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        null,
+        10,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Physische PWA-Updates und native vollständige Offline-Upgrades.",
+      "current": [
+        20,
+        20,
+        null,
+        10,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Native Update-/Offline-Folge vom echten Bundle und bestehenden Journal bis zum bestätigten Wiederanlauf belegen (N3/N4/M2)."
+      }
+    },
+    {
+      "id": "UI05",
+      "name": "native Plattformabdeckung",
+      "weightPercent": 1.6,
+      "previous": [
+        10,
+        10,
+        null,
+        15,
+        15
+      ],
+      "verified": [
+        10,
+        10,
+        null,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Physische Windows-/Mac-Geräte, iPhone, Android, WoW-Client, Intel/Gatekeeper.",
+      "current": [
+        10,
+        10,
+        null,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Echte Windows-, Intel- und ARM-Installationen sowie iPhone-/Android-Shell auflisten. ARM-CI deckt zusätzlich Laufzeit ab, physische Geräte bleiben erforderlich (N1/N2/M1)."
+      }
+    },
+    {
+      "id": "OPS01",
+      "name": "Deployment-Identität",
+      "weightPercent": 1.4,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Reale Deployment-/Paketzuordnung und Freigabe.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Binärpaket und OS-Vertrauensnachweis auf realen Bridge-Geräten zur installierten Version binden (N1/N3)."
+      }
+    },
+    {
+      "id": "OPS02",
+      "name": "Cron-Stabilität",
+      "weightPercent": 1.4,
+      "previous": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Realer Cron-Tageslauf, echte Anmeldesitzungen und Dauerbetrieb.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Tageslauf mit realer Scheduler-Konfiguration, Reserve und tatsächlichem Archivbeleg messen. LaunchAgent/Task Scheduler nach echter Anmeldung prüfen (B3/N2)."
+      }
+    },
+    {
+      "id": "OPS03",
+      "name": "CI/Beobachtbarkeit",
+      "weightPercent": 1.4,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Externe Log-/Artefaktbelege, echte Überwachung.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Alert-/Quotensignal bei isoliertem Fehler tatsächlich auslösen und persistente Abnahmebelege zuordnen (B2/B5)."
+      }
+    },
+    {
+      "id": "OPS04",
+      "name": "Wiederherstellungspraxis",
+      "weightPercent": 1.4,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Gemeinsamer Providerrestore, Altwriter-Stilllegung, RPO/RTO.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Kompletten Produkt-Restore und kontrollierten Wiederanlauf mit beobachteten RPO/RTO und geprüftem Cutover-Fragebogen durchführen (B4/B7/N4)."
+      }
+    },
+    {
+      "id": "OPS05",
+      "name": "reale Kontingente",
+      "weightPercent": 1.4,
+      "previous": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "verified": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "evidence": null,
+      "remaining": "Reale Anbieterzähler und bestätigte Restkontingente.",
+      "current": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Kontingent vor und nach B1–B7 und die nachgelagerte Rechnung mit Zeitraum, Projektbindung und zweiter Rolle erfassen (B5)."
+      }
+    },
+    {
+      "id": "QA01",
+      "name": "Node-Matrix",
+      "weightPercent": 1,
+      "previous": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "evidence": null,
+      "remaining": "Weitere Runtimes nur bei tatsächlichem Bedarf.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "QA02",
+      "name": "Module/Negativfälle",
+      "weightPercent": 1,
+      "previous": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Physische Integrationen separat.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Native Negativfälle auf physischen Geräten einschließlich abgebrochener Installation, Offline-Widerruf und fehlerhaftem Autostart (N4–N6)."
+      }
+    },
+    {
+      "id": "QA03",
+      "name": "Browsertests",
+      "weightPercent": 1,
+      "previous": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "verified": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Physische Browser-/Geräteprobe separat.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "QA04",
+      "name": "unabhängige Referenztests",
+      "weightPercent": 1,
+      "previous": [
+        20,
+        15,
+        20,
+        10,
+        10
+      ],
+      "verified": [
+        20,
+        15,
+        20,
+        10,
+        10
+      ],
+      "evidence": null,
+      "remaining": "Unabhängige erneute Gegenprüfung der geänderten Pfade und echte E2E.",
+      "current": [
+        20,
+        15,
+        20,
+        15,
+        15
+      ],
+      "adjustment": "Original-CI-ZIP-Bytes am exakten Kandidaten separat verifiziert; Vorgänger-Nutzlasten identisch. Lokale macOS-ZIPs stimmen überein, Windows-ZIPs differieren.",
+      "rest": {
+        "mode": "T+E",
+        "detail": "Windows-Byteabweichung auf Mitgliedsebene eingrenzen und einen unabhängigen exakten Rebuild vergleichen. Für macOS zusätzlichen ARM-Lauf und fachlich unabhängige physische Wiederholung dokumentieren."
+      }
+    },
+    {
+      "id": "QA05",
+      "name": "echte Storage-/Gameplay-Tests",
+      "weightPercent": 1,
+      "previous": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "evidence": null,
+      "remaining": "Isolierter Upstash-/Blob-Lauf, tatsächliches Spiel, vollständige E2E.",
+      "current": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Produktdaten- und Archivpfade auf zwei real getrennten Storage-Zielen sowie den tatsächlichen WoW-Client-/Relay-Pfad attestieren (B1/B4/W1–W5)."
+      }
+    },
+    {
+      "id": "FUT01",
+      "name": "Spielklassen",
+      "weightPercent": 0.6,
+      "previous": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "verified": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "evidence": null,
+      "remaining": "Aktuelle Inhaltsgeltung bei neuem Build prüfen.",
+      "current": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "adjustment": null,
+      "rest": null
+    },
+    {
+      "id": "FUT02",
+      "name": "versionsgebundene Regeln",
+      "weightPercent": 0.6,
+      "previous": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "evidence": null,
+      "remaining": "Tatsächlich gelebte Vertragswechsel und Regrants.",
+      "current": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Versionierten Vertrag mit realer alter/neuer Kopplung, Geräte-Regrant und tatsächlicher Spieldatenversion nachspielen (N3/W1)."
+      }
+    },
+    {
+      "id": "FUT03",
+      "name": "Roster/Bridge",
+      "weightPercent": 0.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Reale Registrierung und kontrollierte Rosterfreigabe.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Einen zusätzlichen autorisierten Charakter und einen nicht autorisierten Charakter kontrolliert registrieren und im Relay unterscheiden (W3)."
+      }
+    },
+    {
+      "id": "FUT04",
+      "name": "Code-/Datenwachstum",
+      "weightPercent": 0.6,
+      "previous": [
+        20,
+        15,
+        20,
+        15,
+        15
+      ],
+      "verified": [
+        20,
+        15,
+        20,
+        15,
+        15
+      ],
+      "evidence": "20.000 zyklische Aufbewahrungseinträge und unabhängige SHA-256-Restore-Inventur über 20.000 Speicherpaare inklusive Manipulationsprobe.",
+      "remaining": "Reale Datenvolumina, reale Providerkontingente.",
+      "current": [
+        20,
+        15,
+        20,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Bridge-/Frontend-Grenzen mit einem großen wirklich zugelassenen Bestand auf normalem Client messen (N2/M3/W5)."
+      }
+    },
+    {
+      "id": "FUT05",
+      "name": "Übergabe",
+      "weightPercent": 0.6,
+      "previous": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "verified": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "evidence": null,
+      "remaining": "Tatsächliche Rollenzuordnung, Übergabe und unabhängige Freigabe.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "adjustment": null,
+      "rest": {
+        "mode": "E",
+        "detail": "Operator und Prüfer führen die Akte vom isolierten Restore bis zur Geräte- und Spielabnahme aus und signieren getrennt (B4/N/W)."
+      }
+    }
+  ]
+}
