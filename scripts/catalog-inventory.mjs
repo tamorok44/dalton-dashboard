@@ -4,19 +4,7 @@ import {buildTalentReleaseGate} from './talent-full-release-gate.mjs';
 
 const root=new URL('../',import.meta.url);
 // The registry describes precedence and authority. It does not copy catalog records.
-const domains=[
-  {id:'profile',master:'scripts/character-store.mjs',fallback:['data/characters.json'],coverage:'registered characters only'},
-  {id:'items-and-spells',master:'scripts/game-catalog-store.mjs',fallback:['scripts/foreverdb-api.mjs','scripts/blizzard-api.mjs'],coverage:'observed and explicitly imported records'},
-  {id:'factions',master:'scripts/reputation-catalog-store.mjs',fallback:['reputation-data.js','scripts/game-catalog-store.mjs'],coverage:'build-labelled master required'},
-  {id:'quests',master:'scripts/quest-catalog-store.mjs',fallback:['scripts/game-catalog-store.mjs','scripts/forever-details.mjs'],coverage:'observed and explicitly imported records'},
-  {id:'recipes-and-professions',master:'scripts/workshop-store.mjs',fallback:['scripts/workshop-foreverdb.mjs','scripts/profession-knowledge.mjs','scripts/learning-source-evidence.mjs','data/learning-source-evidence.json'],coverage:'proven locations and learning conditions only'},
-  {id:'places-and-trainers',master:'scripts/location-catalog.mjs',fallback:['scripts/class-training-store.mjs','scripts/class-training-classic-costs.mjs','scripts/class-trainer-zones-de.mjs','scripts/player-terminology.mjs','scripts/live-knowledge-store.mjs'],coverage:'verified sources plus roster-independent observations'},
-  {id:'pets',master:'scripts/pet-rule-store.mjs',fallback:['scripts/pet-rulebook.mjs','scripts/pet-db2-baseline.mjs','scripts/pet-localization-store.mjs','hunter-pets.js'],coverage:'confirmed rule inputs only'},
-  {id:'talents',master:'scripts/talent-tree-store.mjs',fallback:['scripts/talent-plan-index.mjs','scripts/talent-rule-watch.mjs','data/talent-planning/release-catalog.json'],coverage:'use build, revision, profile and rank gates'},
-  {id:'media',master:'scripts/media-registry.mjs',fallback:['scripts/media-resolver.mjs','scripts/knowledge-media.mjs','scripts/classic-npc-display-ids.mjs'],coverage:'canonical reference, archived copy, then neutral placeholder'},
-  {id:'sync-observations',master:'scripts/addon-sync-store.mjs',fallback:['scripts/spellbook-sync.mjs','scripts/storage-reconciliation.mjs'],coverage:'source and conflict status are preserved'},
-  {id:'history-and-archives',master:'scripts/daily-snapshot-store.mjs',fallback:['scripts/history-store.mjs','scripts/restore-inventory.mjs','scripts/storage-rollback-projection.mjs'],coverage:'private raw data and continuity evidence; never a public catalog'}
-];
+const {domains}=JSON.parse(readFileSync(new URL('docs/catalog-sources.json',root),'utf8'));
 const talentEvidence=/^(?:catalog-proofs|catalog-research|coverage|evidence|mage-catalog-comparison)-\d{4}-\d{2}-\d{2}\.json$/;
 const plan=/^[a-z]+(?:-[a-z]+)+-v\d+\.json$/;
 

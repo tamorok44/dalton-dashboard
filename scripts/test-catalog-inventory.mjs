@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {verifyRestoreInventory} from './restore-inventory.mjs';
 import {catalogInventory,dataGaps} from './catalog-inventory.mjs';
 import {buildTalentReleaseGate} from './talent-full-release-gate.mjs';
 import {syntheticRetentionPlan,applySyntheticRetention,syntheticPrivacySummary,syntheticReadableIds} from './synthetic-retention.mjs';
@@ -47,3 +49,24 @@ assert.equal(applySyntheticRetention(chain,purge).length,0);
 chain[0].hold=true;
 assert.equal(syntheticRetentionPlan(chain,end).blocked.length,length-1);
 console.log('Inventar, Lücken und synthetische Aufbewahrung geprüft: '+length+' zyklisch referenzierte Einträge in '+Math.round(performance.now()-t0)+' ms.');
+
+// Exercise the real restore verifier with independently computed raw digests.
+const hash=value=>createHash('sha256').update(value).digest('hex');
+const date='2026-11-30',generatedAt=date+'T00:00:00.000Z';
+const roster={characters:[{slug:'fixture-character'}],generatedAt};
+const legacyProfileRaw=JSON.stringify({generatedAt,slugs:['fixture-character']});
+const keys=Array.from({length},(_,i)=>'dalton-dashboard:live-knowledge:v1:preview:record:fixture-'+String(i).padStart(5,'0'));
+const rawRows=keys.map((key,i)=>({key,modern:JSON.stringify({fixture:i}),legacy:null}));
+const bundle={scope:'preview',date,roster,petMetadata:null,modernReceipt:null,legacyReceipt:null,
+  legacyProfileRaw,modernProfileRaw:null,addonStates:[],knowledgePairs:rawRows,dailyRows:[],quarantineRecords:[]};
+const manualInventory={schemaVersion:2,projectionInputs:{scope:'preview',date,
+  modernProfileSha256:null,legacyProfileSha256:hash(legacyProfileRaw),petMetadataSha256:hash('null'),
+  modernReceiptSha256:hash('null'),legacyReceiptSha256:hash('null')},
+  rosterSha256:hash(JSON.stringify(roster)),addons:[],days:[],quarantine:[],
+  knowledge:keys.map((key,i)=>({key,modernSha256:hash('{"fixture":'+i+'}'),legacySha256:null}))};
+const restoreStart=performance.now();
+assert.equal(verifyRestoreInventory(bundle,manualInventory).knowledge.length,length);
+const last=rawRows.at(-1);
+last.modern='{"fixture":"changed"}';
+assert.throws(()=>verifyRestoreInventory(bundle,manualInventory),/Inventurdifferenz/);
+console.log('Restore-Inventur mit '+length+' Paaren und manipuliertem Enddatensatz geprüft: '+Math.round(performance.now()-restoreStart)+' ms.');
