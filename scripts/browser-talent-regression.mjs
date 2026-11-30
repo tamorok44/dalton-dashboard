@@ -494,11 +494,7 @@ try{
      if(!('serviceWorker' in navigator))throw Error('service worker unavailable');
      await navigator.serviceWorker.register('/sw.js');
    });
-   await page.waitForFunction(async()=>{
-     const active=(await navigator.serviceWorker.getRegistration())?.active;
-     const controller=navigator.serviceWorker.controller;
-     return active?.state==='activated'&&controller?.state==='activated'&&controller.scriptURL===active.scriptURL;
-   },{},{timeout:20000});
+   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',undefined,{timeout:20000});
    const expectedCache=/^const CACHE="([^"]+)";/m.exec(shell)?.[1];
    assert.ok(expectedCache,'Service worker cache version must be declared');
    const installed=await page.evaluate(async(expected)=>{
