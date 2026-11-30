@@ -1,12 +1,12 @@
 name: Dalton macOS P1 Intel-Gegenprobe
 on:
   push:
-    branches: ['audit-lab/macos-p1-b67f101']
+    branches: ['audit-lab/macos-413-10dd58d']
     paths: ['.github/workflows/macos-exact-candidate.yml']
 permissions:
   contents: read
 env:
-  DALTON_RELEASE_EXPECTED_COMMIT: 'b67f101411eb38013e2870e188dd2e838a3bf8ab'
+  DALTON_RELEASE_EXPECTED_COMMIT: '10dd58de72050fe5c722b618247e19248165fbf0'
 jobs:
   bridge-macos:
     runs-on: macos-15-intel
