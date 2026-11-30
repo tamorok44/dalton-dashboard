@@ -1,12 +1,12 @@
-name: Dalton exakter macOS-Kandidatenfallback
+name: Dalton macOS P1 Intel-Gegenprobe
 on:
   push:
-    branches: ['audit-lab/upstash-scratch-20261130']
+    branches: ['audit-lab/macos-p1-b67f101']
     paths: ['.github/workflows/macos-exact-candidate.yml']
 permissions:
   contents: read
 env:
-  DALTON_RELEASE_EXPECTED_COMMIT: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+  DALTON_RELEASE_EXPECTED_COMMIT: 'b67f101411eb38013e2870e188dd2e838a3bf8ab'
 jobs:
   bridge-macos:
     runs-on: macos-15-intel
@@ -108,47 +108,3 @@ jobs:
           compression-level: 0
 
 
-  browser:
-    name: ${{ matrix.label }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15-intel
-            browser: webkit
-            label: macOS WebKit und iPhone – Intel-Fallback
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Fest versionierte Browser-Testwerkzeuge installieren
-        run: npm install --prefix "${{ runner.temp }}/dalton-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
-      - name: Browser und Linux-Systembibliotheken installieren
-        if: runner.os == 'Linux'
-        run: node "${{ runner.temp }}/dalton-browser/node_modules/playwright/cli.js" install --with-deps ${{ matrix.browser }}
-      - name: Browser installieren
-        if: runner.os != 'Linux'
-        run: node "${{ runner.temp }}/dalton-browser/node_modules/playwright/cli.js" install ${{ matrix.browser }}
-      - name: Browserinteraktionen und Performance prüfen
-        env:
-          DALTON_PLAYWRIGHT_MODULE: ${{ runner.temp }}/dalton-browser/node_modules/playwright/index.mjs
-          DALTON_BROWSER: ${{ matrix.browser }}
-          DALTON_BROWSER_REPORT: browser-report
-          DALTON_AXE_PATH: ${{ runner.temp }}/dalton-browser/node_modules/axe-core/axe.min.js
-        run: node scripts/browser-talent-regression.mjs
-      - name: Berichte und Screenshots archivieren
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dalton-browser-${{ matrix.os }}-${{ matrix.browser }}
-          path: browser-report/
-          if-no-files-found: warn
-          retention-days: 14
