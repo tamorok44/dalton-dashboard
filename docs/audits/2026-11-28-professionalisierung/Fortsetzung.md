@@ -21,3 +21,7 @@ Für einen Modellwechsel oder eine neue Sitzung zuerst `git status --short --bra
 ## Autonome Fortsetzung nach c63b1a9
 
 [55-Kriterien-Grenzanalyse und vier Teilmatrizen](Autonomiepotenzial-2026-11-30.md) · [Maschinenlesbare Bewertungsgrundlage](Autonomiepotenzial-2026-11-30.json) · [Offline-Abnahmeakte](Abnahmepaket.md). Der technische Kandidat und seine CI-Nachweise sind dort verankert; die historischen Matrizen bleiben nachvollziehbar. Kein Produktionsfreigabebeschluss.
+
+## Technischer Kandidat nach 1aab63dd
+
+Der [Abschlusskandidat vom 30. November](Abschlusskandidat-2026-11-30.md) verweist auf Quellcommit, lokale Belege, CI-Artefakte und die aktualisierte 55-Kriterien-Matrix. Bei unverändertem Code diese Tests nicht wiederholen. Für die nächste Abnahme die vorbereitete Akte und die sieben Gruppentermine aus [Abnahmepaket.md](Abnahmepaket.md) verwenden. Zuerst die isolierte kostenfreie Betriebsumgebung und die Rollen attestieren. Fehlende Geräte, Anbieter- und WoW-Nachweise bleiben offen. Keine Produktionsfreigabe.
