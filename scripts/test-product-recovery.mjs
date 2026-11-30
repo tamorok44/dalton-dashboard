@@ -1,3 +1,4 @@
+import {withLocalDumpVerifier} from './local-dump-verifier.mjs';
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
 import {captureBackup,restoreBackup,sealBackup,openBackup} from './isolated-backup-engine.mjs';
@@ -51,6 +52,7 @@ function adapter(db,id){return {id,
  async restoreIfAbsent(key,bytes,expiry){assert.equal(await cmd(db,['EVAL',restoreLua,'1',key,bytes.toString('hex'),String(expiry)]),'OK')}
 }}
 const blob=(id,map)=>({id,paths:async()=>[...map.keys()],read:async p=>Buffer.from(map.get(p)),putIfAbsent:async(p,b)=>{assert.ok(!map.has(p));map.set(p,Buffer.from(b))}});
+await withLocalDumpVerifier(async dumpVerifier=>{
 try{
  const source=await provision();owned.push(source);const target=await provision();assert.notEqual(source.endpoint,target.endpoint);owned.push(target);
  const src=adapter(source,'scratch-source'),dst=adapter(target,'scratch-target');
@@ -85,7 +87,7 @@ try{
  const exportData={roster:JSON.parse(actualRaw),addonStates:[state],knowledgePairs:[],dailyRows:[meta],quarantineRecords:[],petMetadata:null,modernReceipt:receipt,legacyReceipt:null,date:day,scope:'production',modernProfileRaw:await cmd(source,['GET',CORE_COMPACT_KEY]),legacyProfileRaw:await cmd(source,['HGET',VERSION_METADATA_KEY,'characters'])};
  exportData.inventory=summarizeRestoreInventory(exportData);
  group(stage,{redisKeys:bundle.rows.length,blobs:bundle.blobs.length});
- stage='resume-product-restore';const args={bundle:recovered,expected,redis:dst,blob:dstBlob,approvedTarget:{redisId:dst.id,blobId:dstBlob.id},productionIds:['prod-redis-placeholder','prod-blob-placeholder'],readersClosed:true,writerCredentialsRevoked:true};
+ stage='resume-product-restore';const args={bundle:recovered,expected,redis:dst,blob:dstBlob,approvedTarget:{redisId:dst.id,blobId:dstBlob.id},productionIds:['prod-redis-placeholder','prod-blob-placeholder'],readersClosed:true,writerCredentialsRevoked:true,dumpVerifier};
  let count=0;await assert.rejects(restoreBackup({...args,onProgress:async()=>{if(++count===3)throw Error('interrupted fixture')}}));
  const restore=await restoreBackup(args);assert.equal(restore.quarantined,2);
  group(stage,{restored:restore.redisVerified,quarantined:restore.quarantined});
@@ -108,3 +110,5 @@ try{
 }catch(e){failed=true;console.log(JSON.stringify({stage,errorType:e.name,line:e.stack?.match(/test-product-recovery\.mjs:(\d+):/)?.[1]??null}))}
 finally{try{for(const db of owned){const a=adapter(db,'cleanup');const keys=await a.keys();if(keys.length)await cmd(db,['DEL',...keys]);assert.equal(await cmd(db,['DBSIZE']),0)}clean=owned.length===2}catch{failed=true}
  console.log(JSON.stringify({scope:'candidate product recovery real Redis and local archive adapter',candidate,passed,requests,clean,releaseAuthorized:false}));if(failed||!clean||passed!==7)process.exitCode=1}
+
+});

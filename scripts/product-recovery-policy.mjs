@@ -11,9 +11,14 @@ const explicit=new Map(catalog.staticLiterals.filter(r=>!r.literal.endsWith(':')
 const dynamic=catalog.staticLiterals.filter(r=>r.literal.endsWith(':')).sort((a,b)=>b.literal.length-a.literal.length);
 const slug='[a-z0-9-]{1,80}',digest='[a-f0-9]{64}';
 const matches=(pattern,key)=>new RegExp('^'+prefix+pattern+'$').test(key);
+const encodedPart=value=>{
+ try{const decoded=decodeURIComponent(value);return decoded.length<=160&&decoded.trim()===decoded&&
+    !/[\u0000-\u001f\u007f]/.test(decoded)&&encodeURIComponent(decoded)===value}
+ catch{return false}
+};
 export function classifyKey(key,scope){
  assert.ok(['production','preview'].includes(scope));
- assert.ok(typeof key==='string'&&key.length<=512&&/^[A-Za-z0-9_.:%-]+$/.test(key)&&!/%(?![A-F0-9]{2})/.test(key),'Invalid key syntax');
+ assert.ok(typeof key==='string'&&key.length<=512&&/^[A-Za-z0-9_.:%~!'()*-]+$/.test(key)&&!/%(?![A-F0-9]{2})/.test(key),'Invalid key syntax');
  assert.ok(key.startsWith(prefix),'Unknown physical key');
  const other=scope==='production'?'preview':'production';
  // Explicitly scope-bound namespaces, including derived suffixes.
@@ -29,8 +34,15 @@ export function classifyKey(key,scope){
    assert.ok(matches('addon-device:v1:'+scope+':(?:invite|token):'+digest,key),'Unrecognized credential key');
  if(entry.family==='addon-state')
    assert.ok(matches('addon-(?:sync|summary):v1:'+scope+':'+slug,key),'Unrecognized addon key');
- if(entry.family==='observations')
-   assert.ok(matches('live-knowledge:v1:'+scope+':(?:index|version|records:v2|record:(?:merchant|trainer):[A-Za-z0-9_.%~-]+:(?:id-[0-9]+|name-[a-f0-9]{40})(?::observer:'+slug+')?)',key),'Unrecognized knowledge key');
+ if(entry.family==='observations'){
+   const base=prefix+'live-knowledge:v1:'+scope+':';
+   assert.ok(key.startsWith(base),'Foreign storage scope');
+   const suffix=key.slice(base.length);
+   if(!['index','version','records:v2'].includes(suffix)){
+     const record=new RegExp('^record:(merchant|trainer):([^:]+):(?:id-[1-9][0-9]*|name-[a-f0-9]{40})(?::observer:('+slug+'))?$').exec(suffix);
+     assert.ok(key.startsWith(base)&&record&&encodedPart(record[2])&&(record[1]==='merchant'||!record[3]),'Unrecognized knowledge key');
+   }
+ }
  // Master/cache, media and externally sourced evidence are preserved in
  // the encrypted bundle but cannot be restored by this baseline policy.
  // The next reviewed policy must cover exact contents, source rights,
@@ -45,7 +57,15 @@ export function productRecoveryPolicy(keys,scope){
 export function validateProductRecoveryPolicy(bundle,scope){
  assert.equal(bundle.commit,candidate,'Different candidate');
  const expected=productRecoveryPolicy(bundle.rows.map(r=>r.key),scope);
- for(const row of bundle.rows)assert.equal(row.disposition,expected[row.key],'Unapproved restore disposition');
+ for(const row of bundle.rows){
+  assert.equal(row.disposition,expected[row.key],'Unapproved restore disposition');
+  if(row.disposition!=='restore')continue;
+  const type=row.key===prefix+'history:changes:v1'?'list':
+    row.key===prefix+'data-version:meta:v1'||row.key===prefix+'history:daily:index:v1'||row.key.endsWith(':records:v2')?'hash':
+      row.key===prefix+'live-knowledge:v1:'+scope+':index'?'set':'string';
+  assert.equal(row.type,type,'Unapproved authoritative Redis type');
+  assert.equal(row.expiresAt,-1,'Unexpected authoritative expiry');
+ }
  return {expected,quarantined:Object.values(expected).filter(x=>x==='quarantine').length,activationAuthorized:false};
 }
 export async function captureProductBackup({redis,scope,...args}){

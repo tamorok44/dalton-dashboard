@@ -27,21 +27,30 @@ for(const k of ['addon-sync:v1:preview:fixture-one','core:compact:v2:preview','t
  assert.throws(()=>classifyKey(p+k,scope),/Foreign storage scope/);
 assert.equal(classifyKey(p+'addon-sync:v1:preview:fixture-one','preview').disposition,'restore');group('scope-isolation');
 assert.throws(()=>productRecoveryPolicy([...keys,keys[0]],scope));group('duplicate-physical-key-denied');
-const makeMap=()=>new Map(keys.map(k=>[k,{key:k,type:'string',expiresAt:-1,content:Buffer.from('fixture:'+k).toString('base64')}]));
+const type=k=>k.endsWith('history:changes:v1')?'list':k.endsWith(':records:v2')||k.endsWith('data-version:meta:v1')||k.endsWith('history:daily:index:v1')?'hash':k.endsWith(':index')?'set':'string';
+const makeMap=()=>new Map(keys.map(k=>[k,{key:k,type:type(k),expiresAt:-1,
+ content:type(k)==='string'?Buffer.from('fixture:'+k).toString('base64'):[]}]));
 const source=makeMap(),target=new Map(),restored=[];
 function adapter(id,map){return {id,keys:async()=>[...map.keys()],read:async k=>structuredClone(map.get(k)),
- dump:async k=>Buffer.from(map.get(k).content,'base64').toString('base64'),
- restoreIfAbsent:async(k,b,expiry)=>{assert.ok(!map.has(k));assert.equal(expiry,0);map.set(k,{key:k,type:'string',expiresAt:-1,content:b.toString('base64')});restored.push(k)}}}
+ dump:async k=>Buffer.from(JSON.stringify(map.get(k))).toString('base64'),
+ restoreIfAbsent:async(k,b,expiry)=>{assert.ok(!map.has(k));assert.equal(expiry,0);map.set(k,JSON.parse(b));restored.push(k)}}}
 const src=adapter('source-redis-fixture',source),dst=adapter('target-redis-fixture',target);
 const emptyBlob=id=>({id,paths:async()=>[],read:async()=>{throw Error('unexpected blob')},putIfAbsent:async()=>{throw Error('unexpected blob')}});
 const sb=emptyBlob('source-blob-fixture'),tb=emptyBlob('target-blob-fixture');
 const {bundle,expected}=await captureProductBackup({redis:src,blob:sb,scope,commit:candidate,freezeAttested:true});
 assert.equal(bundle.rows.length,keys.length);assert.equal(validateProductRecoveryPolicy(bundle,scope).quarantined,denied.length);
 const key=randomBytes(32),opened=openBackup(sealBackup(bundle,key),key,expected);group('complete-classified-capture-and-encrypted-readback');
-const args={bundle:opened,expected,redis:dst,blob:tb,scope,approvedTarget:{redisId:dst.id,blobId:tb.id},productionIds:['prod-r-fixture','prod-b-fixture'],readersClosed:true,writerCredentialsRevoked:true};
+const args={bundle:opened,expected,dumpVerifier:{id:'fixture-dump-verifier',readDump:async bytes=>JSON.parse(bytes)},redis:dst,blob:tb,scope,approvedTarget:{redisId:dst.id,blobId:tb.id},productionIds:['prod-r-fixture','prod-b-fixture'],readersClosed:true,writerCredentialsRevoked:true};
 const altered=structuredClone(bundle);altered.rows.find(r=>r.key===p+'knowledge-media:batch:v1').disposition='restore';
 await assert.rejects(restoreProductBackup({...args,bundle:altered}));assert.equal(target.size,0);group('tampered-disposition-denied-before-writes');
 const out=await restoreProductBackup(args);assert.equal(out.redisVerified,positive.length);assert.equal(out.quarantined,denied.length);assert.deepEqual(restored.sort(),positive.sort());assert.equal(out.activationAuthorized,false);group('only-approved-keys-restored');
+const wrongType=structuredClone(bundle);wrongType.rows.find(row=>row.key===p+'data-version:meta:v1').type='list';
+await assert.rejects(restoreProductBackup({...args,bundle:wrongType}),/Redis type/);
+const expires=structuredClone(bundle);expires.rows.find(row=>row.key===p+'characters:v1').expiresAt=Date.now()+60000;
+await assert.rejects(restoreProductBackup({...args,bundle:expires}),/authoritative expiry/);group('invalid type and TTL excluded');
+assert.equal(classifyKey(p+'live-knowledge:v1:production:record:merchant:build%20%CE%94:id-12',scope).disposition,'restore');
+for(const part of ['build%2e','build%2E','build%00','build%FF','build%'])assert.throws(()=>classifyKey(p+'live-knowledge:v1:production:record:merchant:'+part+':id-12',scope));
+group('canonical percent-encoding');
 const unknownMap=makeMap();unknownMap.set(p+'mystery:v99',{key:p+'mystery:v99'});
 await assert.rejects(captureProductBackup({redis:adapter('unknown-r',unknownMap),blob:sb,scope,commit:candidate,freezeAttested:true}));group('unknown-capture-denied');
 console.log(JSON.stringify({scope:'offline product baseline policy; synthetic adapters only',passed,sourceKeys:keys.length,restored:positive.length,quarantined:denied.length,releaseAuthorized:false}));

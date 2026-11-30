@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomBytes,createHash} from 'node:crypto';
-import {mkdtemp,readFile,writeFile,symlink,chmod,rm,realpath} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,symlink,chmod,rm,realpath,link} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {persistBackup,readPersistedBackup} from './persist-isolated-backup.mjs';
@@ -18,6 +18,14 @@ try{
  await assert.rejects(readPersistedBackup(dir,'backup.json',key,'0'.repeat(64)));
  await symlink(join(dir,'backup.json'),join(dir,'link.json'));await assert.rejects(readPersistedBackup(dir,'link.json',key,evidence.sha256));
  await chmod(join(dir,'backup.json'),0o644);await assert.rejects(readPersistedBackup(dir,'backup.json',key,evidence.sha256));await chmod(join(dir,'backup.json'),0o600);
+ const pending=join(dir,'.pending-00000000-0000-0000-0000-000000000000');
+ await link(join(dir,'backup.json'),pending);
+ assert.deepEqual(await readPersistedBackup(dir,'backup.json',key,evidence.sha256),bundle);
+ await rm(pending);
+ const unexpected=join(dir,'not-pending.json');
+ await link(join(dir,'backup.json'),unexpected);
+ await assert.rejects(readPersistedBackup(dir,'backup.json',key,evidence.sha256),/pending publication/);
+ await rm(unexpected);
  const changed=JSON.parse(raw);changed.tag=randomBytes(16).toString('base64');await writeFile(join(dir,'backup.json'),JSON.stringify(changed));await assert.rejects(readPersistedBackup(dir,'backup.json',key,evidence.sha256));
- console.log(JSON.stringify({status:'passed',scope:'encrypted-file-persistence-only',checks:8,releaseAuthorized:false}));
+ console.log(JSON.stringify({status:'passed',scope:'encrypted-file-persistence-only',checks:10,releaseAuthorized:false}));
 }finally{await rm(dir,{recursive:true,force:true})}

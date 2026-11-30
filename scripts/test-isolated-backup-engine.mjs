@@ -1,3 +1,4 @@
+import {withLocalDumpVerifier} from './local-dump-verifier.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {captureBackup,sealBackup,openBackup,restoreBackup} from './isolated-backup-engine.mjs';
@@ -41,6 +42,7 @@ function adapter(db,id){
  };
 }
 function blob(id,map){return {id,paths:async()=>[...map.keys()],read:async path=>Buffer.from(map.get(path)),putIfAbsent:async(path,bytes)=>{assert.ok(!map.has(path));map.set(path,Buffer.from(bytes))}}}
+await withLocalDumpVerifier(async dumpVerifier=>{
 try{
  const source=await provision();owned.push(source);const target=await provision();assert.notEqual(source.endpoint,target.endpoint);owned.push(target);
  const src=adapter(source,'scratch-source'),dst=adapter(target,'scratch-target');
@@ -57,7 +59,7 @@ try{
  assert.equal(bundle.rows.length,8);assert.equal(bundle.blobs.length,2);group(stage,{ms:Math.round(performance.now()-start),rows:8,blobs:2,sha256:expected});
  stage='authenticated-encrypted-bundle';const key=randomBytes(32),sealed=sealBackup(bundle,key);assert.deepEqual(openBackup(sealed,key,expected),bundle);
  await assert.rejects(async()=>openBackup({...sealed,tag:randomBytes(16).toString('base64')},key,expected));await assert.rejects(async()=>openBackup(sealed,randomBytes(32),expected));group(stage);
- const args={bundle,expected,redis:dst,blob:dstBlob,approvedTarget:{redisId:dst.id,blobId:dstBlob.id},productionIds:['prod-redis-placeholder','prod-blob-placeholder'],readersClosed:true,writerCredentialsRevoked:true};
+ const args={bundle,expected,redis:dst,blob:dstBlob,approvedTarget:{redisId:dst.id,blobId:dstBlob.id},productionIds:['prod-redis-placeholder','prod-blob-placeholder'],readersClosed:true,writerCredentialsRevoked:true,dumpVerifier};
  stage='target-and-auth-guards';await assert.rejects(restoreBackup({...args,readersClosed:false}));await assert.rejects(restoreBackup({...args,approvedTarget:{redisId:src.id,blobId:dstBlob.id}}));
  const corrupt=structuredClone(bundle);corrupt.blobs[0].data=Buffer.from('bad').toString('base64');await assert.rejects(restoreBackup({...args,bundle:corrupt}));
  assert.deepEqual(await dst.keys(),[]);assert.equal(dstMap.size,0);group(stage);
@@ -69,3 +71,5 @@ try{
 }catch(e){failed=true;console.log(JSON.stringify({stage,status:'failed-or-unavailable',errorType:e.name,line:e.stack?.match(/test-isolated-backup-engine\.mjs:(\d+):/)?.[1]??null}))}
 finally{try{for(const db of owned){await cmd(db,['DEL',...keys]);assert.equal(await cmd(db,['DBSIZE']),0)}clean=owned.length===2}catch{failed=true}
  console.log(JSON.stringify({candidate,scope:'real-redis-two-dbs-local-blob-adapter',passed,requests,clean,releaseAuthorized:false}));if(failed||!clean||passed!==9)process.exitCode=1}
+
+});

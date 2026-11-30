@@ -10,7 +10,7 @@ const types=new Set(['string','hash','list','set','zset']);
 const matchSha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_.:-]{1,160}$/.test(x);
 const safePath=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9/_.-]{0,300}$/.test(x)&&!x.split('/').some(s=>!s||s==='.'||s==='..');
-const cleanKey=x=>typeof x==='string'&&x.length<=512&&/^[A-Za-z0-9_.:-]+$/.test(x);
+const cleanKey=x=>typeof x==='string'&&x.length<=512&& /^(?:[A-Za-z0-9_.:~!'()*-]|%[A-F0-9]{2})+$/.test(x);
 const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon(v[k])])):v;
 const equal=(a,b)=>assert.deepEqual(canon(a),canon(b));
 const rowCore=r=>({key:r.key,type:r.type,content:r.content});
@@ -57,7 +57,11 @@ async function scanRedis(redis){
  const keys=await redis.keys();assert.ok(Array.isArray(keys)&&keys.length<=MAX_KEYS&&keys.every(cleanKey));
  assert.equal(new Set(keys).size,keys.length);return sorted(keys);
 }
-async function captureRows(redis,policy,withDump){
+function byteBudget(){
+ let bytes=0;
+ return row=>{bytes+=Buffer.byteLength(JSON.stringify(row));assert.ok(bytes<=MAX,'Backup inventory exceeds byte limit')};
+}
+async function captureRows(redis,policy,withDump,account=byteBudget()){
  const result=[];
  for(const key of await scanRedis(redis)){
   assert.ok(Object.hasOwn(policy,key),'Unclassified Redis key');
@@ -66,34 +70,39 @@ async function captureRows(redis,policy,withDump){
   assert.ok(Number.isSafeInteger(r.expiresAt)&&(r.expiresAt===-1||r.expiresAt>Date.now()+5000),'unstable expiry');
   const row={...r,disposition:policy[key]};
   if(withDump){row.dump=await redis.dump(key);row.dumpSha256=sha(b64(row.dump));validateRow(row);}
-  result.push(row);
+  account(row);result.push(row);
  }
  equal(result.map(r=>r.key),sorted(Object.keys(policy)));
  return result;
 }
-async function captureBlobs(blob){
+async function captureBlobs(blob,account=byteBudget()){
  const paths=await blob.paths();assert.ok(Array.isArray(paths)&&paths.length<=MAX_KEYS&&paths.every(safePath));assert.equal(new Set(paths).size,paths.length);
  const rows=[];
- for(const path of sorted(paths)){const data=await blob.read(path);assert.ok(Buffer.isBuffer(data)&&data.length<=MAX_DUMP);rows.push({path,bytes:data.length,sha256:sha(data),data:data.toString('base64')})}
+ for(const path of sorted(paths)){const data=await blob.read(path);assert.ok(Buffer.isBuffer(data)&&data.length<=MAX_DUMP);const row={path,bytes:data.length,sha256:sha(data),data:data.toString('base64')};account(row);rows.push(row)}
  return rows;
 }
 export async function captureBackup({redis,blob,policy,commit,freezeAttested}){
  assert.equal(freezeAttested,true,'External freeze attestation required');assert.ok(safeId(redis.id)&&safeId(blob.id)&&redis.id!==blob.id);
  assert.ok(policy&&Object.values(policy).every(x=>['restore','quarantine'].includes(x)));
  const capturedAt=Date.now();
- const rows=await captureRows(redis,policy,true),blobs=await captureBlobs(blob);
+ const account=byteBudget();
+ const rows=await captureRows(redis,policy,true,account),blobs=await captureBlobs(blob,account);
  // Distinct readback, not a derivation from the DUMP payload. Detect drift.
  const independent=await captureRows(redis,policy,false),independentBlobs=await captureBlobs(blob);
  equal(rows.map(({dump,dumpSha256,...r})=>r),independent);equal(blobs.map(blobCore),independentBlobs.map(blobCore));
  const bundle={schema:1,scope:'isolated-only',commit,sourceRedisId:redis.id,sourceBlobId:blob.id,capturedAt,rows,blobs};
+ assert.ok(Buffer.byteLength(JSON.stringify(bundle))<=MAX);
  const expected=digest(bundle);validateBundle(bundle,expected);return {bundle,expected};
 }
-export async function restoreBackup({bundle,expected,redis,blob,approvedTarget,productionIds,readersClosed,writerCredentialsRevoked,onProgress=async()=>{}}){
+export async function restoreBackup({bundle,expected,redis,blob,approvedTarget,productionIds,readersClosed,writerCredentialsRevoked,dumpVerifier,onProgress=async()=>{}}){
  validateBundle(bundle,expected);
+ bundle=structuredClone(bundle);
  assert.equal(readersClosed,true);assert.equal(writerCredentialsRevoked,true);
  assert.ok(Array.isArray(productionIds)&&productionIds.length>=2&&productionIds.every(safeId));
  assert.ok(approvedTarget&&approvedTarget.redisId===redis.id&&approvedTarget.blobId===blob.id);
  const ids=[redis.id,blob.id,bundle.sourceRedisId,bundle.sourceBlobId,...productionIds];assert.ok(ids.every(safeId)&&new Set(ids).size===ids.length);
+ assert.ok(dumpVerifier&&safeId(dumpVerifier.id)&&!ids.includes(dumpVerifier.id)&&
+  typeof dumpVerifier.readDump==='function','Independent isolated DUMP verifier required');
  const allowed=new Map(bundle.rows.filter(r=>r.disposition==='restore').map(r=>[r.key,r]));
  const blobMap=new Map(bundle.blobs.map(b=>[b.path,b]));
  const checkRow=async(key)=>{
@@ -105,15 +114,26 @@ export async function restoreBackup({bundle,expected,redis,blob,approvedTarget,p
  const checkBlob=async path=>{const e=blobMap.get(path);assert.ok(e,'Unexpected blob');const b=await blob.read(path);assert.equal(b.length,e.bytes);assert.equal(sha(b),e.sha256)};
  // Validate the entire target subset before writes. An interrupted restore can
  // resume only on the same isolated destination with matching contents.
- const initial=await scanRedis(redis),initialBlobs=await blob.paths();assert.ok(Array.isArray(initialBlobs)&&new Set(initialBlobs).size===initialBlobs.length);
+ const initial=new Set(await scanRedis(redis)),paths=await blob.paths();
+ assert.ok(Array.isArray(paths)&&paths.length<=MAX_KEYS&&paths.every(safePath)&&new Set(paths).size===paths.length);
+ const initialBlobs=new Set(paths);
  for(const k of initial)await checkRow(k);for(const path of initialBlobs)await checkBlob(path);
+ // Decode all eligible DUMPs in a separate disposable verifier, before the
+ // first write to either target. Its type/content must match the independent
+ // capture, not a digest derived from the same DUMP.
+ for(const r of allowed.values()){
+  const decoded=await dumpVerifier.readDump(b64(r.dump));
+  assert.equal(decoded?.type,r.type,'DUMP type differs from independent capture');
+  validateContent(decoded.type,decoded.content);
+  equal(decoded.content,r.content);
+ }
  for(const r of allowed.values())if(r.expiresAt>0)assert.ok(r.expiresAt>Date.now()+5000,'Expired data needs a reviewed new restore plan');
  for(const b of bundle.blobs){
-  if(!initialBlobs.includes(b.path)){await blob.putIfAbsent(b.path,b64(b.data));await checkBlob(b.path)}
+  if(!initialBlobs.has(b.path)){await blob.putIfAbsent(b.path,b64(b.data));await checkBlob(b.path)}
   await onProgress({kind:'blob',id:b.path});
  }
  for(const r of allowed.values()){
-  if(!initial.includes(r.key)){await redis.restoreIfAbsent(r.key,b64(r.dump),r.expiresAt===-1?0:r.expiresAt-1000);await checkRow(r.key)}
+  if(!initial.has(r.key)){if(r.expiresAt>0)assert.ok(r.expiresAt>Date.now()+1000,'Restore TTL elapsed');await redis.restoreIfAbsent(r.key,b64(r.dump),r.expiresAt===-1?0:r.expiresAt-1000);await checkRow(r.key)}
   await onProgress({kind:'redis',id:r.key});
  }
  equal(await scanRedis(redis),sorted(allowed.keys()));for(const k of allowed.keys())await checkRow(k);
