@@ -1,0 +1,16 @@
+name: Dalton logischer Redis-Klon
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/temporary-logical-restore.mjs']
+permissions:
+  contents: read
+jobs:
+  logical-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/temporary-logical-restore.mjs
