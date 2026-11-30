@@ -99,7 +99,10 @@ export function fenceRedisCommand(command){
   const deviceCheck=device?" if rawRedis.call('GET',deviceKey)~=deviceRaw then error('DEVICE_AUTH_REVOKED') end; ":"";
   const permitEnvelope=f.permit?"local syncPermit=table.remove(KEYS); ":"";
   const permitCheck=f.permit?" if rawRedis.call('GET',syncPermit)~=syncDeadlineText then error('ADDON_PERMIT_REVOKED') end; ":"";
-  const prefix="-- addon-sync-fence:v1\n"+deviceEnvelope+permitEnvelope+
+  // Upstash exposes read-only KEYS/ARGV tables. Work on local copies so the
+  // envelope can be removed without mutating provider-owned arguments.
+  const localArguments="local originalKeys=KEYS; local originalArgs=ARGV; local KEYS={}; local ARGV={}; for i=1,#originalKeys do KEYS[i]=originalKeys[i] end; for i=1,#originalArgs do ARGV[i]=originalArgs[i] end; ";
+  const prefix="-- addon-sync-fence:v1\n"+localArguments+deviceEnvelope+permitEnvelope+
     "local syncDeadlineText=table.remove(ARGV); local syncDeadline=tonumber(syncDeadlineText); local syncToken=table.remove(ARGV); local syncLock=KEYS["+ (index+1) +"]; "+
     (extra?"table.remove(KEYS); ":"")+
     "local rawRedis=redis; local function checkSyncFence() local t=rawRedis.call('TIME'); if tonumber(t[1])*1000+math.floor(tonumber(t[2])/1000)>=syncDeadline then error('ADDON_SYNC_DEADLINE') end; if rawRedis.call('GET',syncLock)~=syncToken then error('REFRESH_LOCK_LOST') end; "+permitCheck+deviceCheck+"end; checkSyncFence(); "+

@@ -1079,6 +1079,9 @@ if(!hasRedis){
       assert.equal(cli('EXISTS','audit:f18:hash'),0);
       cli('SET',deviceKey,deviceRaw);
       assert.equal(await redis(['EVAL',"return redis.call('MSET',KEYS[1],ARGV[1],KEYS[2],ARGV[2])",2,protectedKey,'audit:f18:second','atomic','second']),'OK');
+      // The envelope must be stripped from local copies, leaving the provider
+      // argument tables untouched and retaining exact application positions.
+      assert.deepEqual(await redis(['EVAL',"return {#KEYS,#ARGV,KEYS[1],KEYS[2],ARGV[1],ARGV[2],#originalKeys,#originalArgs}",2,protectedKey,'audit:f18:second','alpha','beta']),[2,2,protectedKey,'audit:f18:second','alpha','beta',4,5]);
     });
     assert.equal(cli('GET',protectedKey),'atomic');
     assert.equal(cli('GET','audit:f18:second'),'second');
