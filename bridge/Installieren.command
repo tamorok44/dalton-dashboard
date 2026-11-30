@@ -145,8 +145,10 @@ wait_running() {
 }
 
 restore_previous() {
-  [[ -n "$BACKUP" && -f "$BACKUP/bridge" && ! -e "$JOURNAL" &&
-     "$(state_digest)" == "$UNCHANGED_CONFIG" ]] || return 1
+  local current_digest
+  [[ -n "$BACKUP" && -f "$BACKUP/bridge" && ! -e "$JOURNAL" && ! -L "$JOURNAL" ]] || return 1
+  current_digest="$(state_digest)" || return 1
+  [[ "$current_digest" == "$UNCHANGED_CONFIG" ]] || return 1
   if (( SERVICE_CHANGED && ! BINARY_CHANGED && PRIOR_REGISTERED )) && running_pid >/dev/null; then
     return 0
   fi

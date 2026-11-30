@@ -61,6 +61,11 @@ try {
   shell(join(bin, 'uuidgen'), "printf 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\\n'");
   shell(join(bin, 'xattr'), 'exit 0');
   shell(join(bin, 'sleep'), 'exit 0');
+  shell(join(bin, 'mv'), `
+if [ "$BREAK_AT" = restore-denied ]; then
+  case "$2" in */.bridge-previous-*/restore-bridge) exit 9 ;; esac
+fi
+exec /bin/mv "$@"`);
   executable(join(bin, 'inspect-plist'), `#!/usr/bin/env python3
 import os, pathlib, plistlib, sys
 with open(sys.argv[1], 'rb') as stream:
@@ -96,7 +101,7 @@ case "$1" in
    n=0
    if [ -f "$SERVICE_STATE.tries" ]; then n=$(cat "$SERVICE_STATE.tries"); fi
    n=$((n+1)); echo "$n" > "$SERVICE_STATE.tries"
-   if [ "$BREAK_AT" = bootstrap ] ||
+   if [ "$BREAK_AT" = bootstrap ] || [ "$BREAK_AT" = restore-denied ] ||
       { [ "$BREAK_AT" = delayed-bootstrap ] && [ "$n" -lt 3 ]; } ||
       { [ "$BREAK_AT" = rollback-bootstrap ] && [ "$n" -le 6 ]; }; then
      printf 'Bootstrap failed: 5: Input/output error\n' >&2; exit 5
@@ -160,6 +165,19 @@ esac`);
   assert.equal(readFileSync(config,'utf8'),state);
   assert.ok(existsSync(serviceState));
   report('N3-failed-bootstrap-restores-running-previous-bridge',{rollback:true,unchangedConfig:true});
+
+  reset();
+  assert.equal(run('\n').status,0);
+  executable(target,old);
+  const failedRollback=run('\n',{ BREAK_AT:'restore-denied' });
+  assert.notEqual(failedRollback.status,0);
+  assert.match(failedRollback.stdout,/Sicherungen bleiben erhalten/);
+  const preserved=readdirSync(targetDir).filter(name=>name.startsWith('.bridge-previous-'));
+  assert.equal(preserved.length,1);
+  assert.equal(readFileSync(join(targetDir,preserved[0],'bridge'),'utf8'),old);
+  assert.equal(readFileSync(config,'utf8'),state);
+  assert.equal(existsSync(lock),false);
+  report('N3-failed-rollback-preserves-previous-files',{backupRetained:true,unchangedConfig:true});
 
   reset();
   assert.equal(run('\n').status,0);
