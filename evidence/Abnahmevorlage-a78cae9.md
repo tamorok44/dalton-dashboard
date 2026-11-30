@@ -1,0 +1,5 @@
+# Abnahmeakte zum aktualisierten Laufzeitkandidaten
+
+Abnahmevorlage für a78cae924d07e4022f334806a92e35b1f20e97ce; Schema 3 nach Werkzeugcommit 557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b. 37 Fälle bleiben pending. Die fünf aktuellen Artefaktzuordnungen sind über GitHub-Metadaten exakt dem Laufzeitcommit zugeordnet. Die tatsächlichen Programm-ZIPs und Evidence-Dateien müssen lokal anhand ihrer Bytes überprüft werden. Vorgängerzuordnungen aus dem vorherigen Abnahmebogen übernommen, Hashes/Deployment-Zuordnungen nicht vorweggenommen. Bekannte Lab-Projekt- und private Store-ID eingetragen; verbindliche gemeinsame Testorigin und vollständige Provider-Rollen bewusst offen. Genehmigtes Limit 500 US-Cents, endgültig abgerechnete Kosten und Zweitprüfung fehlen. Keine Zugänge enthalten. Keine produktive Freigabe.
+
+Die ausstehenden physischen Geräte-/Spielprüfungen, die native Mac-CI und der vollständige Provider-Backup-/Restore-Nachweis bleiben notwendig. Mobiler Testlauf benutzt eigene synthetische API; eine solche Bereitstellung darf nicht als vollständiger Backend- oder Bridge-Endpunkt gelten.
