@@ -1,5 +1,11 @@
 # Fortsetzungsstand für PR #116
 
+## Aktuelle Weiterentwicklung
+
+Aufbau auf `be5177a`. Die [Weiterentwicklung vom 30. November](Weiterentwicklung-2026-11-30.md) enthält den bewerteten Kandidaten, den neuen Start- und Absturzschutz der Bridges, die PWA-Gegenprobe sowie den kompakten Ablauf der noch ausstehenden physischen Tests. Der [Bewertungsvergleich](Weiterentwicklungsvergleich.md) führt die seit `1202ef8` geänderten Kriterien mit Nachweisen. Backend-Programmcode, Datenformat, Add-on-/Relay-Protokoll und produktive Infrastruktur sind unverändert. Dafür gelten die früheren unabhängigen Nachweise weiter.
+
+## Unveränderte Nachweise aus der vorherigen Abnahme
+
 Geprüfter Produktstand `1202ef87a5647ad0ee3eb2a538b49de6161c2a24`, Zweig `audit-remediation/p0-20261126`. Der Arbeitszweig bleibt ein Entwurf und ist in `vercel.json` von automatischen Deployments ausgenommen. Keine Tests mit produktiven Daten oder Zugängen. Kein Merge nach `main` und keine Veröffentlichung. [PR #116](https://github.com/tamorok44/dalton-dashboard/pull/116)
 
 | Bereich | Wiederverwendbarer Nachweis | Wann erneut prüfen |

@@ -423,7 +423,10 @@ const programScope = await loadFollowUp('Produktabgrenzung.json');
 const programBaseline = finalMatrix && programScope ? splitDashboardProducts(finalMatrix, programScope) : null;
 const candidateReview = await loadFollowUp('Kandidatenbewertung.json');
 assert.ok(!candidateReview || programBaseline, 'Kandidatenbewertung benötigt die unabhängige Ausgangsmatrix und Produktabgrenzung');
-const programMatrix = candidateReview ? mergeFollowUp(candidateReview, programBaseline) : programBaseline;
+const candidateMatrix = candidateReview ? mergeFollowUp(candidateReview, programBaseline) : programBaseline;
+const iteration = await loadFollowUp('Weiterentwicklung.json');
+assert.ok(!iteration || candidateMatrix, 'Weiterentwicklung benötigt die bewertete Produktmatrix');
+const programMatrix = iteration ? mergeFollowUp(iteration, candidateMatrix) : candidateMatrix;
 await checkBundledArtifacts((programMatrix ?? finalMatrix ?? merged ?? matrix).evidence);
 const files = {
   'Qualitaetsmatrix.md': overallMarkdown(total),
@@ -442,8 +445,9 @@ if (programMatrix) {
   files[matrixFile] = overallMarkdown(totals(programMatrix), programMatrix, productsFile);
   files[productsFile] = productMarkdown(programMatrix, matrixFile, programBaseline);
   if (candidateReview) {
-    files['Kandidatenvergleich.md'] = programDeltaMarkdown(programBaseline, programMatrix, candidateReview);
+    files['Kandidatenvergleich.md'] = programDeltaMarkdown(programBaseline, candidateMatrix, candidateReview);
   }
+  if (iteration) files['Weiterentwicklungsvergleich.md'] = programDeltaMarkdown(candidateMatrix, programMatrix, iteration);
 }
 const [argument] = process.argv.slice(2);
 if (argument === '--write') {

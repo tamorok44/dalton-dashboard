@@ -1,0 +1,140 @@
+{
+  "commit": "c0924f60c6b6f28622186122f26b48a1fcb9ce9f",
+  "bridgeWrapperCommit": "539d4d598d4d4f007453d13de3420cfb51bfd584",
+  "tests": [
+    {
+      "commit": "8782ab368fc22329cc8a6ef0a5b72492df8c7cbd",
+      "node": "v22.23.5",
+      "passed": 179,
+      "failed": 0
+    },
+    {
+      "commit": "8782ab368fc22329cc8a6ef0a5b72492df8c7cbd",
+      "node": "v26.13.1",
+      "passed": 179,
+      "failed": 0
+    }
+  ],
+  "browser": [
+    {
+      "engine": "chromium",
+      "platform": "linux",
+      "cases": [
+        {
+          "name": "desktop",
+          "status": "passed"
+        },
+        {
+          "name": "tablet",
+          "status": "passed"
+        },
+        {
+          "name": "compact",
+          "status": "passed"
+        },
+        {
+          "name": "android",
+          "status": "passed"
+        }
+      ],
+      "pwa": {
+        "status": "passed",
+        "cachedStaticAssets": 23,
+        "apiCached": false,
+        "offlineAssets": 4,
+        "offlineLiveBlocked": true,
+        "networkFailure": "fixture_socket_abort"
+      }
+    },
+    {
+      "engine": "webkit",
+      "platform": "linux",
+      "cases": [
+        {
+          "name": "desktop",
+          "status": "passed"
+        },
+        {
+          "name": "tablet",
+          "status": "passed"
+        },
+        {
+          "name": "compact",
+          "status": "passed"
+        },
+        {
+          "name": "iphone",
+          "status": "passed"
+        }
+      ],
+      "pwa": {
+        "status": "passed",
+        "cachedStaticAssets": 23,
+        "apiCached": false,
+        "offlineAssets": 4,
+        "offlineLiveBlocked": true,
+        "networkFailure": "fixture_socket_abort"
+      }
+    }
+  ],
+  "macWrapper": [
+    {
+      "id": "N6-invalid-code-before-remote-commit",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "previousBinaryKept": true,
+      "priorConfigurationKept": true
+    },
+    {
+      "id": "N6-failed-binary-restore-retains-backup",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "previousBinaryKept": true,
+      "priorConfigurationKept": true
+    },
+    {
+      "id": "N4-N6-special-home-bootstrap-interruption",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "journalSurvives": true,
+      "noSecondEnrollment": true,
+      "plistPathsRoundTrip": true
+    },
+    {
+      "id": "N4-N6-bootstrap-without-confirmed-process",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "noCompletionReceipt": true,
+      "journalSurvives": true
+    },
+    {
+      "id": "N4-replacement-needs-confirmed-bootout",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "noSecondServiceStarted": true,
+      "journalSurvives": true
+    },
+    {
+      "id": "N5-deinstall-after-interrupted-enrollment",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "candidateBinaryKept": true,
+      "newUninstallerAvailable": true,
+      "journalAwareRevokeCalled": true
+    },
+    {
+      "id": "N5-service-absence-required",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "ambiguousStopRetainsFiles": true,
+      "confirmedAbsenceAllowsCleanup": true
+    },
+    {
+      "id": "N3-update-without-invitation",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "existingDeviceStateUnchanged": true,
+      "noEnrollOrRevoke": true,
+      "candidateBinaryInstalled": true
+    },
+    {
+      "id": "N4-existing-mutation-lock",
+      "evidence": "linux Zsh, synthetic CLI and launchctl, Python plist parser",
+      "noShellCliOrLaunchAttempt": true,
+      "existingLockPreserved": true
+    }
+  ],
+  "syntheticData": true
+}
