@@ -530,7 +530,30 @@ try{
    assert.equal(staticResult.refreshUnavailable,true,'Authorized POST must never be answered by offline cache');
    assert.equal(staticResult.foreignUnavailable,true,'Worker must never serve assets from unrelated caches');
    assert.equal(providerReads,before,'PWA install/offline cache must not trigger provider observation');
-   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:'fixture_socket_abort'};
+   // New page/navigation rather than only fetches from the installation page.
+   // WebKit gets three independent offline document loads under the same controller.
+   const offlineNavigations=[];
+   for(let cycle=0;cycle<(engine==='webkit'?3:1);cycle++){
+     const reopened=await offline.newPage();
+     try{
+       const response=await reopened.goto(origin+'/?qa-offline='+cycle+'#charaktere',{waitUntil:'domcontentloaded',timeout:15000});
+       assert.ok(response?.ok(),'Offline root navigation must use the installed shell');
+       assert.match(await reopened.title(),/Die Daltons/);
+       const result=await reopened.evaluate(async()=>{
+         const css=document.querySelector('link[rel="stylesheet"]').getAttribute('href');
+         const app=document.querySelector('script[type="module"]').getAttribute('src');
+         const assets=await Promise.all([css,app].map(async path=>{
+           try{const response=await fetch(path,{signal:AbortSignal.timeout(5000)});return response.ok&&(await response.text()).length>0}
+           catch{return false}
+         }));
+         return {assets,controller:navigator.serviceWorker.controller?.state};
+       });
+       assert.deepEqual(result.assets,[true,true]);
+       assert.equal(result.controller,'activated');
+       offlineNavigations.push({cycle,...result});
+     }finally{await reopened.close()}
+   }
+   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:'fixture_socket_abort',offlineNavigations};
  }catch(error){report.pwa={...report.pwa,status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
  finally{offlineFixture=false;await offline.close()}
  report.discoveryBytes=discoveryBytes;report.pathBytes=pathBytes;report.providerReads=providerReads;
@@ -538,6 +561,35 @@ try{
  assert.ok(pathBytes>0&&pathBytes<100000,'plan payload budget');
  assert.equal(providerReads,3*cases.filter(c=>report.cases.find(x=>x.name===c.name)?.status==='passed').length,'only explicit successful plan requests may inspect rules');
  assert.ok(report.cases.every(c=>c.status==='passed'),'browser regression failed');
+ // A single representative desktop/mobile axe run supplements the existing
+ // cross-engine keyboard and semantic tests. No network, provider or CSP bypass.
+ if(engine==='chromium'&&process.platform==='linux'&&process.env.DALTON_AXE_PATH){
+   report.accessibility=[];
+   for(const viewport of [{width:1440,height:900},{width:375,height:812}]){
+     const audit=await browser.newContext({viewport,serviceWorkers:'block',locale:'de-DE',reducedMotion:'reduce'});
+     try{
+       await audit.addInitScript({path:resolve(process.env.DALTON_AXE_PATH)});
+       const page=await audit.newPage();
+       await page.route(url=>url.origin!==origin,r=>r.abort());
+       await page.goto(origin+'/#charaktere');
+       await page.waitForFunction(()=>document.querySelector('#cards')?.childElementCount>0);
+       for(const [hash,selector] of [['charaktere','#charactersView'],['vergleich','#compareView'],['werkstatt','#workshopView'],['ortsplaner','#plannerView'],['talentplaner','#talentPlannerView']]){
+         await page.locator('a[href="#'+hash+'"]').click();
+         await page.locator(selector).waitFor({state:'visible'});
+         const results=await page.evaluate(async()=>{
+           const audit=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+           return {violations:audit.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:audit.incomplete.map(v=>({id:v.id,count:v.nodes.length})),passedRules:audit.passes.length};
+         });
+         report.accessibility.push({viewport:viewport.width,view:hash,...results});
+       }
+     }finally{await audit.close()}
+   }
+   const violations=report.accessibility.flatMap(a=>a.violations.map(v=>({view:a.view,viewport:a.viewport,id:v.id,impact:v.impact,count:v.nodes.length})));
+   console.log('DALTON_ACCESSIBILITY '+JSON.stringify(violations));
+   // Findings are retained even on failure. Incomplete checks always require
+   // manual review; an automated pass alone is not WCAG conformance.
+   assert.equal(violations.length,0,'Automated WCAG findings must be resolved or individually triaged');
+ }
 }finally{
  writeFileSync(resolve(reportDir,'report.json'),JSON.stringify(report,null,2)+'\n');
  console.log('DALTON_BROWSER_REPORT '+JSON.stringify(report));

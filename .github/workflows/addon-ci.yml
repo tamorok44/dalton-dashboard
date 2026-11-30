@@ -11,6 +11,7 @@ on:
       - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/fixtures/windows-watchdog-native.ps1"
       - "scripts/fixtures/macos-launchagent-native.mjs"
+      - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -42,6 +43,7 @@ on:
       - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/fixtures/windows-watchdog-native.ps1"
       - "scripts/fixtures/macos-launchagent-native.mjs"
+      - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -226,6 +228,8 @@ jobs:
           }
           & scripts/fixtures/windows-watchdog-native.ps1
           $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
+          node scripts/fixtures/bridge-resource-soak.mjs $compiled
+          if ($LASTEXITCODE -ne 0) { throw "Bridge-Dauerprobe fehlgeschlagen" }
           $help = Start-Process -FilePath $compiled -ArgumentList '--help' -Wait -PassThru
           if ($help.ExitCode -ne 0) { throw "Bridge --help fehlgeschlagen" }
           node scripts/test-bridge-watch.mjs --crash-only
@@ -367,6 +371,7 @@ jobs:
           env -i HOME="$fixture_home" PATH="$PATH" DALTON_WOW_ROOT="$fixture_home" "$runnable" --dry-run --file scripts/fixtures/bridge-savedvariables.lua
           node scripts/fixtures/macos-bridge-startup.mjs "$runnable"
           node scripts/fixtures/macos-launchagent-native.mjs "$runnable"
+          node scripts/fixtures/bridge-resource-soak.mjs "$runnable"
           grep -q -- "--revoke-device" scripts/dalton-sync-client.mjs
           grep -q "Gerätezugang" bridge/Deinstallieren.command
           grep -q "Gerätezugang" bridge/uninstall-windows.ps1
