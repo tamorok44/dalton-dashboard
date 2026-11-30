@@ -1,0 +1,28 @@
+name: Dalton B1 Betreiber-Prüfer-Übergabe
+on:
+  push:
+    branches: ['audit-lab/betriebsabnahme-819dc2f']
+    paths: ['scripts/b1-operator-handoff.mjs','scripts/test-b1-operator-handoff.mjs']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          npm --prefix candidate ci --ignore-scripts --no-audit --no-fund
+          cp scripts/b1-{independent-review,operator-handoff,local-cli}.mjs scripts/test-b1-operator-handoff.mjs candidate/scripts/
+          node --check candidate/scripts/b1-local-cli.mjs
+          node candidate/scripts/test-b1-operator-handoff.mjs

@@ -64,5 +64,5 @@ export async function reviewFixture(m,{readToken,transport=fetch,now=Date.now}={
  assert.ok([400,401,403,405].includes(mutation.status));await readBlob();
  // Negative DELETE must target only the expressly sacrificial test object.
  const deletion=await send(signed,{method:'DELETE'});assert.ok([400,401,403,405].includes(deletion.status));await readBlob();
- return {candidate,scope:'single synthetic object and Redis fixture; independent reviewer run required',reviewerId:m.reviewerId,redisRead:true,redisWriteDenied:true,blobSignedRead:true,blobAnonymousDenied:true,blobWriteDenied:true,blobDeleteDenied:true,blobSha256:m.blobSha256,requests,completedAt:new Date(now()).toISOString(),releaseAuthorized:false,externalCaseClosed:false};
+ return {candidate,scope:'single synthetic object and Redis fixture; independent reviewer run required',reviewerId:m.reviewerId,nonce:m.nonce,redisRead:true,redisWriteDenied:true,blobSignedRead:true,blobAnonymousDenied:true,blobWriteDenied:true,blobDeleteDenied:true,blobSha256:m.blobSha256,requests,completedAt:new Date(now()).toISOString(),releaseAuthorized:false,externalCaseClosed:false};
 }
