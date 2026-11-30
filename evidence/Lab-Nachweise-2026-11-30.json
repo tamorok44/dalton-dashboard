@@ -1,0 +1,147 @@
+{
+  "date": "2026-11-30",
+  "runtimeCandidate": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+  "toolingCandidate": "557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b",
+  "releaseAuthorized": false,
+  "externalCasesClosed": 0,
+  "tests": {
+    "binaryDump": {
+      "runId": 46467126866,
+      "passed": 5,
+      "requests": 107,
+      "types": [
+        "string",
+        "hash",
+        "list",
+        "set",
+        "zset"
+      ],
+      "clean": true
+    },
+    "encryptedEngine": {
+      "runId": 46467574312,
+      "passed": 9,
+      "requests": 195,
+      "rows": 8,
+      "restored": 6,
+      "quarantined": 2,
+      "localBlobAdapter": true
+    },
+    "actualFunctions": {
+      "deploymentId": "dpl_BYjD6kMKxnhK5FfEdnXo4wsrL1Ws",
+      "latency": {
+        "n": 120,
+        "groups": [
+          {
+            "concurrency": 1,
+            "n": 40,
+            "p95Ms": 97.45
+          },
+          {
+            "concurrency": 4,
+            "n": 40,
+            "p95Ms": 100.02
+          },
+          {
+            "concurrency": 8,
+            "n": 40,
+            "p95Ms": 102.9
+          }
+        ],
+        "p50Ms": 97.99,
+        "p95Ms": 101.85,
+        "p99Ms": 103.6,
+        "maxMs": 202.62,
+        "elapsedMs": 5470
+      },
+      "deadline": {
+        "workMs": 22000,
+        "elapsedMs": 22506,
+        "requests": 2,
+        "lateDenied": true,
+        "cleanupControlPassed": true,
+        "syntheticDelay": true
+      },
+      "firstRecovery": {
+        "http": 503,
+        "stage": "provision",
+        "errorType": "TypeError",
+        "cause": "test adapter local list key shadows SDK function",
+        "redisClean": true,
+        "blobCleanupUnconfirmed": true,
+        "noSeedReached": true
+      }
+    },
+    "actualRecovery": {
+      "deploymentId": "dpl_7qFDZM2m8Ke316DNvgfXfSKRZLPi",
+      "http": 200,
+      "passed": 9,
+      "requests": 195,
+      "elapsedMs": 9259,
+      "exportMs": 1269,
+      "resumeMs": 1242,
+      "rows": 8,
+      "restored": 6,
+      "quarantined": 2,
+      "blobs": 2,
+      "redisClean": true,
+      "blobClean": true,
+      "physicalRedisDatabases": 2,
+      "physicalBlobStores": 1,
+      "blobPrefixes": 2,
+      "sha256": "bf302d553d5c95109dee665e8db203b68b5979a1f5eb7c84b43498b0bee83dea"
+    },
+    "retention": {
+      "deploymentId": "dpl_7qFDZM2m8Ke316DNvgfXfSKRZLPi",
+      "http": 200,
+      "passed": 6,
+      "requests": 22,
+      "elapsedMs": 3071,
+      "deleted": 4,
+      "retained": 4,
+      "clean": true,
+      "synthetic": true
+    },
+    "mobile": {
+      "origin": "https://dalton-abnahme-lab.vercel.app",
+      "deploymentId": "dpl_7qFDZM2m8Ke316DNvgfXfSKRZLPi",
+      "previousCommit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "cache": "daltons-audit-v110",
+      "sourceArtifact": 15370473767,
+      "transportRun": 46468878345,
+      "filesVerified": 32,
+      "profiles": 9,
+      "protected": true,
+      "fullBridgeEndpoint": false
+    },
+    "localFile": {
+      "runId": 46469904047,
+      "passed": 8,
+      "scope": "POSIX"
+    },
+    "mac": {
+      "runId": 46467892836,
+      "webkit": "success",
+      "intelNative": "in_progress",
+      "arm64Native": "queued"
+    },
+    "cost": {
+      "additionalBuildsThisTurn": 2,
+      "buildWalltimeSecondsThisTurn": 16.277,
+      "labBuildWalltimeSeconds": 70.839,
+      "billingPeriodEnd": "2026-11-30T08:00:00.000Z",
+      "settledAdditionalCostUsd": null,
+      "approvedPlanningLimitUsd": 5,
+      "newFixedCosts": false
+    }
+  },
+  "remaining": [
+    "full product key/blob inventory and reference migration",
+    "separate physical Blob destination and independent role",
+    "full product endpoints and write load",
+    "actual native and physical devices",
+    "game and assistive evidence",
+    "settled costs",
+    "Codex independent review and 55-criterion reassessment"
+  ]
+}
