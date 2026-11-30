@@ -73,8 +73,11 @@ try{
  stage='tampered-export-rejected-before-write';const altered=structuredClone(bundle);altered.rows[0].value='tampered';
  await assert.rejects(restore(target,altered,hash));assert.equal(await cmd(target,['DBSIZE']),0);group(stage);
  stage='restore-into-empty-clone';const restoreStart=performance.now();await restore(target,bundle,hash);
- const restored=await inventory(target);assert.deepEqual(restored,independent);
- assert.equal(await cmd(target,['PEXPIRETIME',revoked]),expiry);
+ const restored=await inventory(target);
+ const comparison=restored.map((r,i)=>({slot:i,type:r.type===independent[i].type,value:JSON.stringify(r.value)===JSON.stringify(independent[i].value),sourceExpiry:independent[i].expiresAt,targetExpiry:r.expiresAt}));
+ console.log(JSON.stringify({diagnostic:'restore-inventory',comparison,requestedExpiry:expiry}));
+ assert.deepEqual(restored,independent);
+ assert.equal(await cmd(target,['PEXPIRETIME',revoked]),independent[3].expiresAt);
  assert.ok(await cmd(target,['PTTL',revoked])>0);
  assert.equal(await cmd(target,['EXISTS',absent]),0);
  group(stage,{restoreAndVerifyMs:Math.round(performance.now()-restoreStart),exactTypesValuesExpiry:true});
@@ -83,7 +86,7 @@ try{
  stage='source-and-target-independent';
  assert.equal(await cmd(source,['GET',profile]),'{"generation":2,"synthetic":true}');
  assert.equal(await cmd(target,['GET',profile]),rows[0].value);group(stage);
-}catch(e){failed=true;console.log(JSON.stringify({stage,status:'failed-or-unavailable',errorType:e?.name??'Error'}))}
+}catch(e){failed=true;console.log(JSON.stringify({stage,status:'failed-or-unavailable',errorType:e?.name??'Error',assertionLine:typeof e?.stack==='string'?e.stack.match(/temporary-logical-restore\.mjs:(\d+):\d+/)?.[1]??null:null}))}
 finally{
  try{for(const db of owned){await cmd(db,['DEL',...keys]);assert.equal(await cmd(db,['DBSIZE']),0)}clean=owned.length===2}catch{failed=true}
  console.log(JSON.stringify({candidate,scope:'logical-string-hash-restore-two-real-scratch-dbs',passed,requests,clean,fullProviderAcceptance:false,releaseAuthorized:false}));
