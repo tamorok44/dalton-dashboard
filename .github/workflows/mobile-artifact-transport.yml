@@ -1,0 +1,26 @@
+name: Dalton mobile Testpakete Transport
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/transport-mobile-artifact.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [previous,candidate]
+        group: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/transport-mobile-artifact.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOBILE_LABEL: ${{ matrix.label }}
+          MOBILE_GROUP: ${{ matrix.group }}
