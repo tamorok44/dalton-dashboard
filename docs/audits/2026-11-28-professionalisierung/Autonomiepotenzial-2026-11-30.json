@@ -1,0 +1,1669 @@
+{
+  "basis": "c63b1a919b8a41d5165c99fc7661a1d723f3bdd6",
+  "candidate": "ef868b0d4db19423033f31d213c98b28b94530fc",
+  "method": "I=verified, T=conditional conservative technical target, E=remaining to 20; not certified or guaranteed",
+  "groups": [
+    "Gesamt",
+    "Frontend",
+    "Backend",
+    "Windows",
+    "macOS"
+  ],
+  "weights": {
+    "ARC": 10,
+    "CODE": 8,
+    "DB": 13,
+    "SRC": 8,
+    "FACH": 14,
+    "SEC": 16,
+    "PERF": 8,
+    "UI": 8,
+    "OPS": 7,
+    "QA": 5,
+    "FUT": 3
+  },
+  "totals": [
+    {
+      "name": "Gesamt",
+      "original": 74.05,
+      "current": 74.05,
+      "ceiling": 76.15,
+      "technical": 2.1000000000000085,
+      "externalTo95": 18.849999999999994,
+      "externalTo100": 23.849999999999994
+    },
+    {
+      "name": "Frontend",
+      "original": 77.0460358056266,
+      "current": 77.0460358056266,
+      "ceiling": 84.65473145780051,
+      "technical": 7.608695652173907,
+      "externalTo95": 10.345268542199491,
+      "externalTo100": 15.345268542199491
+    },
+    {
+      "name": "Backend",
+      "original": 72.26651480637813,
+      "current": 72.26651480637813,
+      "ceiling": 74.65831435079727,
+      "technical": 2.3917995444191433,
+      "externalTo95": 20.34168564920273,
+      "externalTo100": 25.34168564920273
+    },
+    {
+      "name": "Windows",
+      "original": 63.541666666666664,
+      "current": 65.16203703703704,
+      "ceiling": 72.22222222222223,
+      "technical": 7.0601851851851904,
+      "externalTo95": 22.77777777777777,
+      "externalTo100": 27.77777777777777
+    },
+    {
+      "name": "macOS",
+      "original": 64.00462962962963,
+      "current": 65.625,
+      "ceiling": 72.22222222222223,
+      "technical": 6.5972222222222285,
+      "externalTo95": 22.77777777777777,
+      "externalTo100": 27.77777777777777
+    }
+  ],
+  "criteria": [
+    {
+      "id": "ARC01",
+      "name": "Zerlegung",
+      "weight": 10,
+      "original": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "gap": "Keine eigenständige Änderung offen. Architekturgrenzen bei Vertragsänderungen erneut prüfen.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Keine relevante weitere Zerlegung belegt.",
+      "external": "Bei Änderung: neue Architekturgrenzen prüfen."
+    },
+    {
+      "id": "ARC02",
+      "name": "gemeinsame Master",
+      "weight": 10,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Neu hinzukommende Katalogquellen und bestehende historische Fallbacks sind nicht vollständig inventarisiert.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Vollständiges Master-/Fallback-Inventar als technisches Ziel.",
+      "external": "Echte neue Katalogquellen und Herkunft bestätigen."
+    },
+    {
+      "id": "ARC03",
+      "name": "Versionierung",
+      "weight": 10,
+      "original": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "gap": "Die produktiven Deployment-IDs und die Signierungsnachweise der tatsächlich verteilten Pakete gehören zur Freigabe.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "technical": "Bereits volle Gesamtwertung; Produktsignatur nicht simulieren.",
+      "external": "Tatsächliche Deployment-IDs, Paketidentität und Freigabe."
+    },
+    {
+      "id": "ARC04",
+      "name": "Grenzen/Isolation",
+      "weight": 10,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Physische Preview-/Produktionsbindung, vorhandener REDIS_URL-Eintrag und Autostart-Grenzen bleiben offen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Lokale Prozess- und Cache-Grenzen testbar; Task-/LaunchAgent-Sperren ergänzt.",
+      "external": "Reale Redis-/Blob-Ressourcentrennung, Rollen, Benutzergrenzen."
+    },
+    {
+      "id": "ARC05",
+      "name": "Betriebsverträge",
+      "weight": 10,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Getestete Providerzuständigkeit, Fingerabdruck der verbindlichen Artefakte und physische Übergabe fehlen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Offline-Abnahmeakte mit Rollen-/Identitätsgates umgesetzt.",
+      "external": "Benannte Rollen, externe Übergabe und reale Artefakte."
+    },
+    {
+      "id": "CODE01",
+      "name": "Syntax",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "gap": "Kein Befund zu den geprüften Syntaxgrenzen. Änderungen an weiteren Runtimes erneut parsen.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Syntaxmatrix vorhanden; keine künstliche zusätzliche Sprache.",
+      "external": "Nur bei geänderter Laufzeit neue Gegenprobe."
+    },
+    {
+      "id": "CODE02",
+      "name": "Lesbarkeit/Wiederverwendung",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Große Hauptansicht, komplexer Enrollment-Flow und ältere Hilfswerkzeuge benötigen weiter nachvollziehbare Zustandsdokumentation.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Gezielte Dokumentation komplexer Zustände sinnvoll; kein Umbau allein für Punkte.",
+      "external": "Neue unabhängige Codebeurteilung bei größerem Umbau."
+    },
+    {
+      "id": "CODE03",
+      "name": "Fehlerpfade",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Fehlerzustände und Recovery auf echten Providern, nativen Diensten und im Spiel müssen separat bestätigt werden.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Native Recovery, Offline-Fehler und PWA-Navigation ergänzt.",
+      "external": "Echte Providerfehler, Spiel- und installierte Gerätepfade."
+    },
+    {
+      "id": "CODE04",
+      "name": "Konkurrenz/Monotonie",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Reale Provider-Fehlerpfade, Altwriter-Stopp und native Prozesskonkurrenz bleiben separat.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        20,
+        20
+      ],
+      "technical": "Native Watcher-Exklusivität und Sperren geprüft; keine unklare Sperre automatisch stehlen.",
+      "external": "Altwriter-Stopp und reale konkurrierende Betriebsprozesse."
+    },
+    {
+      "id": "CODE05",
+      "name": "Eingabeverträge",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Physische Plattform- und Spielübergaben fehlen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Synthetische Eingabeverträge und Paketprüfung vorhanden.",
+      "external": "Physische Plattformübergabe und reale Spielprofile."
+    },
+    {
+      "id": "DB01",
+      "name": "Modell",
+      "weight": 13,
+      "original": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "gap": "Altbestand, realer Versionsanker und Verteilung der abgelösten Formate sind nicht inventarisiert.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "technical": "Kein weiteres Modell ohne Bedarf ändern.",
+      "external": "Altbestandsinventar und realer Versionsanker."
+    },
+    {
+      "id": "DB02",
+      "name": "Transaktionen",
+      "weight": 13,
+      "original": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "gap": "Provideräquivalenz, tatsächliche Fristen und getrennte Rollen sind offen.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "technical": "Lokale Redis-Transaktionen und RDB-Belege vorhanden.",
+      "external": "Upstash-/Blob-Konsistenz, Fristen, echte Rollen."
+    },
+    {
+      "id": "DB03",
+      "name": "Cache/Kompression",
+      "weight": 13,
+      "original": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "gap": "Provider-Bandbreite, Quarantäne-/Cachewachstum und weitere Sync-Reads unter realistischer Last fehlen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Native Dateiöffnungen, Wiederholungen und Bytes gemessen; längere skalierte Probe möglich.",
+      "external": "Reale Bandbreite, Daten-/Buildvolumen und Cachewachstum."
+    },
+    {
+      "id": "DB04",
+      "name": "Live-/Restore-Beleg",
+      "weight": 13,
+      "original": [
+        5,
+        null,
+        5,
+        0,
+        0
+      ],
+      "gap": "Fünf Punkte für den lokalen Teilnachweis. Reales Providerbackup samt privatem Blob-Klon, Betriebsrollen, RPO und RTO bleibt offen.",
+      "current": [
+        5,
+        null,
+        5,
+        0,
+        0
+      ],
+      "target": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "technical": "Lokaler RDB-Teilnachweis vorhanden; Bridge-Restore mit Testkonfiguration wäre technisch möglich.",
+      "external": "Providerbackup, privater Blob-Klon, RPO/RTO und Rollen."
+    },
+    {
+      "id": "DB05",
+      "name": "Aufbewahrung/Datenschutz",
+      "weight": 13,
+      "original": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "gap": "Öffentliche Altarchive, echte Zugriffsrechte, Retention bei wachsender Quarantäne und Auskunft/Löschverfahren fehlen.",
+      "current": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Offline-Aufbewahrungsinventar und Ablauf-/Auskunftsprüfung technisch ergänzbar; keine echten Archive löschen.",
+      "external": "Echte Nutzungsrechte, Bestände, Zugriff und Retention."
+    },
+    {
+      "id": "SRC01",
+      "name": "Zuordnung",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "gap": "Keine Punkte für eine künftige neue Quelle vor der Zuordnung. Rechte werden gesondert gewertet.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Zuordnung vollständig bewertet; keine Zusatzpunkte für hypothetische Quellen.",
+      "external": "Neue Quellen erst bei tatsächlicher Zuordnung."
+    },
+    {
+      "id": "SRC02",
+      "name": "Übersetzungs-/Buildbelege",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "gap": "Mehrere Rohstruktur-Differenzen und zwölf strittige numerische Texte sind zum Ledger explizit offen.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "technical": "Keine strittigen Zahlen ohne Quellenbeleg als wahr setzen.",
+      "external": "Aktuelle Originaltexte, Ränge, Build, Spiel-/Quellenbelege."
+    },
+    {
+      "id": "SRC03",
+      "name": "Aktualität",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Die Frische der tatsächlich genutzten Spiel- und Providerquellen am Zielsystem ist nicht bestätigt.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Staleness- und Versionsschutz bereits getestet.",
+      "external": "Frische real genutzter Spiel- und Providerdaten."
+    },
+    {
+      "id": "SRC04",
+      "name": "Nutzungsrechte/Live-Rohprofile",
+      "weight": 8,
+      "original": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "gap": "Nutzungs-, Archivierungsrechte und Langzeitaufbewahrung für tatsächliche Bestände fehlen.",
+      "current": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "target": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "technical": "Keine Nutzungsrechte aus technischer Verfügbarkeit ableiten.",
+      "external": "Bestätigte Nutzungs-/Archivierungsrechte und echte Rohprofile."
+    },
+    {
+      "id": "SRC05",
+      "name": "Lückenführung",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Ein vollständiges aktuelles Inventar offener Datenlücken je Build/Produkt fehlt.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Vollständiges maschinenlesbares Lückeninventar je Build wäre sinnvoll.",
+      "external": "Fehlende Quellinhalte nur mit echter Evidenz schließen."
+    },
+    {
+      "id": "FACH01",
+      "name": "Basisabläufe",
+      "weight": 14,
+      "original": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "gap": "Echte WoW-, Provider- und native End-to-End-Basisläufe werden in ihren Kriterien getrennt bewertet.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "technical": "Basisabläufe automatisiert vorhanden; keine Duplikatproben.",
+      "external": "Installierte Anwendung, echte WoW-/Provider-E2E."
+    },
+    {
+      "id": "FACH02",
+      "name": "Quellenkontrolle",
+      "weight": 14,
+      "original": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "gap": "Aktuelle echte Serverfreischaltungen und externe Anbieterabweichungen sind offen.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "technical": "Keine neuen Regeln aus Fixtures ableiten.",
+      "external": "Echte Serverfreischaltungen und aktuelle Quellen."
+    },
+    {
+      "id": "FACH03",
+      "name": "Regelmodell",
+      "weight": 14,
+      "original": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "gap": "Ungeklärte Frost-/Rang-/Pet-Spielregeln bleiben sichtbar gesperrt oder eingeschränkt.",
+      "current": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        null,
+        null
+      ],
+      "technical": "Regelmodell belegt; Unsicherheiten bleiben gesperrt.",
+      "external": "Aktuelle Frost-/Rang-/Pet-Regeln am Spiel oder Originalbeleg."
+    },
+    {
+      "id": "FACH04",
+      "name": "Grenzfälle",
+      "weight": 14,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Nicht alle aktuellen Spielrandfälle und ein unabhängig gemeldeter Wiederanlaufpfad sind geklärt.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Fehler- und Wiederanlaufregressionen erweitert; keine Spielrandfälle erfinden.",
+      "external": "Aktuelle Spielrandfälle und integrierte Gerätepfade."
+    },
+    {
+      "id": "FACH05",
+      "name": "Spiel-/Personevidenz",
+      "weight": 14,
+      "original": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "gap": "Aktueller WoW-Servergrant, effektive Ränge, Frost/Pet-Werte und autorisierte Nutzung am Kandidaten fehlen.",
+      "current": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "target": [
+        10,
+        10,
+        10,
+        0,
+        0
+      ],
+      "technical": "Keine Spielerevidenz simulieren.",
+      "external": "WoW-Servergrant, Ränge, Pets, autorisierte Person-/Gerätenutzung."
+    },
+    {
+      "id": "SEC01",
+      "name": "Auth-Bausteine",
+      "weight": 16,
+      "original": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "gap": "Betriebsrollen und Ressourcenbindung stehen in SEC02/SEC05 aus. Alte v2-Akten ohne Bindungsbeleg bleiben bewusst gesperrt.",
+      "current": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "target": [
+        20,
+        null,
+        20,
+        20,
+        20
+      ],
+      "technical": "Auth bereits voll bewertet; alte ungebundene Akten gesperrt.",
+      "external": "Betriebsrollen unter SEC02/SEC05 separat."
+    },
+    {
+      "id": "SEC02",
+      "name": "tatsächliche Zugriffsgrenzen",
+      "weight": 16,
+      "original": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "gap": "Physische Isolierung der Zielinstanzen, anonyme Blob-Abweisung und native Benutzergrenzen fehlen.",
+      "current": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "target": [
+        10,
+        10,
+        10,
+        15,
+        15
+      ],
+      "technical": "Lokale Benutzer-/Datei-ACLs weiter prüfbar, aber nicht mit echten Zugriffsrollen gleichsetzen.",
+      "external": "Physische Providertrennung, anonyme Blob-Ablehnung, tatsächliche Benutzer."
+    },
+    {
+      "id": "SEC03",
+      "name": "Validierung/Secrets",
+      "weight": 16,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Tatsächliche Deploy-Secrets-Zuordnung, Dateirechte im nativen OS und Altbestände bleiben offen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Validierungs- und Geheimnisgrenzen lokal getestet; native ACL-Tests vertiefbar.",
+      "external": "Tatsächliche Deploy-Secrets, Dateirechte und Altbestand."
+    },
+    {
+      "id": "SEC04",
+      "name": "Archiv-/Replaygrenzen",
+      "weight": 16,
+      "original": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "gap": "Anonyme Providerabweisung, öffentliche Altarchive und Restore-Replay abgelegter Autorisierungen bleiben offen.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "technical": "Restore-/Replay-Regression vorhanden.",
+      "external": "Echte anonyme Providerabweisung, Altarchive, Restore-Replay."
+    },
+    {
+      "id": "SEC05",
+      "name": "Scope/Rechte",
+      "weight": 16,
+      "original": [
+        10,
+        null,
+        10,
+        10,
+        10
+      ],
+      "gap": "Produktions-/Preview-Rollen und alte Writer, private Archivrolle sowie echte Gerätebefugnisse unbestätigt.",
+      "current": [
+        10,
+        null,
+        10,
+        10,
+        10
+      ],
+      "target": [
+        10,
+        null,
+        10,
+        15,
+        15
+      ],
+      "technical": "Native Benutzergrenzen lokal prüfbar; keine Produktionsrollen verändern.",
+      "external": "Preview-/Produktionsrollen, Altwriter, private Archivrolle, Gerätebefugnisse."
+    },
+    {
+      "id": "PERF01",
+      "name": "App-Warmtest",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "gap": "Reale Daten- und Netzwerkprofile sowie physische schwächere Geräte stehen aus.",
+      "current": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "target": [
+        15,
+        15,
+        null,
+        null,
+        null
+      ],
+      "technical": "Browser-CPU-Drosselung vorhanden; reale Last nicht vortäuschen.",
+      "external": "Schwache Endgeräte, echte Daten- und Netzprofile."
+    },
+    {
+      "id": "PERF02",
+      "name": "DOM-Effizienz",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "gap": "Konkretes Kriterium ist automatisiert abgedeckt. Physische Lastmessung separat.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "target": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "technical": "DOM-Effizienz voll bewertet.",
+      "external": "Physische Last separat."
+    },
+    {
+      "id": "PERF03",
+      "name": "Cache/Budget",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Tatsächliche Tarife, schwache Netzwerkprofile, Retry-Kosten und separate Laufzeitkontingente fehlen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        20,
+        15,
+        15,
+        15
+      ],
+      "technical": "Cache-first Shell und begrenzte Retry-/I/O-Messung ergänzt; längere Skalierung sinnvoll.",
+      "external": "Tarife, Providerverbrauch, reale Bandbreite."
+    },
+    {
+      "id": "PERF04",
+      "name": "Nutzergeräte/Serverlast",
+      "weight": 8,
+      "original": [
+        10,
+        10,
+        10,
+        10,
+        5
+      ],
+      "gap": "Physische PWA, schwache Systeme, reales WoW-Add-on und Provider-p95/p99 ungemessen.",
+      "current": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "target": [
+        10,
+        15,
+        10,
+        15,
+        15
+      ],
+      "technical": "Native Drei-Minuten-Probe bestanden; längere Läufe bis 3600 s konfigurierbar.",
+      "external": "Mehrstündige reale Nutzung, Wire-Bytes, schwache Geräte, WoW und Provider-p95/p99."
+    },
+    {
+      "id": "PERF05",
+      "name": "Kostenbelege",
+      "weight": 8,
+      "original": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "gap": "Projektbezogene tatsächliche Last, Preise/Plafonds, Restkontingente und Nutzungsperiode sind offen.",
+      "current": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "target": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "technical": "Keine Kosten aus synthetischen Nutzungszahlen ableiten.",
+      "external": "Projektbezogene Zähler, Preise, kostenlose Restkontingente."
+    },
+    {
+      "id": "UI01",
+      "name": "Struktur/Wiedererkennung",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "gap": "Kein offener grundlegender Strukturbeleg für Web. Abweichende Produktbelege separat ausgewiesen.",
+      "current": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "technical": "Gesamtwertung bereits voll; Bedienhinweise für Watcher aktualisiert.",
+      "external": "Native Übergabe und tatsächliche Installationsoberfläche."
+    },
+    {
+      "id": "UI02",
+      "name": "Barrierefreiheit",
+      "weight": 8,
+      "original": [
+        15,
+        15,
+        null,
+        5,
+        5
+      ],
+      "gap": "Assistive Technologien und durchgängige Bedienung auf nativen Geräten stehen aus.",
+      "current": [
+        15,
+        15,
+        null,
+        5,
+        5
+      ],
+      "target": [
+        15,
+        15,
+        null,
+        10,
+        10
+      ],
+      "technical": "10 axe-Sichten ohne bestätigte Verletzungen, ARIA und Tastatursprung korrigiert.",
+      "external": "Kontrast über Bild-/Verlaufshintergründen, Screenreader, native Assistenztechnik."
+    },
+    {
+      "id": "UI03",
+      "name": "responsive Stichproben",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "gap": "Physische Mobilgeräte werden zusätzlich bei nativer Plattformabdeckung bewertet.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "target": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "technical": "Responsive Browserstichproben vollständig bewertet.",
+      "external": "Physische Geräte unter UI05."
+    },
+    {
+      "id": "UI04",
+      "name": "Update/Offline-Breite",
+      "weight": 8,
+      "original": [
+        20,
+        20,
+        null,
+        10,
+        15
+      ],
+      "gap": "Physische iPhone-/Android- und native Updates werden separat beurteilt.",
+      "current": [
+        20,
+        20,
+        null,
+        10,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        null,
+        15,
+        15
+      ],
+      "technical": "WebKit-Offline-Neunavigation und native Wiederanlaufprüfung ergänzt.",
+      "external": "Physische PWA-Updates und native vollständige Offline-Upgrades."
+    },
+    {
+      "id": "UI05",
+      "name": "native Plattformabdeckung",
+      "weight": 8,
+      "original": [
+        10,
+        10,
+        null,
+        10,
+        15
+      ],
+      "gap": "Physische iPhone-, Android-, Windows- und macOS-Installationen sowie lokale WoW-Plattform sind offen.",
+      "current": [
+        10,
+        10,
+        null,
+        15,
+        15
+      ],
+      "target": [
+        10,
+        10,
+        null,
+        15,
+        15
+      ],
+      "technical": "Echte Windows-Scheduler- und macOS-LaunchAgent-CI; Produktpunkte angepasst.",
+      "external": "Physische Windows-/Mac-Geräte, iPhone, Android, WoW-Client, Intel/Gatekeeper."
+    },
+    {
+      "id": "OPS01",
+      "name": "Deployment-Identität",
+      "weight": 7,
+      "original": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "gap": "Eine Produktionsteilnahme ist weder erforderlich noch durch den Kandidaten belegt. Produktartefakt-Bindung wird gesondert geführt.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "technical": "Identität automatisiert; Abnahmeakte verifiziert Hashes.",
+      "external": "Reale Deployment-/Paketzuordnung und Freigabe."
+    },
+    {
+      "id": "OPS02",
+      "name": "Cron-Stabilität",
+      "weight": 7,
+      "original": [
+        15,
+        null,
+        15,
+        10,
+        10
+      ],
+      "gap": "Erster echter Cron-Lauf, reale Provider-Laufzeit und dauerhafte Betriebsbeobachtung sind offen.",
+      "current": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        null,
+        15,
+        15,
+        15
+      ],
+      "technical": "Native Scheduler/launchd-Wiederanlauf bewiesen.",
+      "external": "Realer Cron-Tageslauf, echte Anmeldesitzungen und Dauerbetrieb."
+    },
+    {
+      "id": "OPS03",
+      "name": "CI/Beobachtbarkeit",
+      "weight": 7,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Externe Log- und Artefaktbytes waren nicht einsehbar. Werkzeuge und Image-Inputs brauchen reproduzierbare Versionsbindung.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "CI-Reports, neue Messprotokolle und Abnahmeakte vorhanden.",
+      "external": "Externe Log-/Artefaktbelege, echte Überwachung."
+    },
+    {
+      "id": "OPS04",
+      "name": "Wiederherstellungspraxis",
+      "weight": 7,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Realer gemeinsamer Providerrestore, nachgewiesene alte Writer-Stilllegung und gemessene Wiederherstellungszeit bleiben offen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Lokaler Restore und Recovery bereits nachgewiesen; keine unsichere Sperrübernahme.",
+      "external": "Gemeinsamer Providerrestore, Altwriter-Stilllegung, RPO/RTO."
+    },
+    {
+      "id": "OPS05",
+      "name": "reale Kontingente",
+      "weight": 7,
+      "original": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "gap": "Zeitfenster und tatsächlicher Rest für alle drei Providerklassen fehlen.",
+      "current": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "target": [
+        5,
+        null,
+        5,
+        5,
+        5
+      ],
+      "technical": "Keine realen Kontingentwerte aus Fixtures.",
+      "external": "Reale Anbieterzähler und bestätigte Restkontingente."
+    },
+    {
+      "id": "QA01",
+      "name": "Node-Matrix",
+      "weight": 5,
+      "original": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "gap": "Physische Plattformen, Client-Runtime und reale Provider haben eigene Abnahmekriterien.",
+      "current": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Node-Matrix vollständig.",
+      "external": "Weitere Runtimes nur bei tatsächlichem Bedarf."
+    },
+    {
+      "id": "QA02",
+      "name": "Module/Negativfälle",
+      "weight": 5,
+      "original": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "gap": "Spiel-, Provider- und physische Integrationen bleiben eigene Kriterien.",
+      "current": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        15,
+        15
+      ],
+      "technical": "Neue Paketnegativfälle automatisiert; Gesamtwertung voll.",
+      "external": "Physische Integrationen separat."
+    },
+    {
+      "id": "QA03",
+      "name": "Browsertests",
+      "weight": 5,
+      "original": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "gap": "Physische Geräte sind ein weiterer Nachweis unter UI05. Browserprüfung ersetzt ihn nicht.",
+      "current": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "target": [
+        20,
+        20,
+        null,
+        null,
+        null
+      ],
+      "technical": "Browserabdeckung vollständig; WebKit zusätzlich stabilisiert.",
+      "external": "Physische Browser-/Geräteprobe separat."
+    },
+    {
+      "id": "QA04",
+      "name": "unabhängige Referenztests",
+      "weight": 5,
+      "original": [
+        20,
+        15,
+        20,
+        10,
+        10
+      ],
+      "gap": "Physische Plattform- und Spieltests und isolierte Provider-Gegenprüfungen folgen in ihren eigenen Abnahmekriterien.",
+      "current": [
+        20,
+        15,
+        20,
+        10,
+        10
+      ],
+      "target": [
+        20,
+        15,
+        20,
+        10,
+        10
+      ],
+      "technical": "Vorliegende unabhängige lokale Review nicht durch eigenen Test ersetzen.",
+      "external": "Unabhängige erneute Gegenprüfung der geänderten Pfade und echte E2E."
+    },
+    {
+      "id": "QA05",
+      "name": "echte Storage-/Gameplay-Tests",
+      "weight": 5,
+      "original": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "gap": "Physischer Upstash-/Blob-Test, tatsächliches Spiel und die durchgängige reale E2E-Verkettung sind offen.",
+      "current": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "technical": "Echte lokale Redis-Tests vorhanden.",
+      "external": "Isolierter Upstash-/Blob-Lauf, tatsächliches Spiel, vollständige E2E."
+    },
+    {
+      "id": "FUT01",
+      "name": "Spielklassen",
+      "weight": 3,
+      "original": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "gap": "Reale inhaltliche Geltung und künftige Klassen separat mit aktuellen Quellen prüfen.",
+      "current": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        null,
+        null
+      ],
+      "technical": "Klassenabdeckung voll bewertet.",
+      "external": "Aktuelle Inhaltsgeltung bei neuem Build prüfen."
+    },
+    {
+      "id": "FUT02",
+      "name": "versionsgebundene Regeln",
+      "weight": 3,
+      "original": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "gap": "Vollständig gelebter Vertragswechsel über alle Produktkombinationen und reale Regrants fehlen.",
+      "current": [
+        15,
+        15,
+        15,
+        10,
+        10
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Versions-/Vertragsakte vorhanden; zusätzliche Upgrade-Kombinationen technisch testbar.",
+      "external": "Tatsächlich gelebte Vertragswechsel und Regrants."
+    },
+    {
+      "id": "FUT03",
+      "name": "Roster/Bridge",
+      "weight": 3,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Fester Relay-Verbund inklusive vier zugelassenen Charakteren soll erst mit kontrollierter Freigabe wachsen. Echte Registrierungsevidenz fehlt.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Wachstum nicht durch Freischalten fremder Charaktere erzwingen.",
+      "external": "Reale Registrierung und kontrollierte Rosterfreigabe."
+    },
+    {
+      "id": "FUT04",
+      "name": "Code-/Datenwachstum",
+      "weight": 3,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Alte Scraper, große Ansichten, Aufbau Quarantäne und Datenvolumen bei vielen Builds sind noch nicht vollständig vermessen.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "technical": "Skalierte synthetische Quarantäne-/Cache- und DOM-Budgets sinnvoll.",
+      "external": "Reale Datenvolumina, reale Providerkontingente."
+    },
+    {
+      "id": "FUT05",
+      "name": "Übergabe",
+      "weight": 3,
+      "original": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "gap": "Produktbezogene Freigaben, Verantwortliche mit Rollenzuordnung und unabhängige Betriebsnachweise fehlen am Prüfcommit.",
+      "current": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "target": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "technical": "Einheitliche Abnahmeakte mit 37 Prüffällen umgesetzt.",
+      "external": "Tatsächliche Rollenzuordnung, Übergabe und unabhängige Freigabe."
+    }
+  ]
+}

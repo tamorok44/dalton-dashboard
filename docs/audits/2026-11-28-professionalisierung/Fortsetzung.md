@@ -16,3 +16,8 @@ Geprüfter Produktstand `1202ef87a5647ad0ee3eb2a538b49de6161c2a24`, Zweig `audit
 | Qualitätsmatrix | 55 Kriterien mit unveränderten Gewichten und getrennten Produktwertungen. | Nur betroffene Kriterien bei neuen konkreten Belegen bewerten. Den Generator mit `node docs/audits/2026-11-28-professionalisierung/qualitaetsmatrix.mjs --check` prüfen. |
 
 Für einen Modellwechsel oder eine neue Sitzung zuerst `git status --short --branch`, `git log -8 --oneline` und den PR-Head prüfen. Den [technischen Abnahmestand](Technischer-Abnahmestand.md) mit seinem Belegregister lesen. Für eine Korrektur zunächst die betroffenen Regressionen ausführen. Die Gesamtsuite und Release-Builds am nächsten Kandidatenmeilenstein bündeln. Externe Voraussetzungen und Zuständigkeiten stehen im Bericht und im [Cutover-Verfahren](platform/Cutover.md).
+
+
+## Autonome Fortsetzung nach c63b1a9
+
+[55-Kriterien-Grenzanalyse und vier Teilmatrizen](Autonomiepotenzial-2026-11-30.md) · [Maschinenlesbare Bewertungsgrundlage](Autonomiepotenzial-2026-11-30.json) · [Offline-Abnahmeakte](Abnahmepaket.md). Der technische Kandidat und seine CI-Nachweise sind dort verankert; die historischen Matrizen bleiben nachvollziehbar. Kein Produktionsfreigabebeschluss.
