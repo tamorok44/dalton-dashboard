@@ -27,6 +27,8 @@ $previous = Join-Path $targetDir (".bridge-previous-" + $owner + ".exe")
 $configFile = Join-Path $targetDir "config.json"
 $journal = Join-Path $targetDir "pending-enrollment.json"
 $preservePrevious = $false
+$watchdogSource = Join-Path $PSScriptRoot "watch-windows.ps1"
+$watchdogTarget = Join-Path $targetDir "watch-windows.ps1"
 function Get-ConfigDigest {
   if (Test-Path -LiteralPath $configFile) { (Get-FileHash -LiteralPath $configFile -Algorithm SHA256).Hash }
 }
@@ -72,16 +74,14 @@ try {
     Remove-Item Env:DALTON_BRIDGE_KEEP_ENROLLMENT -ErrorAction SilentlyContinue
     Remove-Item Env:DALTON_BRIDGE_INSTALL_LOCK -ErrorAction SilentlyContinue
   }
+  # Register before completing the journal; the task is fenced by this
+  # installation lock and skips unconfirmed enrollment.
+  Copy-Item -LiteralPath $watchdogSource -Destination $watchdogTarget -Force
+  & $watchdogTarget -TargetDir $targetDir -Mode Register
   $startup = [Environment]::GetFolderPath("Startup")
   $linkPath = Join-Path $startup "Dalton Dashboard Bridge.lnk"
+  if (Test-Path -LiteralPath $linkPath) { Remove-Item -LiteralPath $linkPath -Force }
   $shell = New-Object -ComObject WScript.Shell
-  $link = $shell.CreateShortcut($linkPath)
-  $link.TargetPath = $target
-  $link.Arguments = "--watch"
-  $link.WorkingDirectory = $targetDir
-  $link.WindowStyle = 7
-  $link.Description = "Dalton Dashboard Bridge"
-  $link.Save()
 
   $programs = [Environment]::GetFolderPath("Programs")
   if (Test-Path $uninstallTarget) {

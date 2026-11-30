@@ -9,6 +9,8 @@ on:
       - "scripts/fixtures/relay-runtime.lua"
       - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
       - "scripts/fixtures/windows-bridge-process.ps1"
+      - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/macos-launchagent-native.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -38,6 +40,8 @@ on:
       - "scripts/fixtures/relay-runtime.lua"
       - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
       - "scripts/fixtures/windows-bridge-process.ps1"
+      - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/macos-launchagent-native.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -206,19 +210,21 @@ jobs:
           bun build scripts/dalton-sync-client.mjs --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --windows-hide-console --target=bun-windows-x64 --outfile dist/bridge-windows/DaltonDashboardBridge.exe
           if ($LASTEXITCODE -ne 0) { throw "Windows-Kompilierung fehlgeschlagen" }
           Copy-Item bridge/install-windows.ps1 dist/bridge-windows/
+          Copy-Item bridge/watch-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Installieren.cmd dist/bridge-windows/
           Copy-Item bridge/uninstall-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Deinstallieren.cmd dist/bridge-windows/
           Copy-Item bridge/create-enroll-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Einrichtungscode-erstellen.cmd dist/bridge-windows/
 
-          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1")) {
+          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1", "watch-windows.ps1")) {
             $parseTokens = $null
             $parseErrors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile(
               (Resolve-Path "dist/bridge-windows/$script").Path, [ref]$parseTokens, [ref]$parseErrors)
             if ($parseErrors.Count -gt 0) { throw "PowerShell-Syntaxfehler in $script" }
           }
+          & scripts/fixtures/windows-watchdog-native.ps1
           $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
           $help = Start-Process -FilePath $compiled -ArgumentList '--help' -Wait -PassThru
           if ($help.ExitCode -ne 0) { throw "Bridge --help fehlgeschlagen" }
@@ -269,6 +275,7 @@ jobs:
           Copy-Item dist/bridge-windows/Installieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/Deinstallieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/install-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/watch-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/uninstall-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item bridge/README-Spieler-Windows.txt "dist/bridge-player-windows/Dalton Dashboard Bridge/README - ZUERST LESEN.txt"
           Copy-Item bridge-branding.svg "dist/bridge-player-windows/Dalton Dashboard Bridge/Dalton Dashboard Bridge.svg"
@@ -359,6 +366,7 @@ jobs:
           trap 'rm -rf "$fixture_home"' EXIT
           env -i HOME="$fixture_home" PATH="$PATH" DALTON_WOW_ROOT="$fixture_home" "$runnable" --dry-run --file scripts/fixtures/bridge-savedvariables.lua
           node scripts/fixtures/macos-bridge-startup.mjs "$runnable"
+          node scripts/fixtures/macos-launchagent-native.mjs "$runnable"
           grep -q -- "--revoke-device" scripts/dalton-sync-client.mjs
           grep -q "Gerätezugang" bridge/Deinstallieren.command
           grep -q "Gerätezugang" bridge/uninstall-windows.ps1

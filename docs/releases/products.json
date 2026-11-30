@@ -14,19 +14,33 @@
     "dashboard-frontend": {
       "version": "0.1.0-beta.2",
       "tagPrefix": "dashboard-frontend/v",
-      "contracts": ["publicData"],
+      "contracts": [
+        "publicData"
+      ],
       "deployment": "DaltonDashboard-Frontend"
     },
     "dashboard-backend": {
       "version": "0.1.0-beta.2",
       "tagPrefix": "dashboard-backend/v",
-      "contracts": ["publicData", "characterStorage", "deviceApi", "deviceRecord", "syncPayload"],
+      "contracts": [
+        "publicData",
+        "characterStorage",
+        "deviceApi",
+        "deviceRecord",
+        "syncPayload"
+      ],
       "deployment": "DaltonDashboard-Backend"
     },
     "bridge-windows": {
-      "version": "0.1.0-beta.4",
+      "version": "0.1.0-beta.5",
       "tagPrefix": "bridge-windows/v",
-      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
+      "contracts": [
+        "bridgeCore",
+        "savedVariables",
+        "syncPayload",
+        "deviceApi",
+        "deviceRecord"
+      ],
       "packages": {
         "operator": "DaltonDashboardBridge-Windows",
         "player": "DaltonDashboardBridge-Spieler-Windows"
@@ -35,7 +49,13 @@
     "bridge-macos": {
       "version": "0.1.0-beta.4",
       "tagPrefix": "bridge-macos/v",
-      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
+      "contracts": [
+        "bridgeCore",
+        "savedVariables",
+        "syncPayload",
+        "deviceApi",
+        "deviceRecord"
+      ],
       "packages": {
         "operator": "DaltonDashboardBridge-macOS",
         "player": "DaltonDashboardBridge-Spieler-macOS"
@@ -46,22 +66,38 @@
     "addon": {
       "version": "0.1.0-beta.3",
       "tagPrefix": "addon/v",
-      "contracts": ["savedVariables", "relay"],
-      "packages": {"curseforge": "DaltonDashboard"}
+      "contracts": [
+        "savedVariables",
+        "relay"
+      ],
+      "packages": {
+        "curseforge": "DaltonDashboard"
+      }
     }
   },
   "deployments": {
     "dashboard": {
       "version": "0.1.0-beta.2",
       "deployment": "DaltonDashboard-Web",
-      "products": ["dashboard-frontend", "dashboard-backend"]
+      "products": [
+        "dashboard-frontend",
+        "dashboard-backend"
+      ]
     }
   },
   "tools": {
     "sync-companion": {
       "versionFrom": "bridgeCore",
-      "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
-      "packages": {"node": "DaltonDashboardSyncCompanion"}
+      "contracts": [
+        "bridgeCore",
+        "savedVariables",
+        "syncPayload",
+        "deviceApi",
+        "deviceRecord"
+      ],
+      "packages": {
+        "node": "DaltonDashboardSyncCompanion"
+      }
     }
   }
 }

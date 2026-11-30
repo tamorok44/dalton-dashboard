@@ -31,6 +31,8 @@ try {
     throw "Bridge-Datei fehlt. Die Kopplung bleibt bis zum bestätigten Widerruf erhalten."
   }
 
+  $watchdog = Join-Path $targetDir "watch-windows.ps1"
+  if (Test-Path -LiteralPath $watchdog) { & $watchdog -TargetDir $targetDir -Mode Unregister }
   foreach ($link in @($startupLink, $uninstallLink, $enrollLink)) {
     if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link -Force }
   }
