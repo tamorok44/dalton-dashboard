@@ -1,0 +1,188 @@
+{
+  "scope": "actual CI archive bytes, extracted from successful job logs",
+  "runId": 46465128318,
+  "jobId": 142011615441,
+  "artifacts": [
+    {
+      "artifactId": 15364598877,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "1d69dee42c5f44f27f26504c32997befc840aff8407790488582c25d0b37dc2d",
+      "outerBytes": 54458033,
+      "proofs": [
+        {
+          "product": "bridge-windows",
+          "variant": "player",
+          "version": "0.1.0-beta.7",
+          "evidenceSha256": "68fab618dc02c580c6b4ab45e70abece6fb5ae01440a874a55214562a839cf4c",
+          "innerSha256": "ff1fac065848afa06c2b7a287940fae2b87aee7dcf2eb8fcf8a3f26705cc1b68",
+          "innerBytes": 54457085
+        }
+      ]
+    },
+    {
+      "artifactId": 15365413612,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "b2bad04dd0b8456e54f3f4421700db10a0bc751e392f380e6a970c56dc9c3beb",
+      "outerBytes": 54456065,
+      "proofs": [
+        {
+          "product": "bridge-windows",
+          "variant": "operator",
+          "version": "0.1.0-beta.7",
+          "evidenceSha256": "447ec7911f6fc51d475c87c873ee1d3700a89776fce6665e6614b243751e8e77",
+          "innerSha256": "2d183c331c02651c9f36eb384c83834cfc65d4659f485d6a25a737564705364a",
+          "innerBytes": 54455155
+        }
+      ]
+    },
+    {
+      "artifactId": 15365419241,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "a4aabe680103b5c2cb2ad32aabd1eda0ffd241c2289d034f422cfebd9302f143",
+      "outerBytes": 83846865,
+      "proofs": [
+        {
+          "product": "bridge-macos",
+          "variant": "player",
+          "version": "0.1.0-beta.6",
+          "evidenceSha256": "3b5f9f8e1bc2d57e83ca98cb14b918aa698785a9eb89cb6f5eefa0f086acda58",
+          "innerSha256": "860e939dcc9953bf0438a61853a773d7e55e4fd098101b931db44cfd0456955f",
+          "innerBytes": 83845929
+        }
+      ]
+    },
+    {
+      "artifactId": 15364969394,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "ae0c3d36e66c93ac3a7904226bdb93ad4f45ef2c86e11df7448d8050e438a3df",
+      "outerBytes": 83844853,
+      "proofs": [
+        {
+          "product": "bridge-macos",
+          "variant": "operator",
+          "version": "0.1.0-beta.6",
+          "evidenceSha256": "f38083ece8ed353cc1410aa6550b04807a93ccbcd515623aaf85a24313238447",
+          "innerSha256": "2883fb7c9d2129b1c508de54be59de274c3e003d4d3bb4e05cc3fe5912db29fb",
+          "innerBytes": 83843955
+        }
+      ]
+    },
+    {
+      "artifactId": 15363743642,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "4a86348f9fc352f465d5f5939048d5bb1fd4a3151ad3c5ed9e832f7f2c443ef1",
+      "outerBytes": 29795,
+      "proofs": [
+        {
+          "product": "addon",
+          "variant": "curseforge",
+          "version": "0.1.0-beta.3",
+          "evidenceSha256": "89a49793fabb7868932456b373c78a7e5769f8a8e5bf46e929dc33d2840c9129",
+          "innerSha256": "bcdde2be754f58c8c0dc32b04473d07c63264469a7672f6edacdc74a315553de",
+          "innerBytes": 29048
+        }
+      ]
+    },
+    {
+      "artifactId": 15363953445,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "6aec3d595c7cbe55ae9c6809f591380ed50f98e32bd347fc598911e5aaee40c9",
+      "outerBytes": 30470,
+      "proofs": [
+        {
+          "product": "sync-companion",
+          "variant": "node",
+          "version": "0.1.0-beta.5",
+          "evidenceSha256": "aca1abe54e93532f08ac6f515b6cf2f9de5f1cb812011e9673f4e5a3216cf4dd",
+          "innerSha256": "6ece33bbc00414edcad8330519140b3fc378d87f0bee6ef38370e31eb2af874b",
+          "innerBytes": 29572
+        }
+      ]
+    },
+    {
+      "artifactId": 15365042977,
+      "commit": "a78cae924d07e4022f334806a92e35b1f20e97ce",
+      "outerSha256": "d0c42e896d6471620eb3daa0467daded228cdcbce1715f29f69c072d28142b28",
+      "outerBytes": 1294,
+      "proofs": [
+        {
+          "product": "dashboard-frontend",
+          "variant": "deployment",
+          "version": "0.1.0-beta.5",
+          "evidenceSha256": "d5740ca522d52016f9aa7906b067469120521d4e9c2e072cf518329cb9c38b7f"
+        },
+        {
+          "product": "dashboard-backend",
+          "variant": "deployment",
+          "version": "0.1.0-beta.2",
+          "evidenceSha256": "37f250bfa21b1cabb8ed8a099edc9d7c52c3ce24ae9cab9599e0a5a931196a8e"
+        },
+        {
+          "product": "dashboard",
+          "variant": "deployment",
+          "version": "0.1.0-beta.5",
+          "evidenceSha256": "7d57d2b8f3701da81f53db2a63ebecb7e4f1bad5099b54485ecc8e12d8a40200"
+        }
+      ]
+    },
+    {
+      "artifactId": 15353206821,
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "outerSha256": "cdece3ef8b1699a85b83a6b79e42a1df6a522be48aa0e03be164019b3b68332a",
+      "outerBytes": 54456504,
+      "proofs": [
+        {
+          "product": "bridge-windows",
+          "variant": "player",
+          "version": "0.1.0-beta.5",
+          "evidenceSha256": "30c2ead78bb829e54a9d176efffbdc3326339b150c7337502d1d1528a35525d6",
+          "innerSha256": "2060c57870c35943e9c928cac4fcd20e444f59015c0f745cf1493ef16e58e74b",
+          "innerBytes": 54455556
+        }
+      ]
+    },
+    {
+      "artifactId": 15353485660,
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "outerSha256": "723b4cf1e105680b2756483d6127884c84b9fb74b7759055f58abe969424b35b",
+      "outerBytes": 83845610,
+      "proofs": [
+        {
+          "product": "bridge-macos",
+          "variant": "player",
+          "version": "0.1.0-beta.4",
+          "evidenceSha256": "c2864357ddf209f8ad55111750a48755ea8e04169c6af8913562e715008eb303",
+          "innerSha256": "4d37e0cd80e1d22336649dcc4a80a116fe303a891cfb47447a152fe020b8b105",
+          "innerBytes": 83844674
+        }
+      ]
+    },
+    {
+      "artifactId": 15352967435,
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "outerSha256": "8015e2423a625490c7eac2103873d400244496d0429005186921fb89030fd170",
+      "outerBytes": 1296,
+      "proofs": [
+        {
+          "product": "dashboard-frontend",
+          "variant": "deployment",
+          "version": "0.1.0-beta.4",
+          "evidenceSha256": "8a6f5ea318f5510a2e253192cda038e660fc6c97bbf6c16c812193db41fe9454"
+        },
+        {
+          "product": "dashboard-backend",
+          "variant": "deployment",
+          "version": "0.1.0-beta.2",
+          "evidenceSha256": "db9ebecf4442bd2401f04260f69728c0b31ced26ba36510732fc285b647d3563"
+        },
+        {
+          "product": "dashboard",
+          "variant": "deployment",
+          "version": "0.1.0-beta.4",
+          "evidenceSha256": "7f5d463ab016697de89b298643f2bba134f0862221043b90503b2d4626cfa9e1"
+        }
+      ]
+    }
+  ],
+  "releaseAuthorized": false
+}
