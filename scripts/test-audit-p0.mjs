@@ -72,7 +72,7 @@ assert.deepEqual(await recoverDailySnapshot(day,{getImpl,expectedRoster:testRost
 assert.equal(meta.url,new URL(blob.url).href,'new archive references use canonical DNS spelling');
 assert.equal(verifyBlob({...meta,url:blob.url},meta.pathname),meta.url);
 for(const invalid of [
-  meta.url.replace('store-fixture','store-fixture:443'),
+  meta.url.replace('.com/','.com:443/'),
   meta.url.replace('https://','https://synthetic@'),
   meta.url+'?x=1',meta.url+'#fragment',
   meta.url.replace('https://','http://'),
