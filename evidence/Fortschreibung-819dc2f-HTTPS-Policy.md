@@ -12,3 +12,7 @@ Kandidat 819dc2fa103f7cae12983f80ee4df5e3d16856f5, PR #116 Draft. Keine Änderun
 ## Restarbeiten / Freigabesperre
 
 Physische vollständige Inventur, exakte Daten-/Typ-/TTL- und Archivreferenzprüfung, separate Blob-Zielinstanz, reviewed policy für quarantänisierte Kataloge, attestierter Freeze/Cutover und zweite Rolle, vollständige RTO/RPO. Reale geschützte Bridge-HTTPS-Strecke und mobile Upgradephase erst nach Kostenprüfung, aktuelle mobile Vorgängerversion bleibt erhalten. Exakte Paketnachweise für 819dc2f aktualisieren, physische Intel/ARM/Windows/Handy-/Spiel- und Assistenztests. Kein weiterer kostenpflichtiger Build in diesem Durchlauf: Abrechnungszeitraum endet weiterhin 30.11. 08:00 UTC, Schlusskosten nicht belegt. Keine neue Punktbewertung, kein Merge/Release.
+
+## Nachtrag: Mac-Ersatzlauf vollständig abgeschlossen
+
+Run 46482610669 erfolgreich, beide Jobs grün. Job 142073656019: beide macOS-Architekturen kompiliert, Intel nativ ausgeführt; LaunchAgent-Neustart PID 4426 → 4676; Ressourcenprüfung 190,668 s, native CPU 0,24 s, final 24.608.768 RSS-Bytes. Artefakt 15409475992 Operator, 15408697156 Spielerpaket, beide beta.6. Original-PR-Läufe bleiben historisch rot; fehlende ausgeführte Prüfbereiche sind durch separaten Ersatzlauf am exakten 819dc2f abgedeckt. Keine ARM-Ausführung und keine physische Spielerabnahme.
