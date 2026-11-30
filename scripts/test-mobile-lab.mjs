@@ -38,7 +38,14 @@ try{
  const ctx=await browser.newContext({...pw.devices['Pixel 7'],serviceWorkers:'allow'});
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():(outside++,r.abort()));
  const page=await ctx.newPage();
- const waitCache=async current=>page.waitForFunction(async name=>Boolean(navigator.serviceWorker.controller)&&(await caches.keys()).includes(name),current.cache);
+ const waitCache=async current=>page.waitForFunction(async ({cache,assets})=>{
+   const registration=await navigator.serviceWorker.getRegistration();
+   const controller=navigator.serviceWorker.controller;
+   const keys=await caches.keys();
+   if(!controller||controller.state!=='activated'||!registration?.active||registration.installing||!keys.includes(cache))return false;
+   const paths=(await (await caches.open(cache)).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search).sort();
+   return JSON.stringify(paths)===JSON.stringify([...assets].sort())&&keys.filter(x=>x.startsWith('daltons-audit-')).join(',')===cache;
+ },{cache:current.cache,assets:current.assets});
  await page.goto(origin);await waitCache(active);
  const initial=await page.evaluate(()=>fetch('/api/characters').then(r=>r.json()));
  assert.equal(initial.data.characters.length,9);assert.ok(initial.data.characters.every(c=>c.slug.startsWith('qa-class-')));
