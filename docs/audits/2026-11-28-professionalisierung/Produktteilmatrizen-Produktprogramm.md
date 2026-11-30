@@ -1,7 +1,7 @@
 <!-- Generiert aus Qualitaetsmatrix.json durch qualitaetsmatrix.mjs. -->
 # Teilmatrizen der vier Dalton-Produkte
 
-Prüfstand `381049f7eb189bddf5057a8d085bde32b1232889`. Ziel je Produkt 95 Punkte. Die Produkte übernehmen die fünf Originalkriterien pro Bereich, soweit der Produktumfang betroffen ist. „N/A“ bedeutet begründet fachlich nicht anwendbar und entfernt nur für dieses Produkt den zugehörigen Gewichtungsanteil aus dem Nenner. Ein anwendbares Kriterium mit 0 Punkten bleibt im Nenner. In der [Gesamtmatrix](Qualitaetsmatrix-Produktprogramm.md) zählt jede Schnittstelle einmal.
+Prüfstand `1202ef87a5647ad0ee3eb2a538b49de6161c2a24`. Ziel je Produkt 95 Punkte. Die Produkte übernehmen die fünf Originalkriterien pro Bereich, soweit der Produktumfang betroffen ist. „N/A“ bedeutet begründet fachlich nicht anwendbar und entfernt nur für dieses Produkt den zugehörigen Gewichtungsanteil aus dem Nenner. Ein anwendbares Kriterium mit 0 Punkten bleibt im Nenner. In der [Gesamtmatrix](Qualitaetsmatrix-Produktprogramm.md) zählt jede Schnittstelle einmal.
 
 Die Produktwertung ist die Summe aus Ist-Punkten mal Bereichsgewicht geteilt durch die Summe aus Soll-Punkten mal Bereichsgewicht der anwendbaren Kriterien, multipliziert mit 100. Ein Tabellenbeitrag ist der so normalisierte Anteil eines einzelnen Kriteriums. Zur Addition verwendet der Rechner ungerundete Anteile.
 
@@ -9,14 +9,14 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 
 | Produkt | Anwendbar / 55 | Original rechnerisch / 100 | Bewertung 381049f / 100 | Bewertung Kandidat / 100 | Abstand zum Ziel |
 | --- | --- | --- | --- | --- | --- |
-| Dashboard-Frontend und PWA | 46 | 64,71 | 76,53 | 76,53 | 18,47 |
-| Dashboard-Backend und Dateninfrastruktur | 47 | 57,57 | 70,67 | 70,67 | 24,33 |
-| Windows Bridge | 47 | 56,66 | 62,67 | 62,67 | 32,33 |
-| macOS Bridge | 47 | 56,66 | 63,14 | 63,14 | 31,86 |
+| Dashboard-Frontend und PWA | 46 | 64,71 | 76,53 | 77,05 | 17,95 |
+| Dashboard-Backend und Dateninfrastruktur | 47 | 57,57 | 70,67 | 72,27 | 22,73 |
+| Windows Bridge | 47 | 56,66 | 62,67 | 63,08 | 31,92 |
+| macOS Bridge | 47 | 56,66 | 63,14 | 63,54 | 31,46 |
 
-**Gemeinsame Schnittstelle.** Das WoW-Forever-Add-on behält seine eigene Nachweissicht mit 62,67 von 100 Punkten. Lua-Erfassung, SavedVariables, Relay, die Übermittlung durch die Bridge und die fachliche Wirkung in der Anzeige werden im Gesamtverband geprüft. Der Schnittstellenwert fließt ausschließlich über die einschlägigen Kriterien in die Gesamtwertung ein. [Nachweise zur Schnittstelle](Qualitaetsmatrix-Produktprogramm.md#belegregister)
+**Gemeinsame Schnittstelle.** Das WoW-Forever-Add-on behält seine eigene Nachweissicht mit 63,06 von 100 Punkten. Lua-Erfassung, SavedVariables, Relay, die Übermittlung durch die Bridge und die fachliche Wirkung in der Anzeige werden im Gesamtverband geprüft. Der Schnittstellenwert fließt ausschließlich über die einschlägigen Kriterien in die Gesamtwertung ein. [Nachweise zur Schnittstelle](Qualitaetsmatrix-Produktprogramm.md#belegregister)
 
-## Dashboard-Frontend und PWA · 76,53 / 100
+## Dashboard-Frontend und PWA · 77,05 / 100
 
 | ID | Originalkriterium | Gewicht im Original | Ist / 20 | Produktbeitrag | Anwendung und Evidenzgrenze | Nachweis |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | ARC05 | Betriebsverträge | 2,00 % | 15 | 1,92 | Browser-Kompatibilität, Cache-/Updatevertrag und Übergabe. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | CODE01 | Syntax | 1,60 % | 20 | 2,05 | Syntax der Webmodule und des Workers. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | CODE02 | Lesbarkeit/Wiederverwendung | 1,60 % | 15 | 1,53 | Wiederverwendung von UI-, Zustands- und Fachmodulen. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) |
-| CODE03 | Fehlerpfade | 1,60 % | 10 | 1,02 | Status, Netzwerkfehler und Anzeigefallbacks. Die 381049f-Bewertung umfasst auch die sichtbare Folge eines inkonsistenten Teilrestores. Lade-, Fehler- und Offlinezustände besitzen Browserbelege. Ein konsistent dargestellter Teilrestore ist offen. | [BRW](Qualitaetsmatrix-Produktprogramm.md#beleg-brw) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| CODE03 | Fehlerpfade | 1,60 % | 15 | 1,53 | Unbestätigte oder fehlende Add-on-Daten erscheinen als verständlicher Wartezustand. Der Profilleser weist widersprüchliche Zustände nach Teilrestore zurück und stellt den konsistenten Stand nach Wiederanlauf wieder dar. Physische PWA-Gegenprobe offen. | [A2WEB](Qualitaetsmatrix-Produktprogramm.md#beleg-a2web) · [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | CODE04 | Konkurrenz/Monotonie | 1,60 % | 15 | 1,53 | Konkurrierende Browserabrufe, veraltete Antworten und Reihenfolge sichtbarer Daten. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [DEV](Qualitaetsmatrix-Produktprogramm.md#beleg-dev) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) |
 | CODE05 | Eingabeverträge | 1,60 % | 15 | 1,53 | Öffentliche Eingaben, View-Verträge und Abweisung ungültiger Antworten. | [D121](Qualitaetsmatrix-Produktprogramm.md#beleg-d121) · [V121](Qualitaetsmatrix-Produktprogramm.md#beleg-v121) |
 | DB01 | Modell | 2,60 % | N/A | N/A | Browser verwendet öffentliche Projektionen. Das persistente Modell wird beim Backend bewertet. |  |
@@ -76,7 +76,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | FUT04 | Code-/Datenwachstum | 0,60 % | 15 | 0,58 | Wachstum der Webmodule und großer Ansichten. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) |
 | FUT05 | Übergabe | 0,60 % | 15 | 0,58 | Übergabe von Bedien-, CI-, PWA- und Freigabekonzept. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) · [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) |
 
-## Dashboard-Backend und Dateninfrastruktur · 70,67 / 100
+## Dashboard-Backend und Dateninfrastruktur · 72,27 / 100
 
 | ID | Originalkriterium | Gewicht im Original | Ist / 20 | Produktbeitrag | Anwendung und Evidenzgrenze | Nachweis |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -87,13 +87,13 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | ARC05 | Betriebsverträge | 2,00 % | 15 | 1,71 | Stilllegung, Restore, Rückfall, Gerätevertrag und verantwortete Providergrenzen. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | CODE01 | Syntax | 1,60 % | 20 | 1,82 | Syntax der Servermodule, Datenprozesse und Werkzeuge. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | CODE02 | Lesbarkeit/Wiederverwendung | 1,60 % | 15 | 1,37 | Wiederverwendung von Speicherdiensten, Parse- und Validierungslogik. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) |
-| CODE03 | Fehlerpfade | 1,60 % | 10 | 0,91 | Wiederanlauf, Providerfehler und Restore-Gates einschließlich der bestätigten P1. | [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| CODE03 | Fehlerpfade | 1,60 % | 15 | 1,37 | Unabhängige Redis-Läufe belegen verweigerten Tageserfolg bei fehlenden oder veränderten Objektbytes, verweigerten Teilrestore und Schutz vor parallelem Rosterwechsel. Tatsächliche Providerfehler bleiben separat abzunehmen. | [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | CODE04 | Konkurrenz/Monotonie | 1,60 % | 15 | 1,37 | CAS, Sperren, monotone Versionen und konkurrierende Schreibvorgänge. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [DEV](Qualitaetsmatrix-Produktprogramm.md#beleg-dev) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) |
 | CODE05 | Eingabeverträge | 1,60 % | 15 | 1,37 | API-, SavedVariables-, Datei- und Redis-Datenvalidierung. | [D121](Qualitaetsmatrix-Produktprogramm.md#beleg-d121) · [V121](Qualitaetsmatrix-Produktprogramm.md#beleg-v121) |
 | DB01 | Modell | 2,60 % | 15 | 2,22 | Persistentes Modell für Roster, Beobachtung, Archiv und Profilversion. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) |
-| DB02 | Transaktionen | 2,60 % | 15 | 2,22 | Atomare Schreiboperationen und zusammengehörige Nutzdaten und Versionsbelege. | [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) · [A381R](Qualitaetsmatrix-Produktprogramm.md#beleg-a381r) |
+| DB02 | Transaktionen | 2,60 % | 15 | 2,22 | Der atomare Tagesabschluss vergleicht die Rosterbytes und schreibt bei Konkurrenz weder Tagesindex noch Zeiger. Legacy und kompakte Versionen wurden mit echter lokaler Redis-Engine gelesen. Upstash-ACL- und Fristnachweise offen. | [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) · [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | DB03 | Cache/Kompression | 2,60 % | 15 | 2,22 | Servercache, kompakte Metadaten und begrenzte Katalogzugriffe. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [BRW](Qualitaetsmatrix-Produktprogramm.md#beleg-brw) |
-| DB04 | Live-/Restore-Beleg | 2,60 % | 0 | 0,00 | Tatsächlicher Restore einschließlich RPO/RTO, v1/v2 und Folgewriter. | [A381R](Qualitaetsmatrix-Produktprogramm.md#beleg-a381r) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| DB04 | Live-/Restore-Beleg | 2,60 % | 5 | 0,74 | Der nachgewiesene Teilrestore verwendet einen physischen lokalen RDB-Klon, eine lokal gesicherte Gzip-Datei und überwachte alte und aktuelle Leser. Reale Upstash-/Vercel-Wiederherstellung und Betriebszeiten sind offen. | [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | DB05 | Aufbewahrung/Datenschutz | 2,60 % | 10 | 1,48 | Private Archive, Aufbewahrung, Zugangsschutz und Bestandsinventur. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) · [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) |
 | SRC01 | Zuordnung | 1,60 % | 20 | 1,82 | Provenienz und Katalog-/Beobachtungszuordnung. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [TAL](Qualitaetsmatrix-Produktprogramm.md#beleg-tal) |
 | SRC02 | Übersetzungs-/Buildbelege | 1,60 % | 15 | 1,37 | Verifizierte Spiel-/Builddaten für Quellen und Regeln. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [TAL](Qualitaetsmatrix-Produktprogramm.md#beleg-tal) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) |
@@ -123,12 +123,12 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | OPS01 | Deployment-Identität | 1,40 % | 20 | 1,59 | Zuordnung von Projekt, Kandidat, Dienstrollen und Deployment. | [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | OPS02 | Cron-Stabilität | 1,40 % | 15 | 1,20 | Cron-Lauf, konkurrierende Ausführung und nachweisbarer Erfolg. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | OPS03 | CI/Beobachtbarkeit | 1,40 % | 15 | 1,20 | Server-CI, akzeptierte Syncs, Archivbelege und Alarmierung. | [A381I](Qualitaetsmatrix-Produktprogramm.md#beleg-a381i) · [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) |
-| OPS04 | Wiederherstellungspraxis | 1,40 % | 10 | 0,80 | Recovery, Writer-Grenzen, kontrollierter Restore und historischer Leser. | [A381R](Qualitaetsmatrix-Produktprogramm.md#beleg-a381r) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| OPS04 | Wiederherstellungspraxis | 1,40 % | 15 | 1,20 | Der lokale Lauf lädt RDB physisch zurück und überprüft Archivdateien. Bei falschen Profilgenerationen oder Tagesbelegen bleiben Profilzugriff, Schreibpfad oder Aktivierung je Fehlerzustand gesperrt. Nach erfolgreichem Abgleich stimmen die relevanten Generationen von Profil- und Versions-API sowie der Folgeschreibvorgang überein. Provider-RPO/RTO offen. | [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | OPS05 | reale Kontingente | 1,40 % | 5 | 0,40 | Nachgewiesene Kontingente für die drei Providerklassen. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | QA01 | Node-Matrix | 1,00 % | 20 | 1,14 | Node-Versionen der Servermodule und ihrer Test-Toolchain. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | QA02 | Module/Negativfälle | 1,00 % | 20 | 1,14 | Schnittstellen-, Speicher- und Zustandsnegativfälle. | [R121](Qualitaetsmatrix-Produktprogramm.md#beleg-r121) · [D121](Qualitaetsmatrix-Produktprogramm.md#beleg-d121) · [V121](Qualitaetsmatrix-Produktprogramm.md#beleg-v121) |
 | QA03 | Browsertests | 1,00 % | N/A | N/A | Der Browser prüft die UI. Datenpfade werden separat bewertet. |  |
-| QA04 | unabhängige Referenztests | 1,00 % | 20 | 1,14 | Unabhängige Datenintegritäts-, Altfall- und Fristregressionen. | [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| QA04 | unabhängige Referenztests | 1,00 % | 20 | 1,14 | Zwei unabhängige Redis-Läufe mit tatsächlicher lokaler Datenbank, historischem Leser, beschädigten Archivkopien und gegenläufigen Profilständen ergänzen die ursprüngliche Frist- und ACL-Prüfung. Reale Providerabnahme ist separat offen. | [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) · [A2DAT](Qualitaetsmatrix-Produktprogramm.md#beleg-a2dat) |
 | QA05 | echte Storage-/Gameplay-Tests | 1,00 % | 15 | 0,85 | Reale Speicheroperationen und Abnahme gegen Spiel-/Providerkette. | [DEV](Qualitaetsmatrix-Produktprogramm.md#beleg-dev) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) · [TAL](Qualitaetsmatrix-Produktprogramm.md#beleg-tal) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | FUT01 | Spielklassen | 0,60 % | 20 | 0,68 | Weitere Klassen in Quellen, Modellen und Voraussetzungen. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [TAL](Qualitaetsmatrix-Produktprogramm.md#beleg-tal) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) |
 | FUT02 | versionsgebundene Regeln | 0,60 % | 15 | 0,51 | Versionierte Fachregeln, Datenformate und API-Verträge. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [TAL](Qualitaetsmatrix-Produktprogramm.md#beleg-tal) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) |
@@ -136,7 +136,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | FUT04 | Code-/Datenwachstum | 0,60 % | 15 | 0,51 | Katalog-, Quarantäne- und Datenmengenwachstum. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) |
 | FUT05 | Übergabe | 0,60 % | 15 | 0,51 | Übergabe von Betriebsverträgen, Rollen, Restore und Freigabegates. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) · [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) |
 
-## Windows Bridge · 62,67 / 100
+## Windows Bridge · 63,08 / 100
 
 | ID | Originalkriterium | Gewicht im Original | Ist / 20 | Produktbeitrag | Anwendung und Evidenzgrenze | Nachweis |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | OPS01 | Deployment-Identität | 1,40 % | 15 | 1,22 | CI-Paket am Commit. Eigenständige Windows-Produkt-ID und physischer Downloadnachweis fehlen. | [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | OPS02 | Cron-Stabilität | 1,40 % | 10 | 0,81 | Der native geplante Task ist prüfbar definiert. Stabiler Task-Betrieb und Wiederanlauf auf einem Gerät fehlen. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | OPS03 | CI/Beobachtbarkeit | 1,40 % | 15 | 1,22 | Windows-Paketcheck und ausführbare Recovery-Befehle vorhanden. Native Diagnose und Alerts fehlen. | [A381I](Qualitaetsmatrix-Produktprogramm.md#beleg-a381i) · [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) |
-| OPS04 | Wiederherstellungspraxis | 1,40 % | 10 | 0,81 | CLI- und Dateifehler geprüft. Echter Task-Abbruch und Wiederherstellung auf Datenträger fehlen. | [A381R](Qualitaetsmatrix-Produktprogramm.md#beleg-a381r) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| OPS04 | Wiederherstellungspraxis | 1,40 % | 15 | 1,22 | Die gemeinsame Bridge besteht Wiederaufnahme nach Offlinezustand und verlorener Bestätigung. Ein nativer Windows-Runner bestätigt Verwaltungsbefehle, Sperren, abgelehnten Widerruf und Erhalt der Kopplungsakte beim Rückfall. Betrieb nach Neustart eines Endgeräts und Wiederherstellung aus Windows-Backup bleiben offen. | [A2BRIDGE](Qualitaetsmatrix-Produktprogramm.md#beleg-a2bridge) · [A2WIN](Qualitaetsmatrix-Produktprogramm.md#beleg-a2win) |
 | OPS05 | reale Kontingente | 1,40 % | 5 | 0,41 | Die Bridge beansprucht das gemeinsame Redis-/Functions-Kontingent. Eigene Messreihe fehlt. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | QA01 | Node-Matrix | 1,00 % | 20 | 1,16 | Die vollständige Suite am Commit besteht auf Node 22 und 26 mit je 173 Prüfungen. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | QA02 | Module/Negativfälle | 1,00 % | 15 | 0,87 | Kern- und Pakettests sind ausreichend breit, die native Recovery-Matrix bleibt separat. | [R121](Qualitaetsmatrix-Produktprogramm.md#beleg-r121) · [D121](Qualitaetsmatrix-Produktprogramm.md#beleg-d121) · [V121](Qualitaetsmatrix-Produktprogramm.md#beleg-v121) |
@@ -196,7 +196,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | FUT04 | Code-/Datenwachstum | 0,60 % | 15 | 0,52 | Gemeinsamer Kern verhindert Paketduplikation im Quellbaum. Native Installations- und Loggrößen nicht vollständig gemessen. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) |
 | FUT05 | Übergabe | 0,60 % | 15 | 0,52 | Spielerhilfe und CLI-Recovery dokumentiert. Native Übergabe und Paketfreigabe offen. | [SRC](Qualitaetsmatrix-Produktprogramm.md#beleg-src) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) · [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) |
 
-## macOS Bridge · 63,14 / 100
+## macOS Bridge · 63,54 / 100
 
 | ID | Originalkriterium | Gewicht im Original | Ist / 20 | Produktbeitrag | Anwendung und Evidenzgrenze | Nachweis |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -243,7 +243,7 @@ Die Spalte „Original rechnerisch“ wendet die festgelegte Produktabgrenzung a
 | OPS01 | Deployment-Identität | 1,40 % | 15 | 1,22 | CI-Paket am Commit. Eigenständige macOS-Produkt-ID und physischer Downloadnachweis fehlen. | [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | OPS02 | Cron-Stabilität | 1,40 % | 10 | 0,81 | Der native LaunchAgent ist prüfbar definiert. Stabiler Dienstbetrieb und Wiederanlauf auf einem Gerät fehlen. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [HIST](Qualitaetsmatrix-Produktprogramm.md#beleg-hist) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | OPS03 | CI/Beobachtbarkeit | 1,40 % | 15 | 1,22 | macOS-Paketcheck und ausführbare Recovery-Befehle vorhanden. Native Diagnose und Alerts fehlen. | [A381I](Qualitaetsmatrix-Produktprogramm.md#beleg-a381i) · [A381T](Qualitaetsmatrix-Produktprogramm.md#beleg-a381t) |
-| OPS04 | Wiederherstellungspraxis | 1,40 % | 10 | 0,81 | CLI- und Dateifehler plus simulierte Dienste geprüft. Echter LaunchAgent-Abbruch und Restore fehlen. | [A381R](Qualitaetsmatrix-Produktprogramm.md#beleg-a381r) · [A381F](Qualitaetsmatrix-Produktprogramm.md#beleg-a381f) |
+| OPS04 | Wiederherstellungspraxis | 1,40 % | 15 | 1,22 | Offline-Retry, verlorene Bestätigung, geänderte SavedVariables und spätes Relay erholen sich in beiden Node-Läufen der gemeinsamen Bridge. LaunchAgent und Wiederherstellung auf realem macOS bleiben separat zu prüfen. | [A2BRIDGE](Qualitaetsmatrix-Produktprogramm.md#beleg-a2bridge) |
 | OPS05 | reale Kontingente | 1,40 % | 5 | 0,41 | Die Bridge beansprucht das gemeinsame Redis-/Functions-Kontingent. Eigene Messreihe fehlt. | [ORIG](Qualitaetsmatrix-Produktprogramm.md#beleg-orig) · [META](Qualitaetsmatrix-Produktprogramm.md#beleg-meta) · [OPS](Qualitaetsmatrix-Produktprogramm.md#beleg-ops) |
 | QA01 | Node-Matrix | 1,00 % | 20 | 1,16 | Die vollständige Suite am Commit besteht auf Node 22 und 26 mit je 173 Prüfungen. | [CORE](Qualitaetsmatrix-Produktprogramm.md#beleg-core) · [PACK](Qualitaetsmatrix-Produktprogramm.md#beleg-pack) |
 | QA02 | Module/Negativfälle | 1,00 % | 15 | 0,87 | Kern- und Pakettests sind ausreichend breit, die native Recovery-Matrix bleibt separat. | [R121](Qualitaetsmatrix-Produktprogramm.md#beleg-r121) · [D121](Qualitaetsmatrix-Produktprogramm.md#beleg-d121) · [V121](Qualitaetsmatrix-Produktprogramm.md#beleg-v121) |

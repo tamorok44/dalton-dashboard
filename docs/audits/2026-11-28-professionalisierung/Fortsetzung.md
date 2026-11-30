@@ -1,0 +1,12 @@
+# Fortsetzungsstand für PR #116
+
+Geprüfter Produktstand `1202ef87a5647ad0ee3eb2a538b49de6161c2a24`, Zweig `audit-remediation/p0-20261126`. Der Arbeitszweig bleibt ein Entwurf und ist in `vercel.json` von automatischen Deployments ausgenommen. Keine Tests mit produktiven Daten oder Zugängen. Kein Merge nach `main` und keine Veröffentlichung. [PR #116](https://github.com/tamorok44/dalton-dashboard/pull/116)
+
+| Bereich | Wiederverwendbarer Nachweis | Wann erneut prüfen |
+| --- | --- | --- |
+| Datenhaltung und Restore | 15 unabhängige Gruppen je Redis-Version auf `2d5c4c5`, vier unverkürzte Fristgruppen je Version auf `a2fd249`. Der Diff bis `1202ef8` enthält keine Backend-Produktänderung. Die exakte Offline-CI ist grün. | Redis-Befehle, Sperren, Profil-/Gerätegeneration, Archivbelege oder Restore verändern. Provider-Abnahme bleibt bis zur attestierten Umgebung offen. |
+| Bridge und Add-on | Exakte Paket-CI für `1202ef8`, einschließlich nativer Windows-Probe für GUI-Exitcodes, Rollback, Wiederaufnahme und verweigerten Widerruf. Lua 5.1, Node und Paketnachweise stehen im Bericht. | Bei Änderungen an Wrappern zunächst nur den jeweiligen Plattformtest starten. Bei Änderungen am gemeinsamen Kern beide Plattformen und Relay einbeziehen. |
+| Frontend und PWA | Vier Browser-Jobs am exakten Kandidaten und unabhängiger Offline-Upgrade-Test für den unveränderten App-Shell-Stand. Der zusätzliche Linux-WebKit-Lauf wurde zunächst abgebrochen. Sein gezielter Wiederholungslauf ist über denselben Workflow erreichbar. | Zuerst den fehlenden Job prüfen. Bei erneutem reproduzierbarem Offline-Fehler den Worker und den Netzwerkabbruch des Testservers isoliert untersuchen. Bestehende Cache- und Offline-Assertions bleiben verbindlich. |
+| Qualitätsmatrix | 55 Kriterien mit unveränderten Gewichten und getrennten Produktwertungen. | Nur betroffene Kriterien bei neuen konkreten Belegen bewerten. Den Generator mit `node docs/audits/2026-11-28-professionalisierung/qualitaetsmatrix.mjs --check` prüfen. |
+
+Für einen Modellwechsel oder eine neue Sitzung zuerst `git status --short --branch`, `git log -8 --oneline` und den PR-Head prüfen. Den [technischen Abnahmestand](Technischer-Abnahmestand.md) mit seinem Belegregister lesen. Für eine Korrektur zunächst die betroffenen Regressionen ausführen. Die Gesamtsuite und Release-Builds am nächsten Kandidatenmeilenstein bündeln. Externe Voraussetzungen und Zuständigkeiten stehen im Bericht und im [Cutover-Verfahren](platform/Cutover.md).

@@ -1,0 +1,277 @@
+{
+  "previousCandidateCommit": "381049f7eb189bddf5057a8d085bde32b1232889",
+  "candidateCommit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+  "scoreAsOf": "2026-11-29",
+  "assessment": "Die lokalen Gegenproben bestätigen die Sanierung von Tagesabschluss und Wiederherstellung. Der Release-Kandidat enthält den bytegleichen Datenpfad. Der korrigierte Windows-Verwaltungs- und Rückfallpfad besteht zusätzlich die native GitHub-Gegenprobe. Reale Provider-, Geräte- und Spielabnahmen sowie die Produktionsfreigabe bleiben offen.",
+  "evidence": {
+    "A2DAT": {
+      "title": "Datenpfade und Zuordnung zum Release-Kandidaten",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Git-Quellvergleich. Unabhängige Läufe am technisch identischen Produktcode in 2d5c4c5 unter Node 22 mit Redis 7 und Node 26 mit Redis 8. Lokale Unix-Sockets und synthetische Archive",
+      "detail": "Je 15 Prüfgruppen am unabhängigen Prüfcommit 2d5c4c504c5ee804131b450dc259e275df15ba96. Im Release-Kandidaten sind API, Redis-Datenhaltung, Restore- und Archivprüfung bytegleich zu diesem Prüfstand. Fehlende oder abweichende Originalbytes, vorausliegende Profilgenerationen und Paralleländerungen verweigern den erfolgreichen Abschluss. Übereinstimmende RDB-, Archiv- und Inventurkopien erlauben historische Leser und einen monotonen Folgewriter. Redis ist lokal. Der Archivtransport ist simuliert.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/compare/2d5c4c504c5ee804131b450dc259e275df15ba96...1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/.github/workflows/offline-data-acceptance.yml",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/verify-restore-archives.mjs"
+      ],
+      "localLinks": [
+        {
+          "name": "Technischer Abnahmestand",
+          "path": "Technischer-Abnahmestand.md"
+        },
+        {
+          "name": "Unabhängiger Prüfcode",
+          "path": "tests/abschluss-proben-2d5c4c5.mjs"
+        },
+        {
+          "name": "Redis 7 / Node 22",
+          "path": "tests/abschluss-2d5c4c5-redis7.jsonl"
+        },
+        {
+          "name": "Redis 8 / Node 26",
+          "path": "tests/abschluss-2d5c4c5-redis8.jsonl"
+        }
+      ]
+    },
+    "A2WEB": {
+      "title": "Bestätigte Add-on-Projektion und sichtbare Fehlerzustände",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Lokale UI-Prüfung unter Node 22.23.5 und öffentlicher Profil-Handler unter Node 26.13.1 mit synthetischem HTTP-Transport. Erneut ausgeführt am exakten Kandidaten",
+      "detail": "UI- und Profiltests bestanden am Release-Kandidaten. Erste Add-on-Daten und noch ausstehende Beobachtungen bleiben bis zur Bestätigung sichtbar getrennt. Listen zeigen verständliche Hinweise bei fehlenden Zuordnungen. Die rekursive öffentliche Projektion entfernt private Prüfdaten. Die unabhängige Redis-Gegenprobe am identischen Produktcode bestätigt HTTP 503 beim widersprüchlichen Profilstand und HTTP 200 im passenden Altfall.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/test-ui.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/test-public-character-profile.mjs"
+      ]
+    },
+    "A2BRIDGE": {
+      "title": "Wiederaufnahme des gemeinsamen Bridge-Dateiwächters",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Wiederholung unter Node 22.23.5 und 26.13.1. Temporäre SavedVariables und simulierte HTTP-Bestätigungen. Erneut ausgeführt am exakten Kandidaten",
+      "detail": "Beide Läufe bestanden. Sie prüfen stabile Übertragungs-IDs nach Antwortverlust, gestaffelte Wiederholung nach Offlinezustand und Drosselung, Erhaltung des letzten gültigen Stands bei Dateiersatz, späteres Relay-Postfach, Shutdown und die lokale Dateigrößengrenze. Native Aufgabenplanung, LaunchAgent und physische Betriebssystem-Backups bleiben gesonderte Prüfungen.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/test-bridge-watch.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/dalton-sync-client.mjs"
+      ]
+    },
+    "A2LUA": {
+      "title": "Lua 5.1 und Relay-Wiederanlauf",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Lua 5.1.5 am Release-Kandidaten, simulierte WoW-API und Ereignisse. Erneut ausgeführt am exakten Kandidaten",
+      "detail": "Zehn Prüfgruppen bestanden. Erfasst sind SavedVariables-Initialisierung, Rückkehr zum früheren Inhalt nach verlorenem ACK, Reihenfolge und begrenzter Empfang, Uhrkorrekturen, Wiederanlauf aus Offlinezustand, dauerhafte Drosselung und die ausbleibende Planung für nicht registrierte Charaktere. Praxistests im Spiel bleiben offen.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/fixtures/relay-runtime.lua",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/addons/DaltonDashboard/Modules/Relay.lua"
+      ]
+    },
+    "A2NODE": {
+      "title": "Node-Matrix und Wiederholungen am Release-Kandidaten",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Node 22 und Node 26 in isolierter lokaler Prüfumgebung",
+      "detail": "Am exakten Release-Kandidaten bestanden je 179 von 179 Prüfungen unter Node 22.23.5 und 26.13.1 mit lokalem Redis 7 beziehungsweise Redis 8. Auch die GitHub-Node-Matrix bestand. Der vorherige a2fd249 bestand dieselbe lokale Prüfmatrix. Die Abdeckung physischer Geräte oder Anbieter folgt daraus nicht.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/run-test-suite.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/compare/a2fd249bc57cb9611166a31871fb947926253d23...1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/test-refresh-api.mjs",
+        "https://github.com/tamorok44/dalton-dashboard/actions/runs/46321114357"
+      ],
+      "localLinks": [
+        {
+          "name": "Technischer Abnahmestand",
+          "path": "Technischer-Abnahmestand.md"
+        }
+      ]
+    },
+    "A2VERS": {
+      "title": "Getrennte Produktversionen und reproduzierbarer ZIP-Vertrag",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "Versionierte Quellverträge, lokaler Python-ZIP-Test am Kandidaten. Erneut ausgeführt am exakten Kandidaten",
+      "detail": "Vier Produktversionen, Add-on-Schnittstelle und gemeinsame Dashboard-Deploymentrevision sind separat deklariert. Drei ZIP-Tests bestanden, darunter bytegleiche Erzeugung aus unterschiedlich vorbereiteten Dateibäumen und die Erhaltung ausführbarer Dateien. Die Prüfung ersetzt keine Signierungs-, Notarisierungs- oder Distributionsevidenz.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/docs/releases/products.json",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/test-release-archive.py"
+      ]
+    },
+    "A2WIN": {
+      "title": "Windows-Verwaltungsgrenzen auf nativem Runner bestätigt",
+      "commit": "1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+      "environment": "GitHub-Windows-Runner, natives Windows PowerShell 5.1 und GUI-Testprozess. Synthetische Kopplungsakte und kontrollierte Antwortverzögerung",
+      "detail": "Am exakten Kandidaten bestanden Prozesswartezeit, gehaltene Sperre, ablehnender Widerruf, Rückfall beim Binäraustausch mit bestehender Kopplungsakte und die Abweisung mehrdeutiger Ausgabe. Native CLI- und ZIP-Prüfungen bestanden. Gegenüber fef2839 wurde nur die Test-Zwischenablage korrigiert. Normales Endnutzerprofil, tatsächlicher Autostart und vollständiger Backup-Restore auf physischen Geräten bleiben separat nachzuweisen.",
+      "links": [
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/scripts/fixtures/windows-bridge-process.ps1",
+        "https://github.com/tamorok44/dalton-dashboard/blob/1202ef87a5647ad0ee3eb2a538b49de6161c2a24/.github/workflows/addon-ci.yml",
+        "https://github.com/tamorok44/dalton-dashboard/compare/bed744142edd1df94aa5ff4b4102d99f108a854b...1202ef87a5647ad0ee3eb2a538b49de6161c2a24",
+        "https://github.com/tamorok44/dalton-dashboard/actions/runs/46321114456",
+        "https://github.com/tamorok44/dalton-dashboard/compare/fef283905d889d077ff76c2a69ecbb9b6f32ff74...1202ef87a5647ad0ee3eb2a538b49de6161c2a24"
+      ],
+      "localLinks": [
+        {
+          "name": "Technischer Abnahmestand",
+          "path": "Technischer-Abnahmestand.md"
+        }
+      ]
+    }
+  },
+  "criteria": {
+    "ARC03": {
+      "points": 20,
+      "demonstrated": "Vier getrennte Produktversionen, Add-on-Schnittstelle und ein gemeinsamer Dashboard-Deploymentvertrag sind im Repository gebunden. Der reproduzierbare ZIP-Vertrag ist getestet.",
+      "gap": "Die produktiven Deployment-IDs und die Signierungsnachweise der tatsächlich verteilten Pakete gehören zur Freigabe.",
+      "evidence": [
+        "V121",
+        "A2VERS"
+      ]
+    },
+    "CODE03": {
+      "points": 15,
+      "demonstrated": "Beide A381-P1-Szenarien und die angrenzenden Fälle werden lokal abgewiesen. Beschädigte oder fehlende Profile und Archive erhalten keine falsche Erfolgsbestätigung. Bridge und Relay wiederholen begrenzt.",
+      "gap": "Fehlerzustände und Recovery auf echten Providern, nativen Diensten und im Spiel müssen separat bestätigt werden.",
+      "owner": "Betrieb / Entwicklung / Geräteabnahme",
+      "next": "Isolierte Provider-Negativfälle, native Bridge-Wiederaufnahme und Client-Relay nach kaltem Neustart protokollieren.",
+      "evidence": [
+        "A381F",
+        "A2DAT",
+        "A2WEB",
+        "A2BRIDGE",
+        "A2LUA"
+      ],
+      "products": {
+        "frontend": {
+          "points": 15,
+          "assessment": "Unbestätigte oder fehlende Add-on-Daten erscheinen als verständlicher Wartezustand. Der Profilleser weist widersprüchliche Zustände nach Teilrestore zurück und stellt den konsistenten Stand nach Wiederanlauf wieder dar. Physische PWA-Gegenprobe offen.",
+          "evidence": [
+            "A2WEB",
+            "A2DAT"
+          ]
+        },
+        "backend": {
+          "points": 15,
+          "assessment": "Unabhängige Redis-Läufe belegen verweigerten Tageserfolg bei fehlenden oder veränderten Objektbytes, verweigerten Teilrestore und Schutz vor parallelem Rosterwechsel. Tatsächliche Providerfehler bleiben separat abzunehmen.",
+          "evidence": [
+            "A2DAT"
+          ]
+        }
+      }
+    },
+    "DB02": {
+      "points": 15,
+      "demonstrated": "MSET/HSET-CAS und lokale Fristbelege sind historisch geprüft. Die neue Gegenprobe bestätigt, dass paralleler Rosterwechsel den Tagesabschluss atomar verweigert und Tagesindex sowie Zeiger unverändert bleiben.",
+      "gap": "Provideräquivalenz, tatsächliche Fristen und getrennte Rollen sind offen.",
+      "evidence": [
+        "A381T",
+        "A2DAT"
+      ],
+      "products": {
+        "backend": {
+          "points": 15,
+          "assessment": "Der atomare Tagesabschluss vergleicht die Rosterbytes und schreibt bei Konkurrenz weder Tagesindex noch Zeiger. Legacy und kompakte Versionen wurden mit echter lokaler Redis-Engine gelesen. Upstash-ACL- und Fristnachweise offen.",
+          "evidence": [
+            "A381T",
+            "A2DAT"
+          ]
+        }
+      }
+    },
+    "DB04": {
+      "points": 5,
+      "demonstrated": "Echter isolierter RDB-Restore erhält Typen, Bytes und absolute Abläufe. Die lokale Prüfung koppelt die Archivdatei und ihren Inhalt an Inventur und passende Profilgeneration. Historischer Leser und Folgewriter ergänzen die Probe.",
+      "gap": "Fünf Punkte für den lokalen Teilnachweis. Reales Providerbackup samt privatem Blob-Klon, Betriebsrollen, RPO und RTO bleibt offen.",
+      "owner": "Betrieb / Entwicklung",
+      "next": "Providerbackup und Blob-Objekte mit unabhängiger Inventur in getrennter Umgebung wiederherstellen. Historische und aktuelle Leser sowie Folgewriter einschließlich RPO und RTO prüfen.",
+      "evidence": [
+        "A2DAT"
+      ],
+      "products": {
+        "backend": {
+          "points": 5,
+          "assessment": "Der nachgewiesene Teilrestore verwendet einen physischen lokalen RDB-Klon, eine lokal gesicherte Gzip-Datei und überwachte alte und aktuelle Leser. Reale Upstash-/Vercel-Wiederherstellung und Betriebszeiten sind offen.",
+          "evidence": [
+            "A2DAT"
+          ]
+        }
+      }
+    },
+    "OPS02": {
+      "points": 15,
+      "demonstrated": "Lokale Tageslauf-Gegenproben prüfen getrennte Profil- und Archivbelege, Rosterwechsel, konkurrierende Ergänzungen und Wiederanlauf nach nicht bestätigtem Upload.",
+      "gap": "Erster echter Cron-Lauf, reale Provider-Laufzeit und dauerhafte Betriebsbeobachtung sind offen.",
+      "evidence": [
+        "A381T",
+        "A2DAT"
+      ]
+    },
+    "OPS04": {
+      "points": 15,
+      "demonstrated": "Der Restore des lokalen synthetischen RDB-Bestands, der Lesetest der tatsächlichen historischen Version, die Konsistenzschranken und der Folgeschreibvorgang sind reproduzierbar. Fehlt die passende Archivdatei oder weichen Inhalt, Qualität oder Generation ab, bleibt die Aktivierung gesperrt.",
+      "gap": "Realer gemeinsamer Providerrestore, nachgewiesene alte Writer-Stilllegung und gemessene Wiederherstellungszeit bleiben offen.",
+      "owner": "Betrieb / Entwicklung",
+      "next": "Wiederherstellungsablauf nach attestiertem Writer-Freeze auf der isolierten Providerstrecke ausführen und produktbezogene native Wiederanlauftests ergänzen.",
+      "evidence": [
+        "A2DAT",
+        "A2BRIDGE",
+        "A2LUA",
+        "A2WIN"
+      ],
+      "products": {
+        "backend": {
+          "points": 15,
+          "assessment": "Der lokale Lauf lädt RDB physisch zurück und überprüft Archivdateien. Bei falschen Profilgenerationen oder Tagesbelegen bleiben Profilzugriff, Schreibpfad oder Aktivierung je Fehlerzustand gesperrt. Nach erfolgreichem Abgleich stimmen die relevanten Generationen von Profil- und Versions-API sowie der Folgeschreibvorgang überein. Provider-RPO/RTO offen.",
+          "evidence": [
+            "A2DAT"
+          ]
+        },
+        "windows": {
+          "points": 15,
+          "assessment": "Die gemeinsame Bridge besteht Wiederaufnahme nach Offlinezustand und verlorener Bestätigung. Ein nativer Windows-Runner bestätigt Verwaltungsbefehle, Sperren, abgelehnten Widerruf und Erhalt der Kopplungsakte beim Rückfall. Betrieb nach Neustart eines Endgeräts und Wiederherstellung aus Windows-Backup bleiben offen.",
+          "evidence": [
+            "A2BRIDGE",
+            "A2WIN"
+          ]
+        },
+        "macos": {
+          "points": 15,
+          "assessment": "Offline-Retry, verlorene Bestätigung, geänderte SavedVariables und spätes Relay erholen sich in beiden Node-Läufen der gemeinsamen Bridge. LaunchAgent und Wiederherstellung auf realem macOS bleiben separat zu prüfen.",
+          "evidence": [
+            "A2BRIDGE"
+          ]
+        },
+        "addon": {
+          "points": 10,
+          "assessment": "Die Lua-5.1-Prüfungen belegen die Initialisierung historischer SavedVariables und den Wiederanlauf bei verlorener Bestätigung, Serverdrosselung und zeitweise unerreichbarem Hub. Die Wiederherstellung tatsächlicher Spiel-SavedVariables und der Neustart des Spielclients bleiben offen.",
+          "evidence": [
+            "A2LUA"
+          ]
+        }
+      }
+    },
+    "QA01": {
+      "points": 20,
+      "demonstrated": "Am Release-Kandidaten 179 von 179 lokal unter Node 22. Der Vorgänger a2fd249 bestand unter Node 22 und 26 je 179 von 179. Gezielte gemeinsame Regressionen wurden am Release-Kandidaten wiederholt.",
+      "gap": "Physische Plattformen, Client-Runtime und reale Provider haben eigene Abnahmekriterien.",
+      "evidence": [
+        "A2NODE"
+      ]
+    },
+    "QA04": {
+      "points": 20,
+      "demonstrated": "Die historische 381049f-Prüfung wiederholte die Kern- und Fristmatrix. Für die korrigierten Tageslauf-, Restore- und Lesepfade liegen je 15 gezielte unabhängige Gruppen unter Redis 7 und 8 am identischen Produktcode vor.",
+      "gap": "Physische Plattform- und Spieltests und isolierte Provider-Gegenprüfungen folgen in ihren eigenen Abnahmekriterien.",
+      "evidence": [
+        "A381T",
+        "A2DAT",
+        "A2WEB",
+        "A2BRIDGE",
+        "A2LUA"
+      ],
+      "products": {
+        "backend": {
+          "points": 20,
+          "assessment": "Zwei unabhängige Redis-Läufe mit tatsächlicher lokaler Datenbank, historischem Leser, beschädigten Archivkopien und gegenläufigen Profilständen ergänzen die ursprüngliche Frist- und ACL-Prüfung. Reale Providerabnahme ist separat offen.",
+          "evidence": [
+            "A381T",
+            "A2DAT"
+          ]
+        }
+      }
+    }
+  }
+}
