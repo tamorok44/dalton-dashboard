@@ -42,13 +42,22 @@ trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
 PREVIOUS="$TARGET_DIR/.bridge-previous-$OWNER"
 printf '%s\n' "$OWNER" > "$LOCK/owner"
-mkdir -p "$TARGET_DIR"
+if [[ -L "$TARGET_DIR" || ( -e "$TARGET_DIR" && ( ! -d "$TARGET_DIR" || ! -O "$TARGET_DIR" ) ) ]]; then
+  echo "Der Bridge-Ordner muss dem aktuellen macOS-Benutzer gehören."
+  exit 1
+fi
+(umask 077; mkdir -p "$TARGET_DIR")
 chmod 700 "$TARGET_DIR"
 cp "$SOURCE" "$STAGED"
 chmod 700 "$STAGED"
 xattr -d com.apple.quarantine "$STAGED" >/dev/null 2>&1 || true
 STATE="$TARGET_DIR/config.json"
 JOURNAL="$TARGET_DIR/pending-enrollment.json"
+if [[ -L "$STATE" || -L "$JOURNAL" ||
+      ( -e "$STATE" && ! -f "$STATE" ) || ( -e "$JOURNAL" && ! -f "$JOURNAL" ) ]]; then
+  echo "Konfigurationsdateien dürfen keine Verknüpfungen oder Sonderdateien sein."
+  exit 1
+fi
 state_digest() { if [[ -e "$STATE" ]]; then shasum -a 256 < "$STATE"; fi; }
 UNCHANGED_CONFIG="$(state_digest)"
 if [[ -f "$TARGET" && ! -e "$JOURNAL" ]]; then cp -p "$TARGET" "$PREVIOUS"; fi

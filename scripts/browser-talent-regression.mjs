@@ -578,6 +578,24 @@ try{
        await page.keyboard.press('Enter');
        assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
        assert.equal(new URL(page.url()).hash,'#charaktere','Skip link must not reset application navigation');
+       await page.emulateMedia({contrast:'more'});
+       const ratios=await page.locator('.hero-subtitle,.data-freshness,.main-nav-link,#refreshButton').evaluateAll(nodes=>{
+         function luminance(color){
+           const rgb=color.match(/[\d.]+/g);
+           if(!rgb||rgb.length!==3)throw Error('An opaque sRGB color is required');
+           const channels=rgb.map(x=>Number(x)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+           return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+         }
+         return nodes.map(node=>{
+           const style=getComputedStyle(node);
+           const values=[luminance(style.color),luminance(style.backgroundColor)];
+           return (Math.max(...values)+0.05)/(Math.min(...values)+0.05);
+         });
+       });
+       assert.equal(ratios.length,8);
+       assert.ok(ratios.every(ratio=>ratio>=7),'High-contrast controls and illustrated labels must reach 7:1');
+       report.accessibility.push({viewport:viewport.width,view:'prefers-contrast',minimumContrast:Math.min(...ratios),violations:[]});
+       await page.emulateMedia({contrast:'no-preference'});
        for(const [hash,selector] of [['charaktere','#charactersView'],['vergleich','#compareView'],['werkstatt','#workshopView'],['ortsplaner','#plannerView'],['talentplaner','#talentPlannerView']]){
          await page.locator('a[href="#'+hash+'"]').click();
          await page.locator(selector).waitFor({state:'visible'});

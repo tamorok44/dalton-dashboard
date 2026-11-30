@@ -15,6 +15,7 @@ const phases=[
     "label": "01 – Stammdaten und Architektur",
     "files": [
       "scripts/test-architecture-contract.mjs",
+      "scripts/test-catalog-inventory.mjs",
       "scripts/test-product-release.mjs",
       "scripts/test-acceptance-packet.mjs",
       "scripts/test-game-catalog.mjs",
@@ -69,6 +70,7 @@ const phases=[
       "scripts/test-spellbook-sync.mjs",
       "scripts/test-addon-sync.mjs",
       "scripts/test-bridge-watch.mjs",
+      "scripts/test-bridge-local-state.mjs",
       "scripts/test-audit-p0.mjs",
       "scripts/test-addon-structure.mjs"
     ]

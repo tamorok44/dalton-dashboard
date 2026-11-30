@@ -1297,3 +1297,19 @@ footer p{color:#928e8b;line-height:1.5;margin:9px 0 0;font-size:var(--type-small
 .skip-to-content{position:fixed;top:12px;left:12px;z-index:10000;transform:translateY(calc(-100% - 24px));background:#182c32;color:#fff4db;padding:12px 18px;border:2px solid #80d7d6;border-radius:4px;text-decoration:underline;font-weight:700}
 .skip-to-content:focus{transform:none;outline:3px solid #fff4db;outline-offset:3px}
 #main-content:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+
+/* Respect the system contrast preference on labels over illustrated surfaces. */
+@media (prefers-contrast: more){
+  .hero-content,.command-deck,.main-navigation,.main-nav-link,.refresh{
+    color:#fff4db;background:#182c32;text-shadow:none
+  }
+  .hero-content :is(.worldmark,.hero-division,.hero-kicker,.hero-the,.hero-family,.hero-subtitle,.hero-story,.hero-bottomline),
+  .command-deck :is(.chapter-eyebrow,h2,.command-description,.data-freshness,.refresh-hint),
+  .main-navigation .main-nav-link,.command-deck .refresh{
+    color:#fff4db;background:#182c32;text-shadow:none
+  }
+  .main-navigation .main-nav-link[aria-current="page"]{outline:2px solid currentColor;outline-offset:-2px}
+  .main-navigation .main-nav-link:focus-visible,.command-deck .refresh:focus-visible{
+    outline:3px solid #80d7d6;outline-offset:2px
+  }
+}

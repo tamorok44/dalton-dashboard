@@ -10,6 +10,8 @@ on:
       - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
       - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/windows-state-acl.ps1"
+      - "scripts/test-bridge-local-state.mjs"
       - "scripts/fixtures/macos-launchagent-native.mjs"
       - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
@@ -42,6 +44,8 @@ on:
       - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
       - "scripts/fixtures/windows-bridge-process.ps1"
       - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/windows-state-acl.ps1"
+      - "scripts/test-bridge-local-state.mjs"
       - "scripts/fixtures/macos-launchagent-native.mjs"
       - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
@@ -213,13 +217,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Windows-Kompilierung fehlgeschlagen" }
           Copy-Item bridge/install-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/watch-windows.ps1 dist/bridge-windows/
+          Copy-Item bridge/protect-windows-state.ps1 dist/bridge-windows/
           Copy-Item bridge/Installieren.cmd dist/bridge-windows/
           Copy-Item bridge/uninstall-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Deinstallieren.cmd dist/bridge-windows/
           Copy-Item bridge/create-enroll-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Einrichtungscode-erstellen.cmd dist/bridge-windows/
 
-          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1", "watch-windows.ps1")) {
+          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1", "watch-windows.ps1", "protect-windows-state.ps1")) {
             $parseTokens = $null
             $parseErrors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile(
@@ -227,6 +232,9 @@ jobs:
             if ($parseErrors.Count -gt 0) { throw "PowerShell-Syntaxfehler in $script" }
           }
           & scripts/fixtures/windows-watchdog-native.ps1
+          & scripts/fixtures/windows-state-acl.ps1
+          node scripts/test-bridge-local-state.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Bridge-Datei- und Restore-Prüfung fehlgeschlagen" }
           $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
           node scripts/fixtures/bridge-resource-soak.mjs $compiled
           if ($LASTEXITCODE -ne 0) { throw "Bridge-Dauerprobe fehlgeschlagen" }
@@ -280,6 +288,7 @@ jobs:
           Copy-Item dist/bridge-windows/Deinstallieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/install-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/watch-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/protect-windows-state.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/uninstall-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item bridge/README-Spieler-Windows.txt "dist/bridge-player-windows/Dalton Dashboard Bridge/README - ZUERST LESEN.txt"
           Copy-Item bridge-branding.svg "dist/bridge-player-windows/Dalton Dashboard Bridge/Dalton Dashboard Bridge.svg"

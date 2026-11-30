@@ -29,13 +29,21 @@ $journal = Join-Path $targetDir "pending-enrollment.json"
 $preservePrevious = $false
 $watchdogSource = Join-Path $PSScriptRoot "watch-windows.ps1"
 $watchdogTarget = Join-Path $targetDir "watch-windows.ps1"
+$protectState = Join-Path $PSScriptRoot "protect-windows-state.ps1"
 function Get-ConfigDigest {
   if (Test-Path -LiteralPath $configFile) { (Get-FileHash -LiteralPath $configFile -Algorithm SHA256).Hash }
 }
 New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
 try {
+  & $protectState -Path $lock -Directory
   Set-Content -LiteralPath $marker -Value $owner -Encoding Ascii
-  New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+  if (-not (Test-Path -LiteralPath $targetDir)) {
+    New-Item -ItemType Directory -Path $targetDir | Out-Null
+  }
+  & $protectState -Path $targetDir -Directory
+  foreach ($path in @($configFile, $journal)) {
+    if (Test-Path -LiteralPath $path) { & $protectState -Path $path }
+  }
   Copy-Item -LiteralPath $source -Destination $staged
   Get-Process "DaltonDashboardBridge" -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $target } |

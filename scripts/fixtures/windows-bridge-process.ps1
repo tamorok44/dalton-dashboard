@@ -47,7 +47,7 @@ try {
   $package = Join-Path $root 'fixture package'
   $target = Join-Path $env:LOCALAPPDATA 'DaltonDashboardBridge'
   New-Item -ItemType Directory -Path $package, $target -Force | Out-Null
-  foreach ($name in @('install-windows.ps1', 'uninstall-windows.ps1', 'create-enroll-windows.ps1')) {
+  foreach ($name in @('install-windows.ps1', 'uninstall-windows.ps1', 'create-enroll-windows.ps1', 'protect-windows-state.ps1')) {
     Copy-Item -LiteralPath (Join-Path $bridge $name) -Destination $package
   }
   $install = Join-Path $package 'install-windows.ps1'

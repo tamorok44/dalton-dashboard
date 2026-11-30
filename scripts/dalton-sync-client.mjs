@@ -10,7 +10,7 @@ import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
 import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
 
 const execFileAsync=promisify(execFile);
-const VERSION='0.1.0-beta.4';
+const VERSION='0.1.0-beta.5';
 const TRANSPORT_VERSION='0.1.0-beta.1';
 const DEFAULT_ENDPOINT='https://dalton-dashboard-eight.vercel.app/api/addon-sync';
 const TRUSTED_NAMES=new Set(['cole dalton','chucky dalton','dolly dalton','viola dalton']);
@@ -26,16 +26,43 @@ function configFile(){
   return join(process.env.XDG_CONFIG_HOME||join(homedir(),'.config'),'dalton-dashboard-bridge','config.json');
 }
 const pendingConfigFile=()=>join(dirname(configFile()),'pending-enrollment.json');
-async function readLocalState(file,missing={}){
+const posixState=platform()!=='win32';
+const privateFlags=constants.O_NOFOLLOW|constants.O_NONBLOCK;
+
+async function checkStateDirectory(path){
+  if(!posixState)return;
+  const directory=await fs.open(path,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
   try{
-    const value=JSON.parse(await fs.readFile(file,'utf8'));
+    const stat=await directory.stat();
+    if(stat.uid!==process.getuid()||(stat.mode&0o022)!==0)
+      throw Error('Bridge-Ordner gehört nicht dem aktuellen Benutzer oder ist für andere beschreibbar');
+    if((stat.mode&0o077)!==0)await directory.chmod(0o700);
+  }finally{await directory.close()}
+}
+
+export async function readLocalState(file,missing={}){
+  let handle;
+  try{
+    await checkStateDirectory(dirname(file));
+    const entry=await fs.lstat(file);
+    if(!entry.isFile()||entry.nlink!==1)throw Error('Bridge-Konfiguration muss eine reguläre, unverlinkte Datei sein');
+    handle=await fs.open(file,constants.O_RDONLY|(posixState?privateFlags:0));
+    const stat=await handle.stat();
+    if(!stat.isFile()||stat.nlink!==1||stat.dev!==entry.dev||stat.ino!==entry.ino)
+      throw Error('Bridge-Konfiguration wurde während des Öffnens ausgetauscht');
+    if(posixState){
+      if(stat.uid!==process.getuid()||(stat.mode&0o022)!==0)
+        throw Error('Bridge-Konfiguration gehört nicht dem aktuellen Benutzer oder ist für andere beschreibbar');
+      if((stat.mode&0o077)!==0)await handle.chmod(0o600);
+    }
+    const value=JSON.parse(await handle.readFile('utf8'));
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Ungültige Bridge-Konfiguration');
     return value;
   }catch(error){
     if(error.code==='ENOENT')return missing;
     if(error instanceof SyntaxError)throw Error('Ungültige Bridge-Konfiguration');
     throw error;
-  }
+  }finally{if(handle)await handle.close()}
 }
 const loadConfig=()=>readLocalState(configFile());
 // Exclusive interprocess lock outside the installation directory. Never
@@ -90,6 +117,7 @@ async function saveLocalState(file,value){
   const dir=dirname(file);
   const owner=process.env.DALTON_BRIDGE_INSTALL_LOCK;
   await fs.mkdir(dir,{recursive:true,mode:0o700});
+  await checkStateDirectory(dir);
   const tmp=join(dir,'.config-'+randomUUID()+'.tmp');
   let handle;
   try{
