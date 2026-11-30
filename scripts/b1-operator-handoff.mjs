@@ -14,6 +14,10 @@ function fixture(approval,nonce,now){
  assert.equal(approval.liveProviderTestApproved,true);
  assert.ok(approval.budget?.reservedAdditionalCostUsdCents>0,'Positive cost reservation required');
  const blobPath='qa/b1/'+nonce+'/review.bin',bytes=bytesFor(nonce);
+ const fields=['candidate','labProjectId','labBlobId','labRedisId','productionRedisId','productionBlobId','redisEndpoint','operatorId','reviewerId','independentRoleConfirmed','syntheticOnly','liveProviderTestApproved','budget'];
+ assert.ok(Object.keys(approval).every(k=>fields.includes(k)),'Unexpected approval field');
+ assert.ok(Object.keys(approval.budget).every(k=>['noNewFixedCosts','independentAttestation','settledAdditionalCostUsdCents','reservedAdditionalCostUsdCents'].includes(k)),'Unexpected budget field');
+ assert.equal(approval.candidate,candidate);
  const m={...approval,schema:1,candidate,nonce,key:'dalton-qa:b1:'+nonce,value:'dalton-synthetic-b1:'+nonce,blobPath,blobBytes:bytes.length,blobSha256:sha(bytes),expiresAt:now+maxAge};
  validateReviewerInputs({...m,signedGetUrl:'https://'+host+'/'+blobPath+'?vercel-blob-delegation=preflight&vercel-blob-signature=preflight'},now);
  return m;
@@ -53,6 +57,27 @@ export async function finishB1(m,report,io,{now=Date.now}={}){
  assert.equal(await io.redisGet(m.key),null);
  assert.deepEqual(await io.blobPaths(m.blobPath),[]);
  return {candidate,nonce:m.nonce,reviewerId:m.reviewerId,fixtureReadbackVerified:true,selectiveCleanupVerified:true,completedAt:new Date(now()).toISOString(),releaseAuthorized:false,externalCaseClosed:false};
+}
+// Recovery of the operator's own planned fixture. Does not confer a pass.
+export async function abortB1(journal,io){
+ assert.ok(['planned','prepared'].includes(journal.state));
+ const {state,releaseAuthorized,...fields}=journal;
+ assert.equal(releaseAuthorized,false);
+ const {schema,nonce,key,value,blobPath,blobBytes,blobSha256,expiresAt,...approval}=fields;
+ const expected=fixture(approval,nonce,expiresAt-maxAge);
+ assert.deepEqual(fields,expected);
+ const redisValue=await io.redisGet(key),paths=await io.blobPaths(blobPath);
+ assert.ok(redisValue===null||redisValue===value,'Mismatched Redis fixture; manual review required');
+ assert.ok(paths.length===0||paths.length===1&&paths[0]===blobPath);
+ if(paths.length){
+  const bytes=await io.blobRead(blobPath);
+  assert.ok(Buffer.isBuffer(bytes)&&sha(bytes)===blobSha256,'Mismatched Blob fixture; manual review required');
+ }
+ // Verify both contents before deleting either.
+ if(redisValue!==null)await io.redisRemoveExact(key,value);
+ if(paths.length)await io.blobRemoveExact(blobPath,blobSha256);
+ assert.equal(await io.redisGet(key),null);assert.deepEqual(await io.blobPaths(blobPath),[]);
+ return {candidate,nonce,aborted:true,selectiveCleanupVerified:true,externalCaseClosed:false,releaseAuthorized:false};
 }
 export function liveOperatorIO({redisToken,blobToken,sdk,transport=fetch}){
  assert.ok(typeof redisToken==='string'&&redisToken.length>20);

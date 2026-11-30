@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {prepareB1,finishB1,liveOperatorIO} from './b1-operator-handoff.mjs';
+import {prepareB1,finishB1,abortB1,liveOperatorIO} from './b1-operator-handoff.mjs';
 const approval={candidate:'819dc2fa103f7cae12983f80ee4df5e3d16856f5',labProjectId:'prj_XQktIrkbpxE8nnsfkNHhta5uaL2x',labBlobId:'store_IPvE7iKkyA7pg4rh',labRedisId:'lab-fixture',productionRedisId:'prod-fixture',productionBlobId:'store_prod_fixture',redisEndpoint:'https://secure-chimp-230245.upstash.io',operatorId:'operator-fixture',reviewerId:'reviewer-fixture',independentRoleConfirmed:true,syntheticOnly:true,liveProviderTestApproved:true,budget:{noNewFixedCosts:true,independentAttestation:true,settledAdditionalCostUsdCents:100,reservedAdditionalCostUsdCents:25}};
 const r=new Map(),b=new Map(),journals=[];let calls=0;
 const io={redisGet:async k=>{calls++;return r.get(k)??null},blobPaths:async p=>{calls++;return b.has(p)?[p]:[]},redisCreate:async(k,v)=>{calls++;assert.ok(!r.has(k));r.set(k,v)},blobCreate:async(p,v)=>{calls++;assert.ok(!b.has(p));b.set(p,v)},blobRead:async p=>{calls++;return b.get(p)},signGet:async p=>{calls++;return 'https://ipve7ikkya7pg4rh.private.blob.vercel-storage.com/'+p+'?vercel-blob-delegation=synthetic&vercel-blob-signature=synthetic'},redisRemoveExact:async(k,v)=>{calls++;assert.equal(r.get(k),v);r.delete(k)},blobRemoveExact:async p=>{calls++;b.delete(p)}};
@@ -16,6 +16,14 @@ await assert.rejects(finishB1(m,{...report,nonce:'a'.repeat(32)},io,opts));asser
 await assert.rejects(finishB1(m,{...report,blobWriteDenied:false},io,opts));assert.equal(r.size,1);checks++;
 const original=b.get(m.blobPath);b.set(m.blobPath,Buffer.from('bad'));await assert.rejects(finishB1(m,report,io,opts));assert.equal(r.size,1);b.set(m.blobPath,original);checks++;
 const done=await finishB1(m,report,io,opts);assert.equal(done.selectiveCleanupVerified,true);assert.equal(done.externalCaseClosed,false);assert.equal(r.size+b.size,0);checks++;
+const beforeExtra=calls;await assert.rejects(prepareB1({...approval,unexpectedSecret:'synthetic-secret'},io,opts));assert.equal(calls,beforeExtra);checks++;
+const abortedFixture=await prepareB1(approval,io,{...opts,nonce:'c'.repeat(32)});
+const journal=journals.at(-2);
+assert.equal(journal.state,'planned');
+b.set(abortedFixture.blobPath,Buffer.from('bad'));await assert.rejects(abortB1(journal,io));assert.equal(r.size,1);checks++;
+b.set(abortedFixture.blobPath,Buffer.from('Dalton synthetic B1 '+abortedFixture.nonce));r.delete(abortedFixture.key);
+const aborted=await abortB1(journal,io);assert.equal(aborted.aborted,true);assert.equal(b.size+r.size,0);checks++;
+assert.equal((await abortB1(journal,io)).selectiveCleanupVerified,true);checks++;
 const sdk=await import('@vercel/blob');assert.throws(()=>liveOperatorIO({redisToken:'synthetic-reader-1234567890',blobToken:'vercel_blob_rw_wrong_fixture',sdk}));checks++;
 const live=liveOperatorIO({redisToken:'synthetic-reader-1234567890',blobToken:'vercel_blob_rw_ipve7ikkya7pg4rh_fixture',sdk,transport:async()=>{throw Error('Network disabled')}});
 await assert.rejects(live.redisGet('other-key'));checks++;
