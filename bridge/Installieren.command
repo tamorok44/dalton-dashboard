@@ -31,12 +31,12 @@ if ! (umask 077; mkdir "$LOCK"); then
   echo "Andere Geräteverwaltung aktiv oder unterbrochen."
   exit 1
 fi
-STAGED="$TARGET_DIR/.bridge-install"
+STAGED=""
 PREVIOUS=""
-PLIST_STAGE="$PLIST.install-$$"
+PLIST_STAGE=""
 STARTUP_RECEIPT=""
 KEEP_PREVIOUS=0
-trap 'rm -f "$STAGED" "$PLIST_STAGE" "$LOCK/owner" "$LOCK/startup-request"; if [[ "$KEEP_PREVIOUS" == 0 && -n "$PREVIOUS" ]]; then rm -f "$PREVIOUS"; fi; if [[ -n "$STARTUP_RECEIPT" ]]; then rm -f "$STARTUP_RECEIPT"; fi; rmdir "$LOCK"' EXIT
+trap 'if [[ -n "$STAGED" ]]; then rm -f "$STAGED"; fi; rm -f "$LOCK/owner" "$LOCK/startup-request"; if [[ -n "$PLIST_STAGE" ]]; then rm -f "$PLIST_STAGE"; fi; if [[ "$KEEP_PREVIOUS" == 0 && -n "$PREVIOUS" ]]; then rm -f "$PREVIOUS"; fi; if [[ -n "$STARTUP_RECEIPT" ]]; then rm -f "$STARTUP_RECEIPT"; fi; rmdir "$LOCK"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
@@ -47,17 +47,25 @@ if [[ -L "$TARGET_DIR" || ( -e "$TARGET_DIR" && ( ! -d "$TARGET_DIR" || ! -O "$T
   exit 1
 fi
 (umask 077; mkdir -p "$TARGET_DIR")
+zmodload zsh/stat
+zstat -A target_mode +mode "$TARGET_DIR"
+if (( target_mode[1] & 8#022 )); then
+  echo "Der Bridge-Ordner darf für andere Benutzer nicht beschreibbar sein."
+  exit 1
+fi
 chmod 700 "$TARGET_DIR"
+STATE="$TARGET_DIR/config.json"
+JOURNAL="$TARGET_DIR/pending-enrollment.json"
+if [[ -L "$TARGET" || ( -e "$TARGET" && ! -f "$TARGET" ) ||
+      -L "$STATE" || -L "$JOURNAL" ||
+      ( -e "$STATE" && ! -f "$STATE" ) || ( -e "$JOURNAL" && ! -f "$JOURNAL" ) ]]; then
+  echo "Bridge- und Konfigurationsdateien dürfen keine Verknüpfungen oder Sonderdateien sein."
+  exit 1
+fi
+STAGED="$(mktemp "$TARGET_DIR/.bridge-install-XXXXXXXX")"
 cp "$SOURCE" "$STAGED"
 chmod 700 "$STAGED"
 xattr -d com.apple.quarantine "$STAGED" >/dev/null 2>&1 || true
-STATE="$TARGET_DIR/config.json"
-JOURNAL="$TARGET_DIR/pending-enrollment.json"
-if [[ -L "$STATE" || -L "$JOURNAL" ||
-      ( -e "$STATE" && ! -f "$STATE" ) || ( -e "$JOURNAL" && ! -f "$JOURNAL" ) ]]; then
-  echo "Konfigurationsdateien dürfen keine Verknüpfungen oder Sonderdateien sein."
-  exit 1
-fi
 state_digest() { if [[ -e "$STATE" ]]; then shasum -a 256 < "$STATE"; fi; }
 UNCHANGED_CONFIG="$(state_digest)"
 if [[ -f "$TARGET" && ! -e "$JOURNAL" ]]; then cp -p "$TARGET" "$PREVIOUS"; fi
@@ -91,6 +99,7 @@ fi
 xml_string() {
   printf '%s' "$1" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
 }
+PLIST_STAGE="$(mktemp "$PLIST.install-XXXXXXXX")"
 cat > "$PLIST_STAGE" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

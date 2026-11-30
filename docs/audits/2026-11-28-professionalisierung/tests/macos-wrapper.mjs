@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, basename } from 'node:path';
 
@@ -196,6 +196,19 @@ esac`);
   assert.equal(readFileSync(config, 'utf8'), state);
   assert.ok(currentEvents().every(event => !event.startsWith('--enroll:') && !event.startsWith('--revoke-device:')));
   report('N3-update-without-invitation', { existingDeviceStateUnchanged: true, noEnrollOrRevoke: true, candidateBinaryInstalled: true });
+
+  reset();
+  chmodSync(targetDir, 0o770);
+  for (const operation of ['Installieren.command', 'Deinstallieren.command']) {
+    const result=run(good, {}, join(packageDir, operation));
+    assert.notEqual(result.status,0);
+    assert.match(result.stdout,/nicht beschreibbar/);
+    assert.deepEqual(currentEvents(),[]);
+    assert.equal(readFileSync(target,'utf8'),old);
+    assert.equal(readFileSync(config,'utf8'),state);
+    assert.equal(existsSync(lock),false);
+  }
+  report('N6-unsafe-installation-directory', { filesUnchanged:true, noDeviceOperation:true });
 
   reset();
   mkdirSync(lock);

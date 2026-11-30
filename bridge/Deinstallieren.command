@@ -22,7 +22,22 @@ trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
 printf '%s\n' "$OWNER" > "$LOCK/owner"
 
-if [[ ! -x "$TARGET" && ( -e "$TARGET_DIR/config.json" || -e "$TARGET_DIR/pending-enrollment.json" ) ]]; then
+if [[ -L "$TARGET_DIR" || ( -e "$TARGET_DIR" && ( ! -d "$TARGET_DIR" || ! -O "$TARGET_DIR" ) ) ||
+      -L "$TARGET" || ( -e "$TARGET" && ! -f "$TARGET" ) ]]; then
+  echo "Der Bridge-Ordner und die Bridge-Datei müssen reguläre lokale Pfade sein."
+  exit 1
+fi
+if [[ -d "$TARGET_DIR" ]]; then
+  zmodload zsh/stat
+  zstat -A target_mode +mode "$TARGET_DIR"
+  if (( target_mode[1] & 8#022 )); then
+    echo "Der Bridge-Ordner darf für andere Benutzer nicht beschreibbar sein."
+    exit 1
+  fi
+fi
+
+if [[ ! -x "$TARGET" && ( -e "$TARGET_DIR/config.json" || -L "$TARGET_DIR/config.json" ||
+      -e "$TARGET_DIR/pending-enrollment.json" || -L "$TARGET_DIR/pending-enrollment.json" ) ]]; then
   echo "Bridge-Datei fehlt. Die Kopplung bleibt bis zum bestätigten Widerruf erhalten."
   exit 1
 fi

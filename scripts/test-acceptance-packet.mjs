@@ -20,13 +20,28 @@ try{
     a.artifactId='fixture-'+a.product;
     const artifact=target.deployment?null:target.name+'.zip';
     if(artifact)await fs.writeFile(join(dir,artifact),bytes);
-    await fs.writeFile(join(dir,a.evidenceFile),JSON.stringify({commit,sourceDirty:false,product:a.product,variant:a.variant,version:target.version,contracts:target.contracts,artifact,sha256:artifact?hash:null,bytes:artifact?bytes.length:null}));
+    await fs.writeFile(join(dir,a.evidenceFile),JSON.stringify({schemaVersion:2,commit,sourceDirty:false,product:a.product,variant:a.variant,version:target.version,contracts:target.contracts,artifact,sha256:artifact?hash:null,bytes:artifact?bytes.length:null}));
   }
-  for(const a of packet.previousPackages)Object.assign(a,{version:'0.0.1',commit:'b'.repeat(40),sha256:hash,artifactId:'previous-'+a.product});
+  for(const a of packet.previousPackages){
+    const dashboard=a.product==='dashboard';
+    const target=releaseTarget(a.product,dashboard?'deployment':'player');
+    const name=target.name.slice(0,-target.version.length)+'0.0.1';
+    const artifact=dashboard?null:name+'.zip';
+    Object.assign(a,{version:'0.0.1',commit:'b'.repeat(40),sha256:hash,artifactId:'previous-'+a.product,
+      evidenceFile:name+'.evidence.json',...(dashboard?{deploymentId:'previous-deployment'}:{})});
+    const meta=JSON.stringify({schemaVersion:2,commit:a.commit,sourceDirty:false,product:a.product,version:a.version,
+      variant:target.variant,artifact,sha256:dashboard?null:hash,bytes:dashboard?null:bytes.length});
+    await fs.writeFile(join(dir,a.evidenceFile),meta);
+    if(artifact)await fs.writeFile(join(dir,artifact),bytes);
+    else a.sha256=createHash('sha256').update(meta).digest('hex');
+  }
   for(const a of packet.cases){
     a.status='passed';a.observedAt='2026-11-30T06:00:00.000Z';a.environment='synthetic';
-    a.evidenceFile=a.id+'.json';a.evidenceSha256=hash;
-    await fs.writeFile(join(dir,a.evidenceFile),bytes);
+    a.evidenceFile=a.id+'.json';
+    const proof=JSON.stringify({commit,caseId:a.id,observedAt:a.observedAt,environment:a.environment,
+      status:a.status,observation:'synthetic redacted proof'});
+    a.evidenceSha256=createHash('sha256').update(proof).digest('hex');
+    await fs.writeFile(join(dir,a.evidenceFile),proof);
   }
   const complete=await inspect(packet,dir);
   assert.equal(complete.status,'structurally-complete-manual-review-required');
@@ -39,6 +54,13 @@ try{
   assert.ok(unsafeResult.missing.includes('isolation:origin')&&unsafeResult.missing.includes('isolation:noAdditionalCost'));
   const extra=structuredClone(packet);extra.isolation.token='synthetic-not-a-secret';
   await assert.rejects(inspect(extra,dir),/Unexpected isolation fields/);
+  const mismatched=structuredClone(packet);
+  mismatched.cases[1].evidenceFile=mismatched.cases[0].evidenceFile;
+  mismatched.cases[1].evidenceSha256=mismatched.cases[0].evidenceSha256;
+  assert.ok((await inspect(mismatched,dir)).missing.includes('case:'+mismatched.cases[1].id));
+  const older=packet.previousPackages[0];
+  await fs.writeFile(join(dir,older.evidenceFile.replace('.evidence.json','.zip')),'changed');
+  assert.ok((await inspect(packet,dir)).missing.includes('previous:'+older.product));
   const repeated=structuredClone(packet);repeated.cases[1]=repeated.cases[0];
   await assert.rejects(inspect(repeated,dir),/Invalid test case/);
   await fs.writeFile(join(dir,packet.cases[0].evidenceFile),'changed');

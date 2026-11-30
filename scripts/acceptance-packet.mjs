@@ -31,22 +31,33 @@ async function digest(dir,name){
   for await(const chunk of createReadStream(path)){bytes+=chunk.length;hash.update(chunk)}
   return {sha256:hash.digest('hex'),bytes};
 }
+async function readEvidence(dir,name){
+  if(!fileName(name))throw Error('Invalid evidence filename');
+  const path=resolve(dir,name);
+  const stat=await fs.lstat(path);
+  if(!stat.isFile()||stat.size===0||stat.size>256*1024)throw Error('Invalid JSON evidence file');
+  const bytes=await fs.readFile(path);
+  return {value:JSON.parse(bytes),sha256:createHash('sha256').update(bytes).digest('hex')};
+}
 export function template(commit){
   if(!commitSha.test(commit))throw Error('Exact candidate SHA required');
   return {
-    schemaVersion:1,commit,
+    schemaVersion:2,commit,
     isolation:{testProjectId:null,productionProjectId:null,testRedisId:null,productionRedisId:null,
       testBlobId:null,productionBlobId:null,origin:null,productionOrigins:[],deploymentId:null,
       protected:false,syntheticOnly:false,cronDisabled:false,operator:null,reviewer:null,
       noAdditionalCost:false,quotaEvidenceFile:null,quotaEvidenceSha256:null},
     artifacts:packageTargets.map(([product,variant])=>({product,variant,artifactId:null,evidenceFile:releaseTarget(product,variant).name+'.evidence.json'})),
-    previousPackages:['bridge-windows','bridge-macos','dashboard'].map(product=>({product,version:null,commit:null,sha256:null,artifactId:null})),
+    previousPackages:['bridge-windows','bridge-macos','dashboard'].map(product=>({
+      product,version:null,commit:null,sha256:null,artifactId:null,evidenceFile:null,
+      ...(product==='dashboard'?{deploymentId:null}:{})
+    })),
     cases:cases.map(id=>({id,status:'pending',observedAt:null,environment:null,evidenceFile:null,evidenceSha256:null}))
   };
 }
 export async function inspect(packet,dir){
   const missing=[];
-  if(!keys(packet,['schemaVersion','commit','isolation','artifacts','previousPackages','cases'])||packet.schemaVersion!==1||!commitSha.test(packet.commit))throw Error('Invalid packet schema');
+  if(!keys(packet,['schemaVersion','commit','isolation','artifacts','previousPackages','cases'])||packet.schemaVersion!==2||!commitSha.test(packet.commit))throw Error('Invalid packet schema');
   const expected=template(packet.commit);
   const iso=packet.isolation;
   if(!keys(iso,Object.keys(expected.isolation)))throw Error('Unexpected isolation fields');
@@ -72,9 +83,9 @@ export async function inspect(packet,dir){
     const label='artifact:'+spec.product;
     if(!identifier.test(a.artifactId??'')||a.evidenceFile!==spec.evidenceFile){missing.push(label);continue}
     try{
-      const meta=JSON.parse(await fs.readFile(resolve(dir,a.evidenceFile),'utf8'));
+      const {value:meta}=await readEvidence(dir,a.evidenceFile);
       const target=releaseTarget(a.product,a.variant);
-      if(meta.commit!==packet.commit||meta.sourceDirty!==false||meta.product!==a.product||meta.variant!==a.variant||meta.version!==target.version||
+      if(meta.schemaVersion!==2||meta.commit!==packet.commit||meta.sourceDirty!==false||meta.product!==a.product||meta.variant!==a.variant||meta.version!==target.version||
         JSON.stringify(meta.contracts)!==JSON.stringify(target.contracts))throw Error('Wrong artifact identity');
       if(!target.deployment){
         if(meta.artifact!==target.name+'.zip'||!sha.test(meta.sha256))throw Error('Wrong package identity');
@@ -88,7 +99,31 @@ export async function inspect(packet,dir){
     const matches=packet.previousPackages.filter(a=>a.product===spec.product);
     if(matches.length!==1||!keys(matches[0],Object.keys(spec)))throw Error('Invalid previous package');
     const a=matches[0];
-    if(!identifier.test(a.version??'')||!commitSha.test(a.commit??'')||!sha.test(a.sha256??'')||!identifier.test(a.artifactId??''))missing.push('previous:'+spec.product);
+    const label='previous:'+spec.product;
+    const deployment=a.product==='dashboard';
+    if(!identifier.test(a.version??'')||!commitSha.test(a.commit??'')||a.commit===packet.commit||
+      !sha.test(a.sha256??'')||!identifier.test(a.artifactId??'')||
+      packet.artifacts.some(current=>current.artifactId===a.artifactId)||
+      (deployment&&(!identifier.test(a.deploymentId??'')||a.deploymentId===iso.deploymentId))){
+      missing.push(label);continue;
+    }
+    try{
+      const {value:meta,sha256}=await readEvidence(dir,a.evidenceFile);
+      const target=releaseTarget(a.product,deployment?'deployment':'player');
+      const base=target.name.slice(0,-target.version.length);
+      if(a.evidenceFile!==base+a.version+'.evidence.json'||meta.schemaVersion!==2||
+        meta.sourceDirty!==false||meta.commit!==a.commit||meta.product!==a.product||
+        meta.variant!==target.variant||meta.version!==a.version)throw Error('Wrong previous artifact identity');
+      if(deployment){
+        if(meta.artifact!==null||meta.sha256!==null||meta.bytes!==null||sha256!==a.sha256)
+          throw Error('Wrong previous deployment source evidence');
+      }else{
+        if(meta.artifact!==base+a.version+'.zip'||meta.sha256!==a.sha256)
+          throw Error('Wrong previous archive');
+        const measured=await digest(dir,meta.artifact);
+        if(measured.sha256!==a.sha256||measured.bytes!==meta.bytes)throw Error('Wrong previous archive bytes');
+      }
+    }catch{missing.push(label)}
   }
   if(!Array.isArray(packet.cases)||packet.cases.length!==expected.cases.length)throw Error('Invalid test case set');
   for(const spec of expected.cases){
@@ -96,7 +131,12 @@ export async function inspect(packet,dir){
     if(matches.length!==1||!keys(matches[0],Object.keys(spec)))throw Error('Invalid test case');
     const a=matches[0];
     if(a.status!=='passed'||!time(a.observedAt)||!identifier.test(a.environment??'')){missing.push('case:'+spec.id);continue}
-    await checkProof('case:'+spec.id,a.evidenceFile,a.evidenceSha256);
+    try{
+      const {value,sha256}=await readEvidence(dir,a.evidenceFile);
+      if(sha256!==a.evidenceSha256||value.caseId!==a.id||value.commit!==packet.commit||
+        value.observedAt!==a.observedAt||value.environment!==a.environment||value.status!==a.status||
+        typeof value.observation!=='string'||!value.observation.trim())throw Error('Wrong case evidence');
+    }catch{missing.push('case:'+spec.id)}
   }
   return {commit:packet.commit,caseCount:expected.cases.length,missing,
     status:missing.length?'incomplete':'structurally-complete-manual-review-required',releaseAuthorized:false};

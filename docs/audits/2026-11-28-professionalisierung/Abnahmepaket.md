@@ -28,4 +28,13 @@ N/M/W-IDs entsprechen den Schritten und Abnahmekriterien der [Geräte- und Spiel
 
 Aus derselben Akte lässt sich mit `node docs/audits/2026-11-28-professionalisierung/abnahme-sitzungen.mjs abnahme.json` eine kurze Termin-Checkliste erzeugen. Sie gibt ausschließlich Commit, Rollen, Test-IDs und den erfassten Status aus. Der bereits beschriebene Aufruf `check` bleibt die Prüfung der tatsächlichen Belegdateien.
 
-Für den Quellstand `1ddebcc` liegt die [Abnahmevorlage](Abnahmevorlage-1ddebcc.json) mit fünf aktuellen CI-Artefaktzuordnungen und drei bekannten Vorgängerzuordnungen vor. Die Vorgänger-Hashes gehören zu den tatsächlich benutzten Dateien bzw. zur früheren Testbereitstellung. Diese Werte und die externen Nachweise bleiben in der Vorlage offen. Kopiere die Vorlage außerhalb des Repositories, bevor du eine reale Test-Origin oder personenbezogene Rollenzuordnungen einträgst.
+Zum historischen Quellstand `1ddebcc` gehört die archivierte [Abnahmevorlage](Abnahmevorlage-1ddebcc.json) mit fünf aktuellen CI-Artefaktzuordnungen und drei bekannten Vorgängerzuordnungen vor. Die Vorgänger-Hashes gehören zu den tatsächlich benutzten Dateien bzw. zur früheren Testbereitstellung. Diese Werte und die externen Nachweise bleiben in der Vorlage offen. Kopiere die Vorlage außerhalb des Repositories, bevor du eine reale Test-Origin oder personenbezogene Rollenzuordnungen einträgst.
+
+
+## Belege mit dem aktuellen Prüfwerkzeug
+
+Für eine neue Abnahme verwende eine mit `init` erzeugte Akte im Schema 2. Ausgefüllte Akten bleiben außerhalb des Repositories.
+
+- Kandidat und Vorgänger als getrennte Artefakte erfassen. Für beide Bridge-Vorgänger das originale Spieler-ZIP und seine passende `.evidence.json` im Nachweisordner ablegen. In der Akte steht der SHA-256 des ZIPs. Beim Dashboard-Vorgänger die frühere isolierte Deployment-ID angeben und den SHA-256 der zugehörigen Datei `DaltonDashboard-Web-….evidence.json` erfassen. Deployment-Zuordnung und Origin werden zusätzlich manuell attestiert.
+- Pro Prüffall eine UTF-8-JSON-Datei ablegen. Die Felder `commit`, `caseId`, `status`, `observedAt` und `environment` müssen den Werten in der Akte entsprechen. In `observation` steht kurz das tatsächliche Ergebnis und die Referenz auf gegebenenfalls beigefügte bereinigte Belege. Gemeinsame Mitschnitte können in mehreren Fallbelegen referenziert werden. Der Hash in der Akte gilt für die jeweilige Fall-JSON.
+- Akten mit fehlenden Originalen oder nicht attestierter Vorgängerbereitstellung bleiben unvollständig. Ein strukturell vollständiger Satz geht an den zweiten Prüfer zur inhaltlichen Abnahme.

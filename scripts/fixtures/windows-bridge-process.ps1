@@ -109,6 +109,21 @@ try {
   $null = Read-Receipt
   if ($null -ne $env:DALTON_WINDOWS_FIXTURE_CLIPBOARD) { throw 'Ambiguous output was sent to the clipboard.' }
 
+  $retained = "$target.retained"
+  Move-Item -LiteralPath $target -Destination $retained
+  try {
+    New-Item -ItemType Junction -Path $target -Target $retained | Out-Null
+    try {
+      Expect-Failure { & $uninstall } 'reguläre lokale Pfade'
+      if (!(Test-Path -LiteralPath (Join-Path $retained 'config.json')) -or
+          (Test-Path -LiteralPath $env:DALTON_WINDOWS_FIXTURE_RECEIPT)) {
+        throw 'Uninstallation traversed a nonregular installation directory.'
+      }
+    } finally { [IO.Directory]::Delete($target) }
+  } finally {
+    Move-Item -LiteralPath $retained -Destination $target
+  }
+
   Write-Host 'Windows GUI: synchronous enroll, resume and deny-revoke, fenced ownership, exact arguments and unambiguous hub output: OK'
 } finally {
   $env:LOCALAPPDATA = $originalLocalAppData
