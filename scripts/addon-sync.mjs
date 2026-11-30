@@ -1,5 +1,6 @@
 import {preferredForeverZoneName} from './player-terminology.mjs';
 export const SAVED_VARIABLES_SCHEMA_VERSION=1;
+export const ADDON_SYNC_MAX_BYTES=900000;
 const SYNC_PAYLOAD_SCHEMA_VERSION=1;
 const SAFE_SECTION_NAMES=Object.freeze([
   'character',
@@ -62,6 +63,26 @@ export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
     },
     sections
   };
+}
+
+export function compactInteractionMetadata(value){
+  const interactions=structuredClone(value);
+  if(!interactions||typeof interactions!=='object')return interactions;
+  function compactSnapshot(snapshot){
+    if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return;
+    delete snapshot.fingerprint;
+    if(snapshot.items&&typeof snapshot.items==='object'){
+      for(const item of Object.values(snapshot.items)){
+        if(typeof item?.link==='string'&&Number.isSafeInteger(item.itemID)&&item.itemID>0&&
+          Number(item.link.match(/item:(\d+)/)?.[1])===item.itemID)delete item.link;
+      }
+    }
+  }
+  for(const entry of [interactions.currentMerchant,interactions.currentTrainer])compactSnapshot(entry);
+  for(const history of [interactions.merchantHistory,interactions.trainerHistory]){
+    if(history&&typeof history==='object')for(const entry of Object.values(history))compactSnapshot(entry);
+  }
+  return interactions;
 }
 
 const VOLATILE_SYNC_KEYS=new Set([

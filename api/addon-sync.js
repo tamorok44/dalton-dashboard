@@ -5,7 +5,7 @@ import {appendChangeBatch} from '../scripts/history-store.mjs';
 import {cachedForeverDbClassMaster,cachedGermanClassSpells} from '../scripts/class-training-store.mjs';
 import {resolveSpellbookCharacter,applySpellbookSnapshot} from '../scripts/spellbook-sync.mjs';
 import {archiveKnownAbilityIcons} from '../scripts/knowledge-media.mjs';
-import {normalizeAddonSyncPayload,addonSpellbookSnapshot,publicAddonSyncSummary} from '../scripts/addon-sync.mjs';
+import {ADDON_SYNC_MAX_BYTES,normalizeAddonSyncPayload,addonSpellbookSnapshot,publicAddonSyncSummary} from '../scripts/addon-sync.mjs';
 import {loadAddonSyncStateForWrite,saveAddonSyncState,prepareAddonSync} from '../scripts/addon-sync-store.mjs';
 import {ingestAddonLiveKnowledge,snapshotsFromAddonPayload} from '../scripts/live-knowledge-store.mjs';
 import {authorizeDeviceTokenWithProof,deviceMaySync,masterSyncTokenMatches} from '../scripts/addon-device-auth.mjs';
@@ -67,7 +67,7 @@ async function syncRequest(req,ownership){
   if(authorization)armDeviceWriteFence(authorization.proof);
 
   let payload;
-  try{payload=normalizeAddonSyncPayload(await readRequestJson(req,900000))}catch(error){
+  try{payload=normalizeAddonSyncPayload(await readRequestJson(req,ADDON_SYNC_MAX_BYTES))}catch(error){
     const status=error instanceof RequestJsonError?error.status:400;
     return reply(status,{error:String(error.message).slice(0,180)});
   }

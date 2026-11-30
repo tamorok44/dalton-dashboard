@@ -8,7 +8,7 @@
     "syncPayload": 1,
     "savedVariables": 1,
     "relay": 1,
-    "bridgeCore": "0.1.0-beta.5"
+    "bridgeCore": "0.1.0-beta.6"
   },
   "products": {
     "dashboard-frontend": {
@@ -20,7 +20,7 @@
       "deployment": "DaltonDashboard-Frontend"
     },
     "dashboard-backend": {
-      "version": "0.1.0-beta.3",
+      "version": "0.1.0-beta.4",
       "tagPrefix": "dashboard-backend/v",
       "contracts": [
         "publicData",
@@ -32,7 +32,7 @@
       "deployment": "DaltonDashboard-Backend"
     },
     "bridge-windows": {
-      "version": "0.1.0-beta.7",
+      "version": "0.1.0-beta.8",
       "tagPrefix": "bridge-windows/v",
       "contracts": [
         "bridgeCore",
@@ -47,7 +47,7 @@
       }
     },
     "bridge-macos": {
-      "version": "0.1.0-beta.7",
+      "version": "0.1.0-beta.8",
       "tagPrefix": "bridge-macos/v",
       "contracts": [
         "bridgeCore",
@@ -77,7 +77,7 @@
   },
   "deployments": {
     "dashboard": {
-      "version": "0.1.0-beta.6",
+      "version": "0.1.0-beta.7",
       "deployment": "DaltonDashboard-Web",
       "products": [
         "dashboard-frontend",

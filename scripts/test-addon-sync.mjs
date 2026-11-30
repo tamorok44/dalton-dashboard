@@ -509,3 +509,60 @@ try{
     await rm(root,{recursive:true,force:true});
   }
 }
+
+{
+  const {compactOversizedSyncPayload,postPayload}=await import('./dalton-sync-client.mjs');
+  const {ADDON_SYNC_MAX_BYTES,publicAddonSyncSummary}=await import('./addon-sync.mjs');
+  const {readRequestJson}=await import('./request-json.mjs');
+  const {snapshotsFromAddonPayload}=await import('./live-knowledge-store.mjs');
+  const {prepareAddonSync}=await import('./addon-sync-store.mjs');
+  const capturedAt=Math.floor(Date.now()/1000);
+  const items=Array.from({length:60},(_,index)=>{
+    const itemID=index+1,name='Zauberbuch – Äther '+index;
+    return {itemID,name,priceCopper:200,stackCount:1,
+      link:'|cffffffff|Hitem:'+itemID+':0:0:0:0:0:0:0:0:0|h['+name+']|h|r'};
+  });
+  const merchantHistory=Array.from({length:80},(_,index)=>({
+    npc:{id:index+100,name:'Händler '+index},capturedAt,build:'1.60.1',count:items.length,complete:true,
+    items,fingerprint:items.map(x=>x.itemID+':'+x.name+':200:-1:1').join('|')
+  }));
+  const payload={schemaVersion:1,syncId:'a'.repeat(64),sections:{
+    character:{name:'Cole Dalton',classID:8,level:12,capturedAt},
+    interactions:{capturedAt,merchantHistory,currentMerchant:merchantHistory.at(-1)}
+  }};
+  const size=value=>Buffer.byteLength(JSON.stringify(value));
+  assert.ok(size(payload)>ADDON_SYNC_MAX_BYTES);
+  const compact=compactOversizedSyncPayload(payload);
+  assert.ok(size(compact)<ADDON_SYNC_MAX_BYTES);
+  assert.ok(payload.sections.interactions.merchantHistory[0].fingerprint);
+  assert.ok(payload.sections.interactions.merchantHistory[0].items[0].link);
+  assert.equal(compactOversizedSyncPayload(compact),compact);
+  assert.deepEqual(snapshotsFromAddonPayload(compact),snapshotsFromAddonPayload(payload));
+  assert.deepEqual(publicAddonSyncSummary({payload:compact}),publicAddonSyncSummary({payload}));
+  const incompatible=structuredClone(payload);
+  incompatible.sections.interactions.merchantHistory[0].items[0].link='|Hitem:888888|h[Test]|h';
+  assert.equal(compactOversizedSyncPayload(incompatible).sections.interactions.merchantHistory[0].items[0].link,
+    incompatible.sections.interactions.merchantHistory[0].items[0].link);
+  const previous={payload};
+  assert.equal(prepareAddonSync(previous,{...compact,syncId:'b'.repeat(64)}).payload.sections.interactions,
+    payload.sections.interactions,'Format-only replay must preserve previously accepted observations');
+  const changed=structuredClone(compact);
+  changed.sections.interactions.merchantHistory[0].items[0].priceCopper++;
+  assert.throws(()=>prepareAddonSync(previous,{...changed,syncId:'c'.repeat(64)}),/SYNC_CONFLICT/);
+
+  const originalFetch=globalThis.fetch;
+  let requests=0;
+  try{
+    globalThis.fetch=async(url,{body})=>{
+      requests++;
+      assert.deepEqual(await readRequestJson({body},ADDON_SYNC_MAX_BYTES),compact);
+      return Response.json({duplicate:false,character:{slug:'cole-dalton',name:'Cole Dalton'},summary:{syncId:compact.syncId}});
+    };
+    const endpoint='https://size-fixture.invalid/api/addon-sync';
+    await assert.rejects(postPayload(endpoint,'Device synthetic',payload),{status:413});
+    assert.equal(requests,0);
+    await postPayload(endpoint,'Device synthetic',compact);
+    assert.equal(requests,1);
+  }finally{globalThis.fetch=originalFetch}
+  console.log('Oversized Bridge payload:',size(payload),'→',size(compact),'bytes; complete observations retained.');
+}

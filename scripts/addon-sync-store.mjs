@@ -2,7 +2,7 @@ import {addonCompactKey,addonVersionMetadata,addonVersionField,VERSION_METADATA_
 import {selectVersionEvidence} from './storage-reconciliation.mjs';
 import {redis,configured,CHARACTER_KEY,addonSyncLockKey,REDIS_TYPE_GUARD,REDIS_COMPACT_READ,REDIS_PROFILE_GENERATION_GUARD,normalizedCharacterWrite} from './character-store.mjs';
 import {createHash} from 'node:crypto';
-import {addonSyncContentIdentity} from './addon-sync.mjs';
+import {addonSyncContentIdentity,compactInteractionMetadata} from './addon-sync.mjs';
 import {publicAddonSyncSummary} from './addon-sync.mjs';
 
 function environmentScope(){
@@ -44,6 +44,10 @@ export function prepareAddonSync(previous,payload,{now=Date.now()}={}){
     const prior=sections[name];
     const before=epoch(prior?.capturedAt),after=epoch(value?.capturedAt);
     const same=prior&&digest(prior)===digest(value);
+    // An upgrade can retransmit a saved snapshot at the same capture time
+    // with local interaction metadata omitted. Keep the existing raw state.
+    if(!same&&prior&&name==='interactions'&&before===after&&
+      digest(compactInteractionMetadata(prior))===digest(compactInteractionMetadata(value)))continue;
     if(Number.isFinite(after)&&(after>now+10*60*1000||after<now-30*24*60*60*1000)){
       if(same)continue;
       throw new Error('SYNC_CONFLICT: unplausible Aufnahmezeit '+name);

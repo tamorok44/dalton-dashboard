@@ -7,10 +7,10 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
-import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
+import {ADDON_SYNC_MAX_BYTES,compactInteractionMetadata,buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
 
 const execFileAsync=promisify(execFile);
-const VERSION='0.1.0-beta.5';
+const VERSION='0.1.0-beta.6';
 const TRANSPORT_VERSION='0.1.0-beta.1';
 const DEFAULT_ENDPOINT='https://dalton-dashboard-eight.vercel.app/api/addon-sync';
 const TRUSTED_NAMES=new Set(['cole dalton','chucky dalton','dolly dalton','viola dalton']);
@@ -760,9 +760,19 @@ function localDiagnosticsSummary(charDb){
     relay:relay&&typeof relay==='object'?relay:null
   };
 }
+// Keep every recorded observation. The fingerprint is local Add-on
+// bookkeeping and the item link repeats the item ID when the two agree.
+export function compactOversizedSyncPayload(payload){
+  // The sync ID is a 64-character hexadecimal string on the wire.
+  if(Buffer.byteLength(JSON.stringify({...payload,syncId:'0'.repeat(64)}))<=ADDON_SYNC_MAX_BYTES)return payload;
+  if(!payload.sections?.interactions)return payload;
+  return {...payload,sections:{...payload.sections,interactions:compactInteractionMetadata(payload.sections.interactions)}};
+}
+
 function payloadRecord(charDb,{key,transport,source,diagnostics=null}){
-  const safePayload=buildSafeAddonSyncPayload(charDb);
-  safePayload.client={transport,transportVersion:TRANSPORT_VERSION};
+  const input=buildSafeAddonSyncPayload(charDb);
+  input.client={transport,transportVersion:TRANSPORT_VERSION};
+  const safePayload=compactOversizedSyncPayload(input);
   const hash=createHash('sha256').update(JSON.stringify(addonSyncContentIdentity(safePayload))).digest('hex');
   // Idle deduplication ignores capture clocks. A wire receipt must instead
   // distinguish a later return to the same game state, and match exact retries.
@@ -878,11 +888,13 @@ export async function postPayload(endpoint,auth,payload,{cookie=null,signal=null
     'User-Agent':'DaltonDashboardSync/'+VERSION
   };
   if(cookie)headers.Cookie=cookie;
+  const wireBody=JSON.stringify(payload);
+  if(Buffer.byteLength(wireBody)>ADDON_SYNC_MAX_BYTES)throw new BridgeHttpError('Anfrage ist zu groß',413);
   const response=await fetch(url,{
     method:'POST',
     redirect:'error',
     headers,
-    body:JSON.stringify(payload),
+    body:wireBody,
     signal:requestSignal(32000,signal)
   });
   const body=await confirmedJson(response,'Sync',{sync:true});
@@ -1081,7 +1093,9 @@ async function watchSync(options,sourceOptions,send,signal,timing){
         }
         if(disposition==='rejected'){
           pending.set(record.key,{syncId:record.payload.syncId,allowedAt:Infinity});
-          console.error('Synchronisierung abgelehnt. Die SavedVariables wurden nicht verändert.');
+          console.error(error.status===413
+            ?'Synchronisierung zu groß. Die SavedVariables bleiben vollständig erhalten.'
+            :'Synchronisierung abgelehnt. Die SavedVariables wurden nicht verändert.');
           continue;
         }
         if(attempts===1)console.error('Synchronisierung konnte nicht bestätigt werden. Die Bridge versucht es automatisch erneut.');
