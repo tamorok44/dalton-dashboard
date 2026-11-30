@@ -37,9 +37,15 @@ function options(signal){
   return {access:'private',token:process.env.DALTON_PRIVATE_ARCHIVE_TOKEN,abortSignal:signal};
 }
 export function verifyBlob(blob,path){
-  const url=new URL(blob?.url);
-  if(url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash||!url.hostname.endsWith('.private.blob.vercel-storage.com')||url.pathname!=='/'+path||blob.pathname!==path)
+  const raw=blob?.url;
+  const url=new URL(raw);
+  // PUT and GET can spell the same case-insensitive DNS hostname differently.
+  // Allow only that spelling difference, never a changed authority or path.
+  const parts=typeof raw==='string'&&/^https:\/\/([^/?#]+)(\/[^?#]*)$/.exec(raw);
+  if(!parts||parts[1].toLowerCase()!==url.hostname||parts[2]!=='/'+path||
+    url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash||!url.hostname.endsWith('.private.blob.vercel-storage.com')||url.pathname!=='/'+path||blob.pathname!==path)
     throw new Error('Archivspeicher hat keine bestätigte private URL');
+  return url.href;
 }
 export function classifySnapshot(snapshot,{expectedSlugs=null,expectedRoster=null,date=null}={}){
   const entries=Object.entries(snapshot?.characters||{});
@@ -80,7 +86,7 @@ export function classifySnapshot(snapshot,{expectedSlugs=null,expectedRoster=nul
   };
 }
 function metadata(snapshot,date,blob,compressed,raw,quality,roster){
-  return {date,archiveStatus:'private',quality,roster:canonicalRoster(roster),rosterKey:rosterKey(roster),createdAt:snapshot.snapshotAt,url:blob.url,pathname:blob.pathname,
+  return {date,archiveStatus:'private',quality,roster:canonicalRoster(roster),rosterKey:rosterKey(roster),createdAt:snapshot.snapshotAt,url:verifyBlob(blob,blob.pathname),pathname:blob.pathname,
     rawBytes:raw.length,gzipBytes:compressed.length,sha256:createHash('sha256').update(compressed).digest('hex'),
     characters:Object.keys(snapshot.characters).length,endpoints:Object.keys(FOREVER_CHARACTER_ENDPOINTS).length};
 }

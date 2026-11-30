@@ -42,11 +42,15 @@ function profileRefreshMatchesData(receipt,date,data){
 function privateArchiveComplete(meta,expectedRoster=null){
   try{verifyBlob(meta,archivePath(meta.date,meta.roster));}catch{return false;}
   return meta?.archiveStatus==='private'&&['complete','partial'].includes(meta.quality?.status)&&meta.quality?.identity==='roster_id_and_slug'&&
-    typeof meta.url==='string'&&/^https:\/\/[^/]+\.private\.blob\.vercel-storage\.com\//.test(meta.url)&&
     typeof meta.sha256==='string'&&/^[a-f0-9]{64}$/.test(meta.sha256)&&Array.isArray(meta.roster)&&
     meta.characters===meta.roster.length&&rosterMatches(meta.roster,expectedRoster??meta.roster)&&meta.rosterKey===rosterKey(meta.roster);
 }
-const sameArchiveBytes=(a,b)=>['date','url','pathname','sha256','gzipBytes','rawBytes'].every(key=>a[key]===b[key]);
+function sameArchiveBytes(a,b){
+  try{
+    return ['date','pathname','sha256','gzipBytes','rawBytes'].every(key=>a[key]===b[key])&&
+      verifyBlob(a,a.pathname)===verifyBlob(b,b.pathname);
+  }catch{return false;}
+}
 function findIndexedArchive(day,existing,roster){
   const path=archivePath(day,roster);
   const previous=Array.isArray(existing?.previousArchives)?existing.previousArchives:[];

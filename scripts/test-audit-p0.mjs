@@ -8,7 +8,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {FOREVER_CHARACTER_ENDPOINTS} from './blizzard-api.mjs';
 import {rosterKey} from './daily-roster.mjs';
-import {dailySnapshotStoreConfigured,saveDailySnapshot,recoverDailySnapshot,classifySnapshot,withinArchiveDeadline} from './daily-snapshot-store.mjs';
+import {dailySnapshotStoreConfigured,saveDailySnapshot,recoverDailySnapshot,classifySnapshot,withinArchiveDeadline,verifyBlob} from './daily-snapshot-store.mjs';
 import {dailyRefreshComplete,createDailySnapshotHandler,refreshDailyCharacters} from '../api/daily-snapshot.js';
 import {prepareAddonSync,saveAddonSyncState,loadAddonSyncState} from './addon-sync-store.mjs';
 import {saveCharacters,loadDailyProfileReceipt,acquireRefreshLock,releaseRefreshLock} from './character-store.mjs';
@@ -35,14 +35,14 @@ const putImpl=async(path,body,options)=>{
   assert.equal(options.allowOverwrite,false);assert.ok(options.abortSignal instanceof AbortSignal);
   assert.equal(path,'history/private/v3/daily/2026/11/26/'+rosterKey(testRoster)+'/daltons-full.json.gz');
   assert.deepEqual(JSON.parse(gunzipSync(body).toString()),snapshot);
-  compressed=Buffer.from(body);blob={url:'https://store-fixture.private.blob.vercel-storage.com/'+path,pathname:path};
+  compressed=Buffer.from(body);blob={url:'https://Store-Fixture.private.blob.vercel-storage.com/'+path,pathname:path};
   return blob;
 };
 const getImpl=async(path,options)=>{
   assert.equal(options.access,'private');assert.equal(options.token,'private-archive-fixture');
   assert.equal(options.useCache,false);assert.ok(options.abortSignal instanceof AbortSignal);
   if(!blob||path!==blob.pathname)return null;
-  return {statusCode:200,blob,stream:new Response(compressed).body};
+  return {statusCode:200,blob:{...blob,url:new URL(blob.url).href},stream:new Response(compressed).body};
 };
 assert.equal(dailySnapshotStoreConfigured(),false);
 await assert.rejects(saveDailySnapshot(snapshot,day,{putImpl}));
@@ -69,6 +69,18 @@ shaped.characters.test.professions.data={primaries:[],secondaries:[]};
 shaped.characters.test.equipment.data={equipped_items:[]};
 assert.equal(classifySnapshot(shaped).content.validated,3,'Confirmed empty domain arrays carry schema evidence');
 assert.deepEqual(await recoverDailySnapshot(day,{getImpl,expectedRoster:testRoster}),meta);
+assert.equal(meta.url,new URL(blob.url).href,'new archive references use canonical DNS spelling');
+assert.equal(verifyBlob({...meta,url:blob.url},meta.pathname),meta.url);
+for(const invalid of [
+  meta.url.replace('store-fixture','store-fixture:443'),
+  meta.url.replace('https://','https://synthetic@'),
+  meta.url+'?x=1',meta.url+'#fragment',
+  meta.url.replace('https://','http://'),
+  meta.url.replace('private.blob','public.blob'),
+  meta.url.replace('/history/','/other/../history/'),
+  meta.url.replace('/history/','/%68istory/'),
+  ' '+meta.url
+])assert.throws(()=>verifyBlob({...meta,url:invalid},meta.pathname),/private URL/);
 assert.equal(uploads,1,'orphaned upload is recovered rather than overwritten');
 assert.equal(await recoverDailySnapshot(day,{getImpl,expectedRoster:[{slug:'other',id:321}]}),null,'different roster has independent immutable object path');
 const duplicated=structuredClone(snapshot);duplicated.characters.other=structuredClone(duplicated.characters.test);duplicated.characters.other.profile.data.name='Other';
@@ -153,6 +165,9 @@ assert.deepEqual(events,['lock','roster','recover','register','release']);
 stored={...committedArchive,quality:{...committedArchive.quality,content:{status:'complete'}}};
 assert.equal((await runDaily()).value.snapshot.quality.content.status,'partial','Report quality reconstructed from the authenticated bytes');
 assert.deepEqual(stored,committedArchive);
+stored={...committedArchive,url:committedArchive.url.replace('store-fixture','Store-Fixture')};
+assert.equal((await runDaily()).value.reason,'already_completed','legacy mixed-case DNS reference confirms the same archive');
+assert.deepEqual(stored,committedArchive,'confirmed reference is rewritten in canonical DNS spelling');
 for(const read of [()=>null,()=>({...meta,sha256:'f'.repeat(64)}),()=>({...meta,url:meta.url.replace('fixture.private','other.private')}),()=>({...meta,gzipBytes:meta.gzipBytes+1}),()=>{throw Error('fixture read denied');}]){
   readArchiveOverride=read;events.length=0;
   const rejected=await runDaily();
