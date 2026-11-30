@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {runInNewContext} from 'node:vm';
 import {HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics} from '../hunter-pets.js';
 import {reputationStages,reputationColors} from '../reputation-data.js';
 import {createTalentPlanner} from '../talent-planner.js';
@@ -848,6 +849,26 @@ assert.ok(heroHtml.includes('<link rel="icon" href="/bridge-tray.svg"'),'Compact
 assert.ok(heroHtml.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ios-20261124c" sizes="180x180">'),'iOS receives a real PNG Dalton sheriff-star as Apple touch icon');
 assert.equal(manifest.icons[0].purpose,'any','Android regular manifest icon uses the unambiguous any purpose');
 const sw=read('sw.js');
+{
+  const listeners=new Map();
+  let claimOrder,finishRemoval,startRemoval,activation;
+  const removal=new Promise(resolve=>{finishRemoval=resolve});
+  const started=new Promise(resolve=>{startRemoval=resolve});
+  const deleted=[];
+  const current=sw.match(/^const CACHE="([^"]+)";/m)[1];
+  runInNewContext(sw,{
+    self:{addEventListener:(name,listener)=>listeners.set(name,listener),clients:{claim:()=>{claimOrder=[...deleted];}}},
+    caches:{keys:async()=>[current,'daltons-audit-obsolete','unrelated-cache'],delete:async key=>{
+      startRemoval();await removal;deleted.push(key);
+    }}
+  });
+  listeners.get('activate')({waitUntil:promise=>{activation=promise;}});
+  await started;
+  assert.equal(claimOrder,undefined,'An installing worker cannot claim clients during delayed cache migration');
+  finishRemoval();
+  await activation;
+  assert.deepEqual(claimOrder,['daltons-audit-obsolete'],'Only obsolete application caches are removed before takeover');
+}
 assert.ok(sw.includes('"/icon.svg"')&&sw.includes('"/android-icon.svg"')&&sw.includes('"/android-icon-maskable.svg"')&&sw.includes('"/bridge-tray.svg"')&&sw.includes('"/bridge-branding.svg"')&&sw.includes('"/apple-touch-icon.png?v=ios-20261124c"'),'All Dalton branding icons including Android and iOS variants are available offline');
 const addonCi=read('.github/workflows/addon-ci.yml');
 assert.ok(addonCi.includes('Dalton Dashboard Bridge.svg')&&addonCi.includes('Dalton Dashboard Kompakt.svg'),'Bridge player packages ship the matching icon family');

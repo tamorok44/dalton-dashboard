@@ -1,14 +1,15 @@
-const CACHE="daltons-audit-v107";
+const CACHE="daltons-audit-v108";
 const ownCache=key=>/^daltons-(?:talent-planner-|refresh-security-|audit-)/.test(key);
 const ASSETS=["/","/quest-marker.png","/styles.css?v=addon-einrichtung-20261129a","/app.js?v=addon-einrichtung-20261129a","/talent-planner.js","/talent-text-quality.js","/talent-personal-state.js","/hunter-pets.js","/reputation-data.js","/icon.svg","/android-icon.svg","/android-icon-maskable.svg","/apple-touch-icon.png?v=ios-20261124c","/bridge-tray.svg","/bridge-branding.svg","/dalton-crest.svg","/level-sheriff.svg?v=level-sheriff-20261120b","/skyborne-horizon.svg?v=mainstreet-20261120c","/skyborne-mainstreet-mobile.svg?v=mainstreet-20261120c","/scene-cole.svg?v=wow-colors-20261121a","/scene-dolly.svg?v=wow-colors-20261121a","/scene-chucky.svg?v=wow-colors-20261121a","/scene-viola.svg?v=wow-colors-20261121a"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
-  event.waitUntil(Promise.all([
-    caches.keys().then(keys=>Promise.all(keys.filter(key=>ownCache(key)&&key!==CACHE).map(key=>caches.delete(key)))),
-    self.clients.claim()
-  ]));
+  // Clients may make requests immediately after claim. Finish migrating the
+  // cache first so a controlled page always sees the completed activation.
+  event.waitUntil(caches.keys()
+    .then(keys=>Promise.all(keys.filter(key=>ownCache(key)&&key!==CACHE).map(key=>caches.delete(key))))
+    .then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{
   const url=new URL(event.request.url);
