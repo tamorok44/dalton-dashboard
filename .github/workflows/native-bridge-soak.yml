@@ -1,0 +1,53 @@
+name: Dalton native einstündige Bridge-Messung
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['.github/workflows/native-bridge-soak.yml']
+permissions:
+  contents: read
+jobs:
+  native-soak:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      DALTON_SOAK_SECONDS: '3600'
+      DALTON_SOAK_CANDIDATE: 'a78cae924d07e4022f334806a92e35b1f20e97ce'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'a78cae924d07e4022f334806a92e35b1f20e97ce'
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+      - name: Windows-Binärdatei und einstündige Messung
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne $env:DALTON_SOAK_CANDIDATE) { throw "Wrong candidate" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          bun build scripts/dalton-sync-client.mjs --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --windows-hide-console --target=bun-windows-x64 --outfile dist/DaltonDashboardBridge.exe
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          node scripts/fixtures/bridge-resource-soak.mjs (Resolve-Path dist/DaltonDashboardBridge.exe).Path
+          if ($LASTEXITCODE -ne 0) { throw "Soak failed" }
+      - name: Native Mac-Binärdatei und einstündige Messung
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DALTON_SOAK_CANDIDATE"
+          mkdir -p dist
+          case "$(uname -m)" in
+            arm64) target=bun-darwin-arm64 ;;
+            x86_64) target=bun-darwin-x64 ;;
+            *) exit 1 ;;
+          esac
+          bun build scripts/dalton-sync-client.mjs --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target="$target" --outfile dist/DaltonDashboardBridge
+          node scripts/fixtures/bridge-resource-soak.mjs "$PWD/dist/DaltonDashboardBridge"
