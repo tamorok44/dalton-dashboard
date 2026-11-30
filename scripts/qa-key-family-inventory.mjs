@@ -6,6 +6,9 @@ const root=resolve(process.argv[2]||'candidate'),expected='819dc2fa103f7cae12983
 assert.equal(execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),expected);
 const files=execFileSync('git',['-C',root,'ls-files','-z','scripts','api'],{encoding:'utf8'}).split('\0').filter(x=>/\.(?:mjs|js)$/.test(x)&&!/(?:^|\/)(?:test-|fixtures\/|browser-.*regression)/.test(x));
 const families=[
+ ['media-batch-lease',/^dalton-dashboard:knowledge-media:batch:v1$/,'quarantine','90-second exclusive media batch lease; never replay.'],
+ ['media-namespace-cache',/^dalton-dashboard:knowledge-media:namespace:v1$/,'review','Six-hour resolved namespace cache; verify current namespace before restoring.'],
+ ['talent-rule-observations',/^dalton-dashboard:talent-rules:(?:preview|production):v1$/,'review','Build-specific observation with validity deadline; preserve only after source/build/expiry review.'],
  ['device-grants-and-invites',/^dalton-dashboard:addon-device:v1:/,'quarantine','Never restore old grants; re-enroll under new binding.'],
  ['refresh-and-daily-locks',/^dalton-dashboard:(?:refresh:|history:daily:lock:)|(?:lock|:attempt)(?:$|:|-)/i,'quarantine','Transient leases, permits and cooldowns must not be replayed.'],
  ['provider-budgets',/^dalton-dashboard:.*(?:budget|quota)/i,'quarantine','Retain audit record; reconcile current provider consumption before reopening.'],
