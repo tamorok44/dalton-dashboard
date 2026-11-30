@@ -1,0 +1,543 @@
+{
+  "schema": 1,
+  "candidate": "819dc2fa103f7cae12983f80ee4df5e3d16856f5",
+  "checkedAt": "2026-11-30",
+  "scope": "static repository classification and published terms, no live data inspection or provider writes",
+  "sourceTerms": [
+    {
+      "id": "blizzard",
+      "url": "https://www.blizzard.com/de-de/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/nutzungsbestimmungen-fur-die-entwickler-api-von-blizzard",
+      "finding": "30-day maximum API data retention, refresh/character existence rules; privacy obligations",
+      "verification": "indexed official German and English search results, full page direct request returned 403; specific exceptions and contractual permissions not verified"
+    },
+    {
+      "id": "foreverdb",
+      "url": "https://foreverdb.net/developers",
+      "finding": "visible attribution link; own data GPLv3 with notices; each source record has applicable separate license",
+      "verification": "indexed provider results; direct page fetch unavailable; actual records and notices not verified"
+    },
+    {
+      "id": "foreverspec",
+      "url": "https://foreverspec.com/about/",
+      "finding": "rights for copied or archived assets not established",
+      "verification": "direct page fetch unavailable; earlier repository source register only"
+    }
+  ],
+  "staticRedisLiterals": [
+    {
+      "literal": "dalton-dashboard:addon-device:v1:",
+      "family": "device-grants-and-invites",
+      "class": "credential",
+      "handling": "quarantine-never-replay",
+      "required": "absolute expiry, revocation, credential deletion and independent regrant",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:addon-summary:v1:",
+      "family": "addon-state",
+      "class": "mixed-player-observation",
+      "handling": "owner-classification-required",
+      "required": "per-field original capture time, player authorization, API-derived vs own observation, erasure and relay copies",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:addon-sync:v1:",
+      "family": "addon-state",
+      "class": "mixed-player-observation",
+      "handling": "owner-classification-required",
+      "required": "per-field original capture time, player authorization, API-derived vs own observation, erasure and relay copies",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:characters:v1",
+      "family": "roster",
+      "class": "mixed-player-profile",
+      "handling": "owner-classification-required",
+      "required": "per-domain API origin/refresh times; bundled fallback and old generations included",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:core:compact:v2:preview",
+      "family": "version-and-core",
+      "class": "mixed-generation-metadata",
+      "handling": "owner-classification-required",
+      "required": "distinguish non-identifying integrity data from character identities and receipt contents",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:core:compact:v2:production",
+      "family": "version-and-core",
+      "class": "mixed-generation-metadata",
+      "handling": "owner-classification-required",
+      "required": "distinguish non-identifying integrity data from character identities and receipt contents",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:data-version:meta:v1",
+      "family": "version-and-core",
+      "class": "mixed-generation-metadata",
+      "handling": "owner-classification-required",
+      "required": "distinguish non-identifying integrity data from character identities and receipt contents",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:build-delta:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:class-master:v9:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:class-spell-locale:v2",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:daily-budget:v1:",
+      "family": "provider-budgets",
+      "class": "operations-counter",
+      "handling": "quarantine-never-replay",
+      "required": "counter period and fresh provider reconciliation",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:item:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:minute-budget:v1:",
+      "family": "provider-budgets",
+      "class": "operations-counter",
+      "handling": "quarantine-never-replay",
+      "required": "counter period and fresh provider reconciliation",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:profession-master:v4:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:spell:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:vendor:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:game-catalog:meta:v1",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:game-catalog:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:history:changes:v1",
+      "family": "history",
+      "class": "mixed-archive-reference-or-profile-history",
+      "handling": "owner-classification-required",
+      "required": "daily raw archive origin/expiry, before/after profile changes, legacy and modern pointers, immutable references",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:index:v1",
+      "family": "history",
+      "class": "mixed-archive-reference-or-profile-history",
+      "handling": "owner-classification-required",
+      "required": "daily raw archive origin/expiry, before/after profile changes, legacy and modern pointers, immutable references",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:last:v1",
+      "family": "history",
+      "class": "mixed-archive-reference-or-profile-history",
+      "handling": "owner-classification-required",
+      "required": "daily raw archive origin/expiry, before/after profile changes, legacy and modern pointers, immutable references",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:lock:",
+      "family": "refresh-and-daily-locks",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:knowledge-media:batch:v1",
+      "family": "media-batch-lease",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:knowledge-media:namespace:v1",
+      "family": "media-namespace-cache",
+      "class": "third-party-media-metadata",
+      "handling": "source-license-and-expiry-review",
+      "required": "source rights and freshness",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:known-world-locations:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:live-knowledge:v1:",
+      "family": "observations",
+      "class": "mixed-player-observation",
+      "handling": "owner-classification-required",
+      "required": "player authorization, build, capture time, direct/relay provenance, erasure",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:media-registry:v1",
+      "family": "media",
+      "class": "third-party-media",
+      "handling": "source-license-and-expiry-review",
+      "required": "origin and usage rights per asset including archived images; references and caches",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:pet-localization:v3:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:pet-rules:v1",
+      "family": "pet-rules",
+      "class": "mixed-rule-evidence",
+      "handling": "source-license-and-expiry-review",
+      "required": "own calculation vs copied data and observations, provenance and build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:quest-catalog:latest:v1",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:quest-catalog:v1",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:refresh:lock",
+      "family": "refresh-and-daily-locks",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:refresh:manual:cooldown",
+      "family": "refresh-and-daily-locks",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:talent-rules:preview:v1",
+      "family": "talent-rule-observations",
+      "class": "mixed-rule-evidence",
+      "handling": "source-license-and-expiry-review",
+      "required": "original observation/build validity and source rights",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:talent-rules:production:v1",
+      "family": "talent-rule-observations",
+      "class": "mixed-rule-evidence",
+      "handling": "source-license-and-expiry-review",
+      "required": "original observation/build validity and source rights",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:talent-tree-catalog:v2",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:talent-tree-catalog:v3:all-classes",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:item-recipes:v3:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master-draft:v2",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master-refresh-lock:v1",
+      "family": "refresh-and-daily-locks",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master:v2",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:meta-refresh-lock:v1",
+      "family": "refresh-and-daily-locks",
+      "class": "transient-lease",
+      "handling": "quarantine-never-replay",
+      "required": "absolute lease expiry, no restore",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:meta:v1",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:recipes:v3:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:search:v1:",
+      "family": "master-and-caches",
+      "class": "mixed-third-party-catalog",
+      "handling": "source-license-and-expiry-review",
+      "required": "per-record source/license, provenance, applicable expiry, redistribution notices, build",
+      "physicalExistenceVerified": false,
+      "retentionAttested": false,
+      "rightsAttested": false
+    }
+  ],
+  "repositoryFallback": {
+    "path": "data/characters.json",
+    "generatedAt": "2026-11-20T09:05:22.927Z",
+    "recordCount": 4,
+    "containsPlayerField": true,
+    "containsProfileFields": true,
+    "publicRepository": true,
+    "sourceRightsAttested": false,
+    "actualProfileValuesIncluded": false,
+    "ageGateVerified": false
+  },
+  "archivePaths": [
+    {
+      "path": "history/private/v3/daily/YYYY/MM/DD/<rosterHash>/daltons-full.json.gz",
+      "source": "scripts/daily-snapshot-store.mjs:27-37,129-166",
+      "class": "raw-profile-archive",
+      "retentionAttested": false
+    },
+    {
+      "path": "legacy/public archives and previousArchives",
+      "source": "scripts/history-store.mjs; scripts/qa-archive-relocation.mjs",
+      "class": "historical-raw-profile-archive",
+      "retentionAttested": false
+    },
+    {
+      "path": "encrypted local backup copies",
+      "source": "scripts/isolated-backup-engine.mjs; scripts/persist-isolated-backup.mjs",
+      "class": "mixed-source-backup",
+      "retentionAttested": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "B6-01",
+      "status": "open",
+      "source": "scripts/history-store.mjs:158-183",
+      "detail": "RPUSH history before/after values and daily pointers; these paths do not apply per-record age limit or pruning."
+    },
+    {
+      "id": "B6-02",
+      "status": "open",
+      "source": "scripts/daily-snapshot-store.mjs:129-166",
+      "detail": "immutable raw archive write and authenticated read, no age gate or erasure in these functions."
+    },
+    {
+      "id": "B6-03",
+      "status": "open",
+      "source": "scripts/character-store.mjs:77-114; data/characters.json",
+      "detail": "bundled fallback available and profile generation validated, no maximum age gate in these readers; original per-domain source and fallback date must be distinguished."
+    },
+    {
+      "id": "B6-04",
+      "status": "open",
+      "source": "scripts/refresh-service.mjs:19-118",
+      "detail": "merged previous fields and incremented generation do not by themselves prove fresh underlying source observations."
+    }
+  ],
+  "requiredOwnerDecision": [
+    "Confirm source-specific terms and exception scope, including API versus Armory-scraped data, own observations, derived values and public repository fallback.",
+    "Authorize actual inventory of private and legacy-public archives, Redis, bundled files, caches, Git history and backups; only counts/opaque IDs in acceptance evidence.",
+    "Approve explicit retention and deletion matrix and participant authorization, including mixed-origin records, before implementation of irreversible deletion.",
+    "Confirm licensing and notices by actual imported data family and media source."
+  ],
+  "releaseAuthorized": false,
+  "externalCaseClosed": false
+}
