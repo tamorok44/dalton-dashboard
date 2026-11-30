@@ -1,0 +1,3 @@
+{"targetGuards":true,"namespaceMapping":true,"providerContacted":false}
+{"freezeEvidenceGuard":true,"authoritativeExportGate":true,"legacyActivationGate":true,"providerContacted":false}
+{"inventorySelfTest":true,"missingPairSideDetected":true,"missingQuarantineDetected":true,"metadataAndScopeBound":true,"missingReferencedQuarantineDetected":true,"nonmatchingQuarantineBytesDetected":true}

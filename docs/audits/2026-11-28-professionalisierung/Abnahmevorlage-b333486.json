@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 2,
+  "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+  "isolation": {
+    "testProjectId": null,
+    "productionProjectId": null,
+    "testRedisId": null,
+    "productionRedisId": null,
+    "testBlobId": null,
+    "productionBlobId": null,
+    "origin": null,
+    "productionOrigins": [],
+    "deploymentId": null,
+    "protected": false,
+    "syntheticOnly": false,
+    "cronDisabled": false,
+    "operator": null,
+    "reviewer": null,
+    "noAdditionalCost": false,
+    "quotaEvidenceFile": null,
+    "quotaEvidenceSha256": null
+  },
+  "artifacts": [
+    {
+      "product": "bridge-windows",
+      "variant": "player",
+      "artifactId": "15355346435",
+      "evidenceFile": "DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.7.evidence.json"
+    },
+    {
+      "product": "bridge-macos",
+      "variant": "player",
+      "artifactId": "15355365922",
+      "evidenceFile": "DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.6.evidence.json"
+    },
+    {
+      "product": "addon",
+      "variant": "curseforge",
+      "artifactId": "15355280650",
+      "evidenceFile": "DaltonDashboard-0.1.0-beta.3.evidence.json"
+    },
+    {
+      "product": "dashboard-frontend",
+      "variant": "deployment",
+      "artifactId": "15355006521",
+      "evidenceFile": "DaltonDashboard-Frontend-0.1.0-beta.5.evidence.json"
+    },
+    {
+      "product": "dashboard-backend",
+      "variant": "deployment",
+      "artifactId": "15355006521",
+      "evidenceFile": "DaltonDashboard-Backend-0.1.0-beta.2.evidence.json"
+    }
+  ],
+  "previousPackages": [
+    {
+      "product": "bridge-windows",
+      "version": "0.1.0-beta.5",
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "sha256": null,
+      "artifactId": "15353206821",
+      "evidenceFile": "DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.5.evidence.json"
+    },
+    {
+      "product": "bridge-macos",
+      "version": "0.1.0-beta.4",
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "sha256": null,
+      "artifactId": "15353485660",
+      "evidenceFile": "DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.4.evidence.json"
+    },
+    {
+      "product": "dashboard",
+      "version": "0.1.0-beta.4",
+      "commit": "ef868b0d4db19423033f31d213c98b28b94530fc",
+      "sha256": null,
+      "artifactId": "15352967435",
+      "evidenceFile": "DaltonDashboard-Web-0.1.0-beta.4.evidence.json",
+      "deploymentId": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "B1-redis-blob-rights",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B2-function-deadlines",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B3-daily-archive",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B4-restore-reconcile",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B5-metering",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B6-retention-rights",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "B7-old-writer-inventory",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N4",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N5",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "windows-N6",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N4",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N5",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-arm64-N6",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N4",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N5",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "macos-x64-N6",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "ios-M1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "ios-M2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "ios-M3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "android-M1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "android-M2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "android-M3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "wow-W1",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "wow-W2",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "wow-W3",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "wow-W4",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "wow-W5",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    },
+    {
+      "id": "frontend-assistive-technology",
+      "status": "pending",
+      "observedAt": null,
+      "environment": null,
+      "evidenceFile": null,
+      "evidenceSha256": null
+    }
+  ]
+}

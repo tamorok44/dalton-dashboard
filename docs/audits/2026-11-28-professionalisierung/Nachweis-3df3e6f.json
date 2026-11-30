@@ -1,0 +1,178 @@
+{
+  "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+  "platform": "Linux, synthetische Daten, Serverprüfungen über Unix-Sockets",
+  "nodeRedis": [
+    {
+      "node": "v22.23.5",
+      "redis": "7.0.15",
+      "suite": {
+        "passed": 176,
+        "failed": 0
+      },
+      "deviceLifecycle": "passed",
+      "providerFixture": {
+        "passedStages": 6,
+        "calls": 151,
+        "realProvider": false
+      },
+      "historical": {
+        "commit": "243952c59c868291eb02db3f08a18d92adc6ca49",
+        "coreGroups": 124,
+        "unshortenedGroups": 17,
+        "previousIndependentCandidateAlsoPassed": "591c2a12cdae2b6fec3f800112495b322b2e81ad"
+      }
+    },
+    {
+      "node": "v26.13.1",
+      "redis": "8.0.2",
+      "suite": {
+        "passed": 176,
+        "failed": 0
+      },
+      "deviceLifecycle": "passed",
+      "providerFixture": {
+        "passedStages": 6,
+        "calls": 151,
+        "realProvider": false
+      },
+      "historical": {
+        "commit": "243952c59c868291eb02db3f08a18d92adc6ca49",
+        "coreGroups": 124,
+        "unshortenedGroups": 17,
+        "previousIndependentCandidateAlsoPassed": "591c2a12cdae2b6fec3f800112495b322b2e81ad"
+      }
+    }
+  ],
+  "relay": {
+    "version": "Lua 5.1.5",
+    "cases": [
+      "changeDuringTransfer",
+      "permanentThrottle",
+      "onlyCurrentReceipts",
+      "reversionDuringLostReceipt",
+      "offlineRelay",
+      "boundedReceive"
+    ]
+  },
+  "macosWrapper": {
+    "environment": "Linux Zsh mit Plist-Parser und simulierten macOS-Diensten",
+    "cases": [
+      {
+        "id": "N6-invalid-code-before-remote-commit",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "previousBinaryKept": true,
+        "priorConfigurationKept": true
+      },
+      {
+        "id": "N4-N6-special-home-bootstrap-interruption",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "journalSurvives": true,
+        "noSecondEnrollment": true,
+        "plistPathsRoundTrip": true
+      },
+      {
+        "id": "N4-N6-kickstart-interruption",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "noCompletionReceipt": true,
+        "journalSurvives": true
+      },
+      {
+        "id": "N5-deinstall-after-interrupted-enrollment",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "candidateBinaryKept": true,
+        "newUninstallerAvailable": true,
+        "journalAwareRevokeCalled": true
+      },
+      {
+        "id": "N5-service-absence-required",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "ambiguousStopRetainsFiles": true,
+        "confirmedAbsenceAllowsCleanup": true
+      },
+      {
+        "id": "N3-update-without-invitation",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "existingDeviceStateUnchanged": true,
+        "noEnrollOrRevoke": true,
+        "candidateBinaryInstalled": true
+      },
+      {
+        "id": "N4-existing-mutation-lock",
+        "evidence": "Linux Zsh, synthetic CLI and launchctl, Python plist parser",
+        "noShellCliOrLaunchAttempt": true,
+        "existingLockPreserved": true
+      }
+    ]
+  },
+  "pwa": [
+    {
+      "engine": "chromium",
+      "browserVersion": "156.0.8078.79",
+      "platform": "linux",
+      "profile": "Pixel 7",
+      "oldCommit": "9f091f45a992970421d1a544945e827436448dc1",
+      "newCommit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "oldCache": "daltons-audit-v105",
+      "newCache": "daltons-audit-v106",
+      "oldShellSurvivedFailedUpdate": true,
+      "newShellPassedOfflineReopen": true,
+      "oldCacheRemoved": true,
+      "unrelatedCachePreserved": true,
+      "syntheticApiNotCached": true,
+      "exactShellAndAppBytesVerified": true,
+      "cachedStaticAssets": 23
+    },
+    {
+      "engine": "webkit",
+      "browserVersion": "26.0",
+      "platform": "linux",
+      "profile": "iPhone 13",
+      "oldCommit": "9f091f45a992970421d1a544945e827436448dc1",
+      "newCommit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "oldCache": "daltons-audit-v105",
+      "newCache": "daltons-audit-v106",
+      "oldShellSurvivedFailedUpdate": true,
+      "newShellPassedOfflineReopen": true,
+      "oldCacheRemoved": true,
+      "unrelatedCachePreserved": true,
+      "syntheticApiNotCached": true,
+      "exactShellAndAppBytesVerified": true,
+      "cachedStaticAssets": 23
+    }
+  ],
+  "localPackages": [
+    {
+      "schemaVersion": 1,
+      "product": "addon",
+      "version": "0.1.0-beta.2",
+      "variant": "curseforge",
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "sourceDirty": false,
+      "contracts": {
+        "savedVariables": 1,
+        "relay": 1
+      },
+      "artifact": "DaltonDashboard-0.1.0-beta.2.zip",
+      "sha256": "8043552c6a26b0b4ded3a5fbdc226d0a2cc396663e5246284ab721730217a2d9",
+      "bytes": 28370
+    },
+    {
+      "schemaVersion": 1,
+      "product": "sync-companion",
+      "version": "0.1.0-beta.2",
+      "variant": "node",
+      "commit": "3df3e6fb1641364de9fc59f4f42f69bcd4e4695c",
+      "sourceDirty": false,
+      "contracts": {
+        "bridgeCore": "0.1.0-beta.2",
+        "savedVariables": 1,
+        "syncPayload": 1,
+        "deviceApi": 3,
+        "deviceRecord": 1
+      },
+      "artifact": "DaltonDashboardSyncCompanion-0.1.0-beta.2.zip",
+      "sha256": "39185dfdfec5b36dcf77c3d4bebe2139897d52e40e46e10cb2626568bb297e00",
+      "bytes": 25040
+    }
+  ]
+}

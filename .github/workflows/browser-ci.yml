@@ -32,14 +32,16 @@ jobs:
             browser: webkit
             label: macOS WebKit und iPhone
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Fest versionierte Browser-Testwerkzeuge installieren
-        run: npm install --prefix "${{ runner.temp }}/dalton-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+        run: npm install --prefix "${{ runner.temp }}/dalton-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
       - name: Browser und Linux-Systembibliotheken installieren
         if: runner.os == 'Linux'
         run: node "${{ runner.temp }}/dalton-browser/node_modules/playwright/cli.js" install --with-deps ${{ matrix.browser }}
@@ -51,10 +53,11 @@ jobs:
           DALTON_PLAYWRIGHT_MODULE: ${{ runner.temp }}/dalton-browser/node_modules/playwright/index.mjs
           DALTON_BROWSER: ${{ matrix.browser }}
           DALTON_BROWSER_REPORT: browser-report
+          DALTON_AXE_PATH: ${{ runner.temp }}/dalton-browser/node_modules/axe-core/axe.min.js
         run: node scripts/browser-talent-regression.mjs
       - name: Berichte und Screenshots archivieren
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dalton-browser-${{ matrix.os }}-${{ matrix.browser }}
           path: browser-report/

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.3
+
+- Ein älterer, verspätet eintreffender Relay-Stand kann einen neueren bestätigten Stand im Postfach nicht ersetzen. Bestätigungen bleiben an den konkreten Versand gebunden. Ältere Add-on-Versionen mit nachvollziehbarer Aufnahmezeit bleiben kompatibel.
+- Das Relay-Postfach speichert nur die vorgesehenen Datendomänen. Unbekannte Formate lassen den vorhandenen Stand erhalten. Andere Charaktere lösen für ihre lokalen Daten keine Relay-Timer aus.
+- Das Add-on initialisiert Build-Metadaten und Diagnoselisten einmal pro geladenem SavedVariables-Datensatz. Fehlerhaft typisierte Altwerte in den Metadaten blockieren den Spielstart dadurch nicht mehr.
+
+## 0.1.0-beta.2
+
+- Das Ingame-Relay behält Änderungen, die während einer Übertragung entstehen, und erkennt Bestätigungen nur für den passenden Versand.
+- Wiederholungen bei anhaltender Drosselung und gleichzeitig offene Empfangsvorgänge sind begrenzt. Übertragungsformat und zulässige Datendomänen bleiben erhalten.
+
 ## 0.1.0-beta.1
 
 ### Neu

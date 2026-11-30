@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "commit": "1ddebcc99be59f5749063aca6726397ddd512c72",
+  "branch": "audit-remediation/p0-20261126",
+  "scoreChanges": {
+    "ARC02": {
+      "scores": {
+        "Gesamt": 20,
+        "Frontend": 20,
+        "Backend": 20
+      },
+      "evidence": "11 Domänen und 93 Datenpfade überprüft; Erweiterungen erfordern eine Zuordnung."
+    },
+    "DB04": {
+      "scores": {
+        "Windows": 5,
+        "macOS": 5
+      },
+      "evidence": "Gerätekonfiguration und Journal aus isolierter Kopie gelesen; beschädigter oder verlinkter Zustand wird abgewiesen."
+    },
+    "DB05": {
+      "scores": {
+        "Gesamt": 15,
+        "Backend": 15
+      },
+      "evidence": "Synthetischer Frist-, Auskunfts-, Lösch- und Restore-Nachweis einschließlich gehaltenen und konkurrierend geänderten Bestands."
+    },
+    "SRC05": {
+      "scores": {
+        "Gesamt": 20,
+        "Frontend": 20,
+        "Backend": 20
+      },
+      "evidence": "Maschinenlesbare Regel-, Profil-, Rang- und Vergleichslücken aus vorhandenen Nachweisen. 12 unbestätigte quantitative Effekte bleiben offen."
+    },
+    "FUT04": {
+      "scores": {
+        "Gesamt": 20,
+        "Backend": 20
+      },
+      "evidence": "20.000 zyklische Aufbewahrungseinträge und unabhängige SHA-256-Restore-Inventur über 20.000 Speicherpaare inklusive Manipulationsprobe."
+    },
+    "SEC02": {
+      "scores": {
+        "Windows": 15
+      },
+      "evidence": "Native Windows-CI belegt die beiden DACL-Rollen, die Vererbung bei Neuanlage und das Abweisen eines Junction-Pfads."
+    }
+  },
+  "local": {
+    "node22Redis7": {
+      "passed": 188,
+      "failed": 0,
+      "inventoryMs": 250,
+      "restoreMs": 620
+    },
+    "node26Redis8": {
+      "passed": 188,
+      "failed": 0,
+      "inventoryMs": 178,
+      "restoreMs": 468
+    },
+    "providerAccess": false,
+    "packages": [
+      {
+        "product": "addon",
+        "variant": "curseforge",
+        "archive": "DaltonDashboard-0.1.0-beta.3.zip",
+        "size": 29048,
+        "entries": 14,
+        "sha256": "bcdde2be754f58c8c0dc32b04473d07c63264469a7672f6edacdc74a315553de",
+        "sameBytesReArchive": true
+      },
+      {
+        "product": "sync-companion",
+        "variant": "node",
+        "archive": "DaltonDashboardSyncCompanion-0.1.0-beta.5.zip",
+        "size": 29572,
+        "entries": 5,
+        "sha256": "6ece33bbc00414edcad8330519140b3fc378d87f0bee6ef38370e31eb2af874b",
+        "sameBytesReArchive": true
+      },
+      {
+        "product": "bridge-macos",
+        "variant": "operator",
+        "archive": "DaltonDashboardBridge-macOS-0.1.0-beta.5.zip",
+        "size": 83843647,
+        "entries": 6,
+        "sha256": "ebbc584d6e002b807953e9b55ac12054f488b1b75fcd61479a831a495c482033",
+        "sameBytesReArchive": true
+      },
+      {
+        "product": "bridge-macos",
+        "variant": "player",
+        "archive": "DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.5.zip",
+        "size": 83845621,
+        "entries": 7,
+        "sha256": "5b2fe2886caf8deed63ee43948d1ed530c4b0a55c5e99f49ad343493fa1ecad5",
+        "sameBytesReArchive": true
+      },
+      {
+        "product": "bridge-windows",
+        "variant": "operator",
+        "archive": "DaltonDashboardBridge-Windows-0.1.0-beta.6.zip",
+        "size": 54454803,
+        "entries": 9,
+        "sha256": "060dad577589ce23637adcc32aea2de3d824fa5d1610892ae474f89cd5ab1620",
+        "sameBytesReArchive": true
+      },
+      {
+        "product": "bridge-windows",
+        "variant": "player",
+        "archive": "DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.6.zip",
+        "size": 54456731,
+        "entries": 10,
+        "sha256": "669d0d892ef7a49c927d41dfbe36cdbeb1615bf311342e7d20b6a66c3150ee4c",
+        "sameBytesReArchive": true
+      }
+    ],
+    "recompiledBinaries": [
+      {
+        "name": "DaltonDashboardBridge-macos-arm64",
+        "target": "bun-darwin-arm64",
+        "format": "Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|BINDS_TO_WEAK|PIE|HAS_TLV_DESCRIPTORS>",
+        "sameBytesRecompile": true,
+        "bytes": 89209602
+      },
+      {
+        "name": "DaltonDashboardBridge-macos-x64",
+        "target": "bun-darwin-x64",
+        "format": "Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|BINDS_TO_WEAK|PIE|HAS_TLV_DESCRIPTORS>",
+        "sameBytesRecompile": true,
+        "bytes": 98300208
+      },
+      {
+        "name": "DaltonDashboardBridge.exe",
+        "target": "bun-windows-x64",
+        "format": "PE32+ executable for MS Windows 6.00 (GUI), x86-64, 13 sections",
+        "sameBytesRecompile": true,
+        "bytes": 115418112
+      }
+    ],
+    "chromeContrastMinimum": 13.296141601205388,
+    "browserCases": {
+      "chromium": 4,
+      "wpeWebkit": 4
+    },
+    "linuxBridgeSoak": {
+      "status": "passed",
+      "platform": "linux",
+      "runtime": "Node 22.23.5",
+      "durationSeconds": 608.33,
+      "applicationRequests": 5,
+      "requestBytes": 4045,
+      "replyBytes": 990,
+      "sourceOpens": 6,
+      "sourceBytes": 6546,
+      "coreCpuSeconds": 0.177781,
+      "maxSampledCoreRssBytes": 63565824,
+      "isolated": true
+    }
+  },
+  "ciRuns": {
+    "dashboard": 46370071658,
+    "browser": 46370071722,
+    "addonAndBridges": 46370071716,
+    "offlineData": 46370071710,
+    "deviceEnrollment": 46370071638
+  },
+  "artifacts": {
+    "windowsPlayer": 15354880203,
+    "macosPlayer": 15353633726,
+    "addon": 15353952703,
+    "dashboardSource": 15354007927
+  }
+}

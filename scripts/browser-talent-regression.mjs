@@ -4,6 +4,7 @@ import {readFileSync,mkdirSync,writeFileSync,statSync,createReadStream} from 'no
 import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
+import {HUNTER_PET_RULEBOOK_VERSION} from '../hunter-pets.js';
 import {createTalentPlannerHandler} from './talent-planner-api.mjs';
 import {correctTalentDisplay} from './talent-display-corrections.mjs';
 import coverage from '../data/talent-planning/coverage-2026-11-25.json' with {type:'json'};
@@ -42,11 +43,30 @@ const displayCatalog={classes:Object.fromEntries(Object.entries(displayMaster.cl
 for(const c of roster.filter(c=>[2,3,11].includes(c.classId))){c.talentDetailsVerified=true;c.talentDetails=displayMaster.classes[c.classId].trees.map(t=>({name:t.name,spentPoints:0,talents:[]}));}
 const mageCharacter=roster.find(c=>c.classId===8),mageFrost=displayMaster.classes[8].trees.find(t=>t.id===11601),mageNode=mageFrost.talents.find(n=>n.id===105779);
 mageCharacter.talentDetailsVerified=true;mageCharacter.talentsVerified=true;mageCharacter.talents='Frost: 3';mageCharacter.talentDetails=[{name:'Frost',spentPoints:3,talents:[{id:mageNode.profileId,rank:3,spellId:mageNode.rankSpellIds[0]}]}];
+// Deliberately reproduce an old stored record that still carries fresh flags
+// after a failed profile fetch. The browser and pet calculation must defend
+// independently of the server projection.
+const staleHunter={...roster.find(c=>c.classId===3),scrapeOk:false,statsVerified:true,
+  stats:{Rüstung:100},statsByEnum:{ARMOR:100},statsDetails:[{enum:'ARMOR',name:'Rüstung',value:100}],
+  statsFreshEnums:['ARMOR'],statsFreshKeys:['Rüstung'],hunterPetsVerified:true,hunterPetsCheckedAt:checkedAt,
+  hunterPets:{active:[{name:'QA Fuchs',level:15,active:true,family:{id:319,slug:'fox',name:'Fuchs'}}],stable:[]}};
+const browserRoster=roster.map(c=>c.classId===3?staleHunter:c);
+const browserPetRules={rulebookVersion:HUNTER_PET_RULEBOOK_VERSION,overall:'verified',rules:{'pet.scaling.armor':{status:'verified'}}};
 let plannerRequests=0,discoveryBytes=0,pathBytes=0,unexpected=[],displayRequests=0;
+const vercelConfig=JSON.parse(readFileSync(resolve(root,'vercel.json'),'utf8'));
+const cspCandidate=vercelConfig.headers.flatMap(x=>x.headers).find(x=>x.key==='Content-Security-Policy')?.value;
+assert.ok(cspCandidate,'CSP candidate must be exercised in browser fixture');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.webmanifest':'application/manifest+json'};
-let offlineFixture=false;
+let offlineFixture=false,refreshRequests=0;
+const offlineRequests=new Set();
+const syntheticRefreshCode='synthetic-browser-refresh-code-0123456789';
 const server=createServer(async(req,res)=>{
- if(offlineFixture){req.socket.destroy();return;}
+ if(offlineFixture){
+   offlineRequests.add(req.method+' '+new URL(req.url,'http://127.0.0.1').pathname);
+   if(offlineFixture==='socket-abort')req.socket.destroy();
+   else{res.writeHead(503,{'Cache-Control':'no-store'});res.end();}
+   return;
+ }
  try{
  const url=new URL(req.url,'http://127.0.0.1');
  const send=(status,body)=>{const json=JSON.stringify(body);res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(json);return Buffer.byteLength(json)};
@@ -59,14 +79,20 @@ const server=createServer(async(req,res)=>{
    return;
  }
  if(url.pathname==='/api/characters'&&url.searchParams.get('view')==='talents'){displayRequests++;return send(200,displayCatalog)}
- if(url.pathname==='/api/characters')return send(200,{data:{generatedAt:checkedAt,characters:roster},dataVersion:{version:'qa-browser-v1'}});
- if(url.pathname==='/api/refresh')return send(200,{data:{generatedAt:checkedAt,characters:roster},dataVersion:{version:'qa-browser-v1'},success:roster.length});
+ if(url.pathname==='/api/characters')return send(200,{data:{generatedAt:checkedAt,characters:browserRoster},petRules:browserPetRules,dataVersion:{version:'qa-browser-v1'}});
+ if(url.pathname==='/api/refresh'){
+   refreshRequests++;
+   if(req.method!=='POST')return send(405,{error:'Method not allowed'});
+   if(req.headers.authorization!=='Bearer '+syntheticRefreshCode)return send(401,{error:'Nicht autorisiert'});
+   return send(200,{data:{generatedAt:checkedAt,characters:browserRoster},petRules:browserPetRules,dataVersion:{version:'qa-browser-v1'},success:roster.length-1});
+ }
  if(url.pathname==='/api/data-version')return send(200,{version:'qa-browser-v1'});
+ if(url.pathname==='/qa-sw-shell'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end('<!doctype html><title>Isolated service worker test</title>')}
  if(url.pathname.startsWith('/api/')){unexpected.push(url.pathname);return send(404,{ok:false})}
  const pathname=url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname);
  const file=resolve(root,'.'+pathname);
  if(!file.startsWith(root.endsWith(sep)?root:root+sep)||!statSync(file).isFile())throw Error('Not found');
- res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':'no-store'});createReadStream(file).pipe(res);
+ res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':'no-store',...(extname(file)==='.html'?{'Content-Security-Policy':cspCandidate}:{})});createReadStream(file).pipe(res);
  }catch{if(!res.headersSent)res.writeHead(404);res.end('Not found')}
 });
 await new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',ok)});
@@ -88,6 +114,10 @@ try{
  assert.ok(report.rawScriptBytes<=40000&&report.gzipScriptBytes<=12000,'Talent planner JS size budget exceeded');
  for(const item of cases){
   const context=await browser.newContext({...item.options,serviceWorkers:'block',locale:'de-DE',reducedMotion:'reduce'});
+  await context.addInitScript(()=>{
+    window.__qaCspViolations=[];
+    document.addEventListener('securitypolicyviolation',event=>window.__qaCspViolations.push({directive:event.effectiveDirective,blocked:event.blockedURI,disposition:event.disposition}));
+  });
   const page=await context.newPage(),errors=[],outside=[];
   let cdp=null;
   const baselineRequests=plannerRequests;
@@ -101,11 +131,46 @@ try{
    assert.equal(await character.locator('option').count(),10);
    const talentNav=page.locator('[data-view-link="talentPlanner"]');
    assert.equal(await talentNav.isVisible(),true,'released tab visible without feature flag');
+   const beforeRefresh=refreshRequests;
+   const refreshDialog=page.locator('#refreshAuthorizationDialog');
+   const refreshInput=page.locator('#refreshAuthorizationCode');
+   await page.locator('#refreshButton').click();
+   await refreshDialog.waitFor({state:'visible'});
+   await refreshInput.fill('cancelled-synthetic-code');
+   await refreshDialog.locator('button[value="cancel"]').click();
+   await refreshDialog.waitFor({state:'hidden'});
+   assert.equal(refreshRequests,beforeRefresh,'Cancelling must not contact the refresh endpoint');
+   const deniedResponse=page.waitForResponse(r=>r.url().startsWith(origin+'/api/refresh?')&&r.status()===401);
+   await page.locator('#refreshButton').click();
+   await refreshDialog.waitFor({state:'visible'});
+   assert.equal(await refreshInput.inputValue(),'','Cancelled code must not survive the dialog');
+   await refreshInput.fill('invalid-synthetic-code');
+   await refreshDialog.locator('button[value="confirm"]').click();
+   await deniedResponse;
+   await page.waitForFunction(()=>!document.querySelector('#refreshButton').disabled);
+   assert.equal(refreshRequests,beforeRefresh+1,'Exactly one rejected refresh attempt');
    const refreshResponse=page.waitForResponse(r=>r.url().startsWith(origin+'/api/refresh?')&&r.status()===200);
    await page.locator('#refreshButton').click();
-   await refreshResponse;
+   await page.locator('#refreshAuthorizationDialog').waitFor({state:'visible'});
+   assert.equal(await refreshInput.inputValue(),'','Rejected code must not survive the dialog');
+   await refreshInput.fill(syntheticRefreshCode);
+   await page.locator('#refreshAuthorizationDialog button[value="confirm"]').click();
+   const authorizedRefresh=await refreshResponse;
+   assert.equal(authorizedRefresh.request().method(),'POST');
+   assert.equal((await authorizedRefresh.request().allHeaders()).authorization,'Bearer '+syntheticRefreshCode);
+   assert.ok(!authorizedRefresh.url().includes(syntheticRefreshCode),'Credential must not be in URL');
    await page.waitForFunction(()=>!document.querySelector('#refreshButton').disabled);
    assert.equal(await talentNav.isVisible(),true,'refresh payload must never hide released tab');
+   assert.equal(await refreshInput.inputValue(),'','Code must be cleared from the input');
+   const stored=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));
+   assert.ok(!stored.includes(syntheticRefreshCode),'Refresh credential must not persist in browser storage');
+   const repeatResponse=page.waitForResponse(r=>r.url().startsWith(origin+'/api/refresh?')&&r.status()===200);
+   await page.locator('#refreshButton').click();
+   const repeat=await repeatResponse;
+   assert.equal((await repeat.request().allHeaders()).authorization,'Bearer '+syntheticRefreshCode);
+   await page.waitForFunction(()=>!document.querySelector('#refreshButton').disabled);
+   assert.equal(await refreshDialog.isVisible(),false,'Valid code may be reused in the current tab');
+   assert.equal(refreshRequests,beforeRefresh+3,'Only rejected and two authorized attempts reach the fixture');
    await page.locator('[data-view-link="characters"]').click();
    await talentNav.click();
    await character.waitFor({state:'visible'});
@@ -243,7 +308,137 @@ try{
    await page.locator('#talentPlannerLevel').selectOption('60');
    assert.equal(await page.locator('.talent-planner-steps li').count(),51,'complete rank-zero path at level 60');
    await page.evaluate(()=>{location.hash='#charaktere'});
+   const hunterStats=page.locator('#qa-class-3-panel-stats');
+   await page.locator('#qa-class-3-tab-stats').waitFor({state:'visible'});
+   await page.locator('#qa-class-3-tab-stats').click();
+   await hunterStats.locator('details.attributes summary').click();
+   const armorTile=hunterStats.locator('.stat-tile').filter({hasText:'Rüstung'});
+   assert.ok((await armorTile.innerText()).includes('letzter Stand'),'Failed profile must mark old armor stale despite legacy flags');
+   assert.ok((await armorTile.innerText()).includes('100'),'Last known armor stays visible');
+   await page.locator('#qa-class-3-tab-pets').click();
+   const petPanel=page.locator('#qa-class-3-panel-pets');
+   await petPanel.locator('.pet-combat').waitFor({state:'visible'});
+   assert.equal(await petPanel.getByText('Rüstung aus Dolly',{exact:true}).count(),0,'Stale armor must not drive inherited armor');
+   assert.ok((await petPanel.locator('.pet-combat-group').first().innerText()).includes('vorübergehend nicht verfügbar'));
+   result.staleProfileDefense=true;
+   // An independent page holds its first GET in flight while an authorized
+   // partial refresh publishes the newer failed profile. Release the old
+   // response only after the new status is rendered.
+   const racePage=await context.newPage();
+   let releaseOld,oldStarted;
+   const oldGate=new Promise(resolve=>{releaseOld=resolve});
+   const oldRequested=new Promise(resolve=>{oldStarted=resolve});
+   const oldStamp=new Date(Date.parse(checkedAt)-1000).toISOString();
+   try{
+     await racePage.route('**/*',route=>{
+       if(!route.request().url().startsWith(origin+'/'))return route.abort();
+       return route.continue();
+     });
+     const characterGet=url=>url.origin===origin&&url.pathname==='/api/characters'&&!url.searchParams.has('view');
+     await racePage.route(characterGet,async route=>{
+       oldStarted();
+       await oldGate;
+       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+         data:{generatedAt:oldStamp,characters:browserRoster.map(c=>c.classId===3?{...c,scrapeOk:true}:c)},
+         petRules:browserPetRules,dataVersion:{version:'qa-delayed-old'}
+       })});
+     });
+     await racePage.goto(origin+'/#charaktere',{waitUntil:'domcontentloaded'});
+     await oldRequested;
+     await racePage.locator('#refreshButton').click();
+     await racePage.locator('#refreshAuthorizationDialog').waitFor({state:'visible'});
+     await racePage.locator('#refreshAuthorizationCode').fill(syntheticRefreshCode);
+     await racePage.locator('#refreshAuthorizationDialog button[value="confirm"]').click();
+     const failedCard=racePage.locator('#qa-class-3-panel-stats');
+     await racePage.locator('#qa-class-3-tab-stats').waitFor({state:'visible'});
+     await racePage.locator('#qa-class-3-tab-stats').click();
+     await failedCard.locator('details.attributes summary').click();
+     const tile=failedCard.locator('.stat-tile').filter({hasText:'Rüstung'});
+     assert.ok((await tile.innerText()).includes('letzter Stand'));
+     const delayedResponse=racePage.waitForResponse(res=>res.url().includes('/api/characters?')&&!new URL(res.url()).searchParams.has('view'));
+     releaseOld();
+     const delivered=await delayedResponse;
+     await delivered.finished();
+     // Wait for the renderer's promise chain to settle after JSON delivery.
+     await racePage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     assert.ok((await tile.innerText()).includes('letzter Stand'),'Delayed older GET must not replace the newer failure status');
+     await racePage.locator('#qa-class-3-tab-pets').click();
+     assert.equal(await racePage.locator('#qa-class-3-panel-pets').getByText('Rüstung aus Dolly',{exact:true}).count(),0);
+     result.delayedGetDefense=true;
+     await racePage.unroute(characterGet);
+     const versionGet=url=>url.origin===origin&&url.pathname==='/api/data-version';
+     // Two logical generations from the same wall clock must both be visible
+     // without reloading. The actual Redis allocation is tested separately.
+     let generationIndex=1;
+     const generationPayload=()=>({
+       data:{generatedAt:new Date(Date.parse(checkedAt)+Math.min(generationIndex,3)).toISOString(),
+         characters:browserRoster.map(c=>c.classId===8?{...c,knownClassAbilitiesVerified:true,
+           knownClassAbilitiesCapturedAt:checkedAt,knownClassAbilitiesSyncedAt:checkedAt,
+           knownClassAbilitiesSource:generationIndex>=3?'WoW-Spellbook':'blizzard-spellbook',
+           knownClassAbilities:[{id:generationIndex===1?133:116,name:generationIndex===1?'QA Feuerball':'QA Frostblitz',rank:'Rang 1'},
+             {id:34999,name:'Zauber #34999'}]}:c)},
+       addonSync:generationIndex<3?{}:{'qa-class-8':{characterSlug:'qa-class-8',syncId:'qa-stable-sync',receivedAt:checkedAt,
+         ...(generationIndex===3?{pending:true}:{}),lockouts:[{name:'QA Tiefenmine'}],visitedInstances:[],currentLocation:{zone:'QA Valanaar',x:null,y:null}}},
+       petRules:browserPetRules,dataVersion:{version:'qa-addon-generation-'+generationIndex}
+     });
+     await racePage.route(versionGet,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(generationPayload().dataVersion)}));
+     await racePage.route(characterGet,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(generationPayload())}));
+     await racePage.bringToFront();
+     await racePage.locator('#qa-class-8-tab-abilities').click();
+     const abilityPanel=racePage.locator('#qa-class-8-panel-abilities');
+     assert.match(await abilityPanel.innerText(),/CurseForge.*\/reload.*Verbindung der Gruppe oder deine eigene Bridge/s);
+     async function checkGeneration(index){
+       generationIndex=index;
+       await racePage.evaluate(()=>{
+         const current=Date.now();Date.now=()=>current+120000;
+         try{localStorage.removeItem('dalton-public-version-check-v1')}catch{}
+         try{Object.defineProperty(navigator,'locks',{configurable:true,value:undefined})}catch{}
+         window.dispatchEvent(new Event('online'));
+       });
+     }
+     for(const [index,name] of [[1,'QA Feuerball'],[2,'QA Frostblitz']]){
+       await checkGeneration(index);
+       await abilityPanel.getByText(name,{exact:true}).waitFor({state:'visible'});
+       if(index===2)assert.equal(await abilityPanel.getByText('QA Feuerball',{exact:true}).count(),0);
+       assert.doesNotMatch(await abilityPanel.innerText(),/34999/);
+       await racePage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     }
+     result.monotonicAddonGenerations=true;
+     await checkGeneration(3);
+     await abilityPanel.getByText('Synchronisation wird noch abgeschlossen',{exact:true}).waitFor({state:'visible'});
+     assert.doesNotMatch(await abilityPanel.innerText(),/QA Frostblitz|34999/);
+     await racePage.locator('#qa-class-8-tab-game').click();
+     const gamePanel=racePage.locator('#qa-class-8-panel-game');
+     assert.match(await gamePanel.innerText(),/Synchronisation wird noch abgeschlossen/);
+     assert.equal(await gamePanel.getByText('QA Tiefenmine',{exact:true}).count(),0);
+     assert.equal(await racePage.getByText('QA Valanaar',{exact:true}).count(),0);
+     await checkGeneration(4);
+     await gamePanel.getByText('QA Tiefenmine',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await racePage.getByText('QA Valanaar',{exact:true}).isVisible(),true);
+     await racePage.locator('#qa-class-8-tab-abilities').click();
+     assert.equal(await abilityPanel.getByText('QA Frostblitz',{exact:true}).isVisible(),true);
+     assert.doesNotMatch(await abilityPanel.innerText(),/34999/);
+     result.addonSyncGuidanceAndSettlement=true;
+
+   }finally{releaseOld();await racePage.close();}
+
    const beforeDisplay=displayRequests,beforePlan=plannerRequests;
+   const tabs=page.locator('button[data-character-slug="qa-class-8"][data-character-tab]');
+   const stats=tabs.filter({hasText:'Charakterwerte'});
+   const equipment=tabs.filter({hasText:'Ausrüstung'});
+   await stats.waitFor({state:'visible'});
+   await stats.focus();
+   await stats.press('ArrowRight');
+   assert.equal(await equipment.getAttribute('aria-selected'),'true');
+   assert.equal(await equipment.getAttribute('tabindex'),'0');
+   assert.equal(await stats.getAttribute('tabindex'),'-1');
+   assert.equal(await page.locator('#qa-class-8-panel-equipment').getAttribute('aria-labelledby'),'qa-class-8-tab-equipment');
+   assert.equal(await page.locator('#qa-class-8-panel-equipment').isVisible(),true);
+   await equipment.press('End');
+   assert.equal(await tabs.last().getAttribute('aria-selected'),'true');
+   await tabs.last().press('Home');
+   assert.equal(await stats.getAttribute('aria-selected'),'true');
+   assert.equal(await stats.evaluate(el=>document.activeElement===el),true);
    async function showTalent(classId,id){
      await page.locator('button[data-character-slug="qa-class-'+classId+'"][data-character-tab="talents"]').click();
      const panel=page.locator('#qa-class-'+classId+'-panel-talents');
@@ -254,6 +449,9 @@ try{
      return panel;
    }
    const pal=await showTalent(2,105330);
+   const unopened=page.locator('#qa-class-8-panel-talents');
+   assert.equal(await unopened.getAttribute('data-mounted'),null,'Fetching the catalog must not mount another character’s tab');
+   assert.equal(await unopened.locator(':scope > *').count(),0,'Unopened talent tabs stay empty once the catalog has arrived');
    assert.ok((await pal.locator('.talent-node-detail').innerText()).includes('60 Minuten'));
    assert.ok((await pal.locator('.workshop-credit').innerText()).includes('Zephras'));
    const hunt=await showTalent(3,104964);
@@ -270,6 +468,9 @@ try{
    assert.equal(plannerRequests,beforePlan,'character view must not trigger plan requests');
    await druid.screenshot({path:resolve(reportDir,item.name+'-hotfix.png'),scale:'css'});
    result.additionalClassPaths=2;result.legacyRank5Verified=true;result.correctedCharacterViews=3;result.characterCatalogReads=displayRequests-beforeDisplay;
+   const violations=await page.evaluate(()=>window.__qaCspViolations||[]);
+   assert.deepEqual(violations,[],'CSP candidate would block exercised application behavior');
+   result.cspViolations=violations.length;
    assert.deepEqual(errors,[],'browser page errors');
    assert.deepEqual(unexpected,[],'unexpected backend endpoints');
    result.plannerRequests=plannerRequests-baselineRequests;
@@ -286,45 +487,143 @@ try{
  const offline=await browser.newContext({serviceWorkers:'allow',locale:'de-DE'});
  try{
    const page=await offline.newPage();
-   await page.route(url=>url.origin!==origin,r=>r.abort());
+   await offline.route(url=>url.origin!==origin,r=>r.abort());
    const before=providerReads;
-   await page.goto(origin+'/');
+   // A static same-origin document without the app's auto-registration.
+   await page.goto(origin+'/qa-sw-shell');
    await page.evaluate(async()=>{
+     const foreign=await caches.open('unrelated-qa-cache');
+     await foreign.put('/qa-foreign-only',new Response('foreign cache sentinel'));
+     await caches.open('daltons-talent-planner-obsolete-qa');
+     await caches.open('daltons-refresh-security-obsolete-qa');
      if(!('serviceWorker' in navigator))throw Error('service worker unavailable');
      await navigator.serviceWorker.register('/sw.js');
    });
-   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:20000});
-   const installed=await page.evaluate(async()=>{
-     const keys=await caches.keys(),cache=await caches.open(keys.find(k=>k.startsWith('daltons-talent-planner-'))??'missing');
+   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',undefined,{timeout:20000});
+   const expectedCache=/^const CACHE="([^"]+)";/m.exec(shell)?.[1];
+   assert.ok(expectedCache,'Service worker cache version must be declared');
+   const installed=await page.evaluate(async(expected)=>{
+     const keys=await caches.keys();
+     if(!keys.includes(expected))return {keys,paths:[],apiCached:false};
+     const cache=await caches.open(expected);
      const paths=(await cache.keys()).map(r=>new URL(r.url).pathname+new URL(r.url).search);
      return {keys,paths,apiCached:paths.some(p=>p.startsWith('/api/')||p.startsWith('/data/'))};
-   });
-   assert.equal(installed.keys.filter(k=>k.startsWith('daltons-talent-planner-')).length,1);
+   },expectedCache);
+   assert.deepEqual(installed.keys.slice().sort(),[expectedCache,'unrelated-qa-cache'].sort(),'Only Dalton-owned obsolete caches may be removed');
    assert.ok(installed.paths.includes('/talent-planner.js')&&installed.paths.includes('/talent-personal-state.js')&&installed.paths.includes('/talent-text-quality.js'));
    assert.ok(installed.paths.includes('/')&&installed.paths.some(p=>p.startsWith('/app.js?v=')));
    assert.equal(installed.apiCached,false);
    // Abort network connections at the fixture server, not via a browser
    // emulation flag that can bypass Service Worker routing in Firefox.
-   offlineFixture=true;
+   // The Linux Playwright WebKit process intermittently drops the protocol
+   // connection after the fixture destroys sockets. Deny every response with
+   // 503 there; a shell document still needs a worker to receive HTTP 200.
+   // The other runners continue to exercise transport failure.
+   const failureMode=engine==='webkit'&&process.platform==='linux'?'http-503':'socket-abort';
+   offlineFixture=failureMode;
    const staticResult=await page.evaluate(async()=>{
      const results=await Promise.all(['/','/talent-planner.js','/talent-personal-state.js','/talent-text-quality.js'].map(async path=>{
-       try{const r=await fetch(path);return r.ok&&(await r.text()).length>0}catch{return false}
+       try{const r=await fetch(path,{signal:AbortSignal.timeout(10000)});return {path,ok:r.ok&&(await r.text()).length>0,status:r.status}}
+       catch(error){return {path,ok:false,error:error.name}}
      }));
      let liveUnavailable=false;
      try{const r=await fetch('/api/characters?view=talent-planner&character=qa-class-8',{cache:'no-store'});liveUnavailable=!r.ok}catch{liveUnavailable=true}
-     return {results,liveUnavailable};
+     let refreshUnavailable=false;
+     try{const r=await fetch('/api/refresh',{method:'POST',headers:{Authorization:'Bearer offline-synthetic-code'},cache:'no-store'});refreshUnavailable=!r.ok}catch{refreshUnavailable=true}
+     let foreignUnavailable=false;
+     try{const r=await fetch('/qa-foreign-only');foreignUnavailable=!r.ok}catch{foreignUnavailable=true}
+     return {results,liveUnavailable,refreshUnavailable,foreignUnavailable};
    });
-   assert.deepEqual(staticResult.results,[true,true,true,true],'app shell must remain available offline');
+   report.pwa={status:'failed',shellRequests:staticResult.results,networkAttempts:[...offlineRequests].sort(),cachedStaticAssets:installed.paths.length};
+   assert.deepEqual(staticResult.results.map(result=>result.ok),[true,true,true,true],'app shell must remain available offline');
    assert.equal(staticResult.liveUnavailable,true,'live plans must not be served by service worker offline');
+   assert.equal(staticResult.refreshUnavailable,true,'Authorized POST must never be answered by offline cache');
+   assert.equal(staticResult.foreignUnavailable,true,'Worker must never serve assets from unrelated caches');
    assert.equal(providerReads,before,'PWA install/offline cache must not trigger provider observation');
-   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:'fixture_socket_abort'};
- }catch(error){report.pwa={status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
+   // New page/navigation rather than only fetches from the installation page.
+   // WebKit gets three independent offline document loads under the same controller.
+   const offlineNavigations=[];
+   for(let cycle=0;cycle<(engine==='webkit'?3:1);cycle++){
+     const reopened=await offline.newPage();
+     try{
+       const response=await reopened.goto(origin+'/?qa-offline='+cycle+'#charaktere',{waitUntil:'domcontentloaded',timeout:15000});
+       assert.ok(response?.ok(),'Offline root navigation must use the installed shell');
+       assert.match(await reopened.title(),/Die Daltons/);
+       const result=await reopened.evaluate(async()=>{
+         const css=document.querySelector('link[rel="stylesheet"]').getAttribute('href');
+         const app=document.querySelector('script[type="module"]').getAttribute('src');
+         const assets=await Promise.all([css,app].map(async path=>{
+           try{const response=await fetch(path,{signal:AbortSignal.timeout(5000)});return response.ok&&(await response.text()).length>0}
+           catch{return false}
+         }));
+         return {assets,controller:navigator.serviceWorker.controller?.state};
+       });
+       assert.deepEqual(result.assets,[true,true]);
+       assert.equal(result.controller,'activated');
+       offlineNavigations.push({cycle,...result});
+     }finally{await reopened.close()}
+   }
+   assert.ok(!offlineRequests.has('GET /'),'Offline document must be served without contacting the fixture');
+   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:failureMode,offlineNavigations};
+ }catch(error){report.pwa={...report.pwa,status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
  finally{offlineFixture=false;await offline.close()}
  report.discoveryBytes=discoveryBytes;report.pathBytes=pathBytes;report.providerReads=providerReads;
  assert.ok(discoveryBytes>0&&discoveryBytes<20000,'discovery payload budget');
  assert.ok(pathBytes>0&&pathBytes<100000,'plan payload budget');
  assert.equal(providerReads,3*cases.filter(c=>report.cases.find(x=>x.name===c.name)?.status==='passed').length,'only explicit successful plan requests may inspect rules');
  assert.ok(report.cases.every(c=>c.status==='passed'),'browser regression failed');
+ // A single representative desktop/mobile axe run supplements the existing
+ // cross-engine keyboard and semantic tests. No network, provider or CSP bypass.
+ if(engine==='chromium'&&process.platform==='linux'&&process.env.DALTON_AXE_PATH){
+   report.accessibility=[];
+   for(const viewport of [{width:1440,height:900},{width:375,height:812}]){
+     const audit=await browser.newContext({viewport,serviceWorkers:'block',locale:'de-DE',reducedMotion:'reduce'});
+     try{
+       await audit.addInitScript({path:resolve(process.env.DALTON_AXE_PATH)});
+       const page=await audit.newPage();
+       await page.route(url=>url.origin!==origin,r=>r.abort());
+       await page.goto(origin+'/#charaktere');
+       await page.waitForFunction(()=>document.querySelector('#cards')?.childElementCount>0);
+       await page.keyboard.press('Tab');
+       assert.equal(await page.evaluate(()=>document.activeElement?.id),'skipToContent','Skip link is the first keyboard target');
+       await page.keyboard.press('Enter');
+       assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
+       assert.equal(new URL(page.url()).hash,'#charaktere','Skip link must not reset application navigation');
+       await page.emulateMedia({contrast:'more'});
+       const ratios=await page.locator('.hero-subtitle,.data-freshness,.main-nav-link,#refreshButton').evaluateAll(nodes=>{
+         function luminance(color){
+           const rgb=color.match(/[\d.]+/g);
+           if(!rgb||rgb.length!==3)throw Error('An opaque sRGB color is required');
+           const channels=rgb.map(x=>Number(x)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+           return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+         }
+         return nodes.map(node=>{
+           const style=getComputedStyle(node);
+           const values=[luminance(style.color),luminance(style.backgroundColor)];
+           return (Math.max(...values)+0.05)/(Math.min(...values)+0.05);
+         });
+       });
+       assert.equal(ratios.length,8);
+       assert.ok(ratios.every(ratio=>ratio>=7),'High-contrast controls and illustrated labels must reach 7:1');
+       report.accessibility.push({viewport:viewport.width,view:'prefers-contrast',minimumContrast:Math.min(...ratios),violations:[]});
+       await page.emulateMedia({contrast:'no-preference'});
+       for(const [hash,selector] of [['charaktere','#charactersView'],['vergleich','#compareView'],['werkstatt','#workshopView'],['ortsplaner','#plannerView'],['talentplaner','#talentPlannerView']]){
+         await page.locator('a[href="#'+hash+'"]').click();
+         await page.locator(selector).waitFor({state:'visible'});
+         const results=await page.evaluate(async()=>{
+           const audit=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+           return {violations:audit.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:audit.incomplete.map(v=>({id:v.id,count:v.nodes.length,examples:v.nodes.slice(0,20).map(n=>n.target)})),passedRules:audit.passes.length};
+         });
+         report.accessibility.push({viewport:viewport.width,view:hash,...results});
+       }
+     }finally{await audit.close()}
+   }
+   const violations=report.accessibility.flatMap(a=>a.violations.map(v=>({view:a.view,viewport:a.viewport,id:v.id,impact:v.impact,count:v.nodes.length})));
+   console.log('DALTON_ACCESSIBILITY '+JSON.stringify(violations));
+   // Findings are retained even on failure. Incomplete checks always require
+   // manual review; an automated pass alone is not WCAG conformance.
+   assert.equal(violations.length,0,'Automated WCAG findings must be resolved or individually triaged');
+ }
 }finally{
  writeFileSync(resolve(reportDir,'report.json'),JSON.stringify(report,null,2)+'\n');
  console.log('DALTON_BROWSER_REPORT '+JSON.stringify(report));

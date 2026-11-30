@@ -57,7 +57,7 @@ function statTile(entry,stale=false,icon=false){
 }
 function statsPanel(c,open=false){
   const details=Array.isArray(c.statsDetails)?c.statsDetails.filter(entry=>entry?.name&&entry?.enum):[];
-  const fresh=new Set(Array.isArray(c.statsFreshEnums)?c.statsFreshEnums:[]);
+  const fresh=new Set(c.scrapeOk!==false&&Array.isArray(c.statsFreshEnums)?c.statsFreshEnums:[]);
   const byEnum=new Map(details.map(entry=>[entry.enum,entry]));
   const main=mainStatEnums.map(key=>byEnum.get(key)).filter(Boolean);
   const rest=displayOrder('alphabetical',details.filter(entry=>!mainStatEnums.includes(entry.enum)));
@@ -75,7 +75,7 @@ const row=(a,b)=>`<div class="row"><span>${esc(a)}</span><strong>${esc(b)}</stro
 // WoW Classic/Forever: ein gemeinsamer Maßstab von 0 bis 300, vier Stufen zu je 75.
 const professionStages=[75,150,225,300];
 function professionScale(){
-  return '<div class="profession-scale" aria-label="Berufsskala: 75, 150, 225, 300">'+
+  return '<div class="profession-scale" role="group" aria-label="Berufsskala: 75, 150, 225, 300">'+
     professionStages.map(end=>'<span>'+end+'</span>').join('')+
     '</div>';
 }
@@ -276,7 +276,7 @@ function talentNodeDetail(node,tree,personal,level,catalogStale,{planned=false}=
     '<p class="talent-detail-state">'+esc(label)+'</p>'+(node.reviewNotice?'<p class="talent-catalog-notice">'+esc(node.reviewNotice)+(node.reviewSources?.length?' Quellen: '+displayList('fixedControls',node.reviewSources,s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label)+'</a>').join(', '):'')+'</p>':'')+
     '<div class="talent-requirements"><strong>Voraussetzungen</strong><p>'+ (planned&&effectiveTalentLevel(node,personal)!==node.requiredLevel?'Mit Talentiert Rang '+esc(personal.plannedLegacyRank)+' ab Stufe '+esc(effectiveTalentLevel(node,personal))+' (regulär '+esc(node.requiredLevel)+')':'Regulär ab Stufe '+esc(node.requiredLevel))+' · '+esc(required)+' Punkte in vorherigen Reihen dieses Baums'+(before===null?'':' ('+before+' vorhanden)')+'</p>'+
     (pre?'<ul class="talent-prerequisites">'+pre+'</ul>':'')+'</div>'+
-    '<div class="talent-rank-list" aria-label="Alle Talentränge">'+rankRows+'</div></div>';
+    '<div class="talent-rank-list" role="group" aria-label="Alle Talentränge">'+rankRows+'</div></div>';
 }
 function talentGraph(tree,personal,level,catalogStale,selectedId,characterSlug='character'){
   // 4 columns; 1 unit = one cell. SVG connectors only, buttons remain accessible.
@@ -339,7 +339,7 @@ function bindTalentPanel(panel,c){
   }));
 }
 function refreshTalentPanels(){
-  cards.querySelectorAll('[data-character-panel="talents"]').forEach(panel=>{
+  cards.querySelectorAll('[data-character-panel="talents"][data-mounted]').forEach(panel=>{
     const c=displayedData?.characters?.find(x=>x.slug===panel.dataset.characterSlug);
     if(c){panel.innerHTML=talentPanel(c);bindTalentPanel(panel,c)}
   });
@@ -360,44 +360,42 @@ function loadTalentCatalog(){
   })();
   refreshTalentPanels();
 }
-function addonSyncState(c){
-  const state=displayedData?.addonSync?.[c?.slug];
-  return state&&typeof state==='object'?state:null;
+function addonSyncState(c,state=displayedData?.addonSync?.[c?.slug]){
+  return state&&state.characterSlug===c?.slug&&Number.isFinite(Date.parse(state.receivedAt||''))?state:null;
 }
-function addonDataRequirement(c,{title='Zusätzliche Spieldaten noch nicht verfügbar',detail='die zusätzlichen Spieldaten automatisch im Dashboard angezeigt.'}={}){
-  const state=addonSyncState(c);
-  const received=state&&Number.isFinite(Date.parse(state.receivedAt||''))
-    ?new Date(state.receivedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-    :null;
-  const heading=state?'AddOn erkannt – Daten noch nicht vollständig':'WoW-Forever-AddOn erforderlich';
-  const copy=state
-    ?'Das AddOn wurde bereits synchronisiert'+(received?' · zuletzt '+esc(received):'')+'. '+detail
-    :'Installiere unser WoW-Forever-AddOn über CurseForge. Nach der ersten erfolgreichen Synchronisation werden '+detail;
-  return '<div class="spellbook-sync addon-data-requirement"><div><span class="planner-kicker">ADDON-DATEN</span><h4>'+esc(title)+'</h4><p><strong>'+esc(heading)+'</strong><br>'+esc(copy)+'</p></div></div>';
+function addonDataRequirement(c,{title,state=addonSyncState(c)}={}){
+  let heading='WoW-Forever-AddOn erforderlich';
+  let copy='Installiere und aktiviere das Dalton-Add-on über CurseForge. Melde dich mit diesem Charakter an und lade die Spieloberfläche mit /reload neu oder melde dich ab. Die Daten werden über die eingerichtete Verbindung der Gruppe oder deine eigene Bridge übertragen.';
+  if(state?.pending===true){
+    heading='Synchronisation wird noch abgeschlossen';
+    copy='Lass die eingerichtete Übertragung weiterlaufen. Die Daten erscheinen nach erfolgreichem Abschluss.';
+  }else if(state){
+    heading='Für diesen Bereich fehlen noch Daten';
+    copy='Letzte Übertragung am '+formatAddonDate(state.receivedAt)+'. Neue Spieldaten erscheinen nach der nächsten Synchronisation.';
+  }
+  return '<div class="spellbook-sync addon-data-requirement"><div><h4>'+esc(title)+'</h4><p><strong>'+esc(heading)+'</strong><br>'+esc(copy)+'</p></div></div>';
 }
 
 function formatAddonCoordinate(value){
-  const n=Number(value);
-  return Number.isFinite(n)?(n*100).toFixed(1):null;
+  return Number.isFinite(value)&&value>=0&&value<=1?(value*100).toFixed(1):null;
 }
 function formatAddonDate(value){
   const time=Date.parse(value||'');
   return Number.isFinite(time)?new Date(time).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):null;
 }
-function addonPresence(c,stateOverride=null){
-  const state=stateOverride&&typeof stateOverride==='object'?stateOverride:addonSyncState(c);
-  if(!state)return '';
+function addonPresence(c,stateOverride){
+  const state=addonSyncState(c,stateOverride);
+  if(!state||state.pending===true)return '';
   const location=state.currentLocation&&typeof state.currentLocation==='object'?state.currentLocation:null;
   const bind=location?.bindLocation||null;
   const place=location?[location.zone,location.subZone].filter(Boolean).join(' · '):'';
   const x=location?formatAddonCoordinate(location.x):null;
   const y=location?formatAddonCoordinate(location.y):null;
   const coords=x&&y?x+' / '+y:'';
-  const merchantNpcCount=Number(state.merchantNpcCount);
-  const trainerNpcCount=Number(state.trainerNpcCount);
+  const {merchantNpcCount,trainerNpcCount}=state;
   const npcParts=[];
-  if(Number.isFinite(merchantNpcCount)&&merchantNpcCount>=0)npcParts.push(Math.trunc(merchantNpcCount)+' Händler');
-  if(Number.isFinite(trainerNpcCount)&&trainerNpcCount>=0)npcParts.push(Math.trunc(trainerNpcCount)+' Lehrer');
+  if(Number.isInteger(merchantNpcCount)&&merchantNpcCount>=0)npcParts.push(merchantNpcCount+' Händler');
+  if(Number.isInteger(trainerNpcCount)&&trainerNpcCount>=0)npcParts.push(trainerNpcCount+' Lehrer');
   const npcSummary=npcParts.join(' · ');
   if(!bind&&!place&&!npcSummary)return '';
   return '<div class="character-presence">'+
@@ -406,22 +404,18 @@ function addonPresence(c,stateOverride=null){
     (npcSummary?'<div class="character-presence-npcs"><small>Entdeckte NPCs</small><strong>'+esc(npcSummary)+'</strong></div>':'')+
     '</div>';
 }
-function instanceStatusPanel(c,stateOverride=null){
-  const state=stateOverride&&typeof stateOverride==='object'?stateOverride:addonSyncState(c);
-  if(!state){
+function instanceStatusPanel(c,stateOverride){
+  const state=addonSyncState(c,stateOverride);
+  if(!state||state.pending===true){
     return '<div class="section addon-game-status"><h3>Instanzen &amp; Dungeons</h3>'+
-      addonDataRequirement(c,{
-        title:'Instanzdaten noch nicht verfügbar',
-        detail:'besuchte Instanzen, aktive Bindungen und Bossfortschritte automatisch hier angezeigt.'
-      })+'</div>';
+      addonDataRequirement(c,{title:'Instanzdaten noch nicht verfügbar',state})+'</div>';
   }
 
   const visited=Array.isArray(state.visitedInstances)?state.visitedInstances:[];
   const lockouts=Array.isArray(state.lockouts)?state.lockouts:[];
   const rows=new Map();
   const rowKey=entry=>{
-    const id=Number(entry?.instanceID);
-    const difficulty=Number(entry?.difficultyID);
+    const {instanceID:id,difficultyID:difficulty}=entry;
     return Number.isInteger(id)&&id>0?'id:'+id+':'+(Number.isInteger(difficulty)?difficulty:''):String(entry?.name||'').toLocaleLowerCase('de-DE')+':'+String(entry?.difficultyName||'').toLocaleLowerCase('de-DE');
   };
 
@@ -429,48 +423,59 @@ function instanceStatusPanel(c,stateOverride=null){
     if(!entry?.name)continue;
     rows.set(rowKey(entry),{...entry,visited:true});
   }
+  const now=Date.now();
   for(const entry of lockouts){
     if(!entry?.name)continue;
     const key=rowKey(entry);
     const previous=rows.get(key)||{};
-    rows.set(key,{...previous,...entry,visited:true,activeBinding:true});
+    const activeBinding=(entry.locked===true||entry.extended===true)&&Date.parse(entry.resetAt||'')>now;
+    rows.set(key,{...previous,...entry,activeBinding});
   }
 
   const instances=displayOrder('instances',[...rows.values()]);
   const completedCount=instances.filter(entry=>{
-    const done=Number(entry.encounterProgress),total=Number(entry.numEncounters);
-    return Number.isFinite(done)&&Number.isFinite(total)&&total>0&&done>=total;
+    return entry.activeBinding&&validEncounterProgress(entry)&&entry.encounterProgress===entry.numEncounters;
   }).length;
 
   const list=instances.length?'<div class="addon-instance-list">'+displayList('instances',instances,entry=>{
-    const done=Number(entry.encounterProgress),total=Number(entry.numEncounters);
-    const hasProgress=Number.isFinite(done)&&Number.isFinite(total)&&total>0;
-    const completed=hasProgress&&done>=total;
+    const {encounterProgress:done,numEncounters:total}=entry;
+    const hasProgress=validEncounterProgress(entry);
+    const completed=hasProgress&&done===total;
     const type=entry.isRaid===true||entry.instanceType==='raid'?'Raid':entry.instanceType==='party'?'Dungeon':'Instanz';
     const reset=entry.activeBinding?formatAddonDate(entry.resetAt):null;
-    const meta=[type,entry.difficultyName,reset?('Reset '+reset):null].filter(Boolean);
-    const status=completed?'Abgeschlossen':hasProgress?(done+'/'+total+' Bosse'):entry.activeBinding?'Gebunden':'Besucht';
+    const meta=[type,entry.difficultyName,reset?('Bindung endet am '+reset):null].filter(Boolean);
+    const status=completed?'Abgeschlossen':hasProgress?(done+'/'+total+' Bosse'):entry.activeBinding?'Gebunden':entry.visited?'Besucht':'Zuletzt gemeldet';
     return '<div class="addon-lockout"><div><strong>'+esc(entry.name)+'</strong>'+(meta.length?'<small>'+esc(meta.join(' · '))+'</small>':'')+'</div><span>'+esc(status)+'</span></div>';
   }).join('')+'</div>':'<p class="knowledge-empty">Noch keine Instanz oder Dungeon im AddOn-Verlauf erfasst.</p>';
 
   return '<div class="section addon-game-status"><h3>Instanzen &amp; Dungeons</h3>'+
     '<div class="addon-instance-overview"><strong>'+esc(instances.length)+' erfasst</strong>'+
-      '<span>'+(completedCount?esc(completedCount)+' aktuell als abgeschlossen bestätigt':'Besuche und aktuelle Bossfortschritte aus dem WoW-AddOn')+'</span></div>'+
+      '<span>'+(completedCount?esc(completedCount)+' aktuell als abgeschlossen bestätigt':'Besuche und zuletzt gemeldete Bossfortschritte')+'</span></div>'+
     list+
     '</div>';
 }
-function gameStatusPanel(c,stateOverride=null){return instanceStatusPanel(c,stateOverride);}
+function validEncounterProgress({encounterProgress:done,numEncounters:total}){
+  return Number.isInteger(done)&&Number.isInteger(total)&&total>0&&done>=0&&done<=total;
+}
+function gameStatusPanel(c,stateOverride){return instanceStatusPanel(c,stateOverride);}
 
 function classAbilityRankNumber(rank){
   const match=String(rank||'').match(/\d+/);
   return match?Number(match[0]):0;
 }
-function highestKnownClassAbilities(entries=[]){
+function hasNamedClassAbility(entry){
+  if(!Number.isInteger(Number(entry?.id))||Number(entry.id)<=0||typeof entry.name!=='string')return false;
+  const name=entry.name.trim();
+  return Boolean(name)&&!/^(?:(?:Klassenfähigkeit|Zauber|Spell)\s+)?#?\s*\d+$/iu.test(name);
+}
+function hasConfirmedClassAbilities(c){
+  return c.knownClassAbilitiesVerified===true&&!(c.knownClassAbilitiesSource==='WoW-Spellbook'&&addonSyncState(c)?.pending===true);
+}
+function highestKnownClassAbilities(entries){
   const byAbility=new Map();
   for(const entry of Array.isArray(entries)?entries:[]){
-    if(!Number.isInteger(Number(entry?.id)))continue;
-    const name=String(entry?.name||'').trim();
-    const key=name?name.toLocaleLowerCase('de-DE'):'id:'+Number(entry.id);
+    if(!hasNamedClassAbility(entry))continue;
+    const key=entry.name.trim().toLocaleLowerCase('de-DE');
     const current=byAbility.get(key);
     if(!current){
       byAbility.set(key,entry);
@@ -488,27 +493,23 @@ function highestKnownClassAbilities(entries=[]){
     .sort(compareNamedRecords);
 }
 function classAbilitiesPanel(c){
-  const abilities=highestKnownClassAbilities(c.knownClassAbilities);
-  const verified=c.knownClassAbilitiesVerified===true;
-  const captured=Number.isFinite(Date.parse(c.knownClassAbilitiesCapturedAt||''))
-    ?new Date(c.knownClassAbilitiesCapturedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-    :null;
+  const verified=hasConfirmedClassAbilities(c);
+  const abilities=verified?highestKnownClassAbilities(c.knownClassAbilities):[];
+  const captured=formatAddonDate(c.knownClassAbilitiesCapturedAt);
+  const summary=abilities.length?abilities.length+(abilities.length===1?' gelernte Fähigkeit':' gelernte Fähigkeiten'):'Keine benannten Fähigkeiten verfügbar';
   const learned=verified
-    ?'<div class="spellbook-status is-verified"><strong>'+abilities.length+' gelernte Fähigkeiten</strong><span>Je Fähigkeit der höchste bekannte Rang · direkt aus dem persönlichen WoW-Spellbook'+(captured?' · Stand '+esc(captured):'')+'</span></div>'+
+    ?'<div class="spellbook-status is-verified"><strong>'+summary+'</strong><span>Je Fähigkeit der höchste bekannte Rang aus deinem Zauberbuch'+(captured?' · Stand '+esc(captured):'')+'</span></div>'+
       (abilities.length
         ?'<details class="details spellbook-known" open><summary>Gelernte Fähigkeiten anzeigen · '+abilities.length+'</summary><div class="spellbook-known-list">'+displayList('alphabetical',abilities,entry=>{
           const icon=entry.iconUrl
             ?'<img class="spellbook-ability-icon" src="'+esc(entry.iconUrl)+'" alt="" width="36" height="36" loading="lazy">'
             :'<span class="spellbook-ability-icon is-fallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h5.2c1.1 0 1.8.5 1.8 1.5v13c0-1-.7-1.5-1.8-1.5H5z"/><path d="M19 4.5h-5.2c-1.1 0-1.8.5-1.8 1.5v13c0-1 .7-1.5 1.8-1.5H19z"/><path d="M8 8h2M14 8h2"/></svg></span>';
-          return '<div class="spellbook-known-entry">'+icon+'<div class="spellbook-known-copy"><strong>'+esc(entry.name||('Klassenfähigkeit #'+entry.id))+'</strong>'+
+          return '<div class="spellbook-known-entry">'+icon+'<div class="spellbook-known-copy"><strong>'+esc(entry.name)+'</strong>'+
             (entry.inferredFromHigherRank===true?'<small>Durch höheren bekannten Rang mitgelernt</small>':'')+
             '</div>'+(entry.rank?'<span class="spellbook-known-rank">'+esc(entry.rank)+'</span>':'')+'</div>';
         }).join('')+'</div></details>'
-        :'<p class="spellbook-empty">Im synchronisierten Spellbook wurden keine Klassenfähigkeiten gefunden.</p>')
-    :addonDataRequirement(c,{
-        title:'Klassenfähigkeiten noch nicht verfügbar',
-        detail:'deine persönlichen Klassenfähigkeiten automatisch hier angezeigt.'
-      });
+        :'')
+    :addonDataRequirement(c,{title:'Klassenfähigkeiten noch nicht verfügbar'});
   return '<div class="section class-abilities-section"><h3>Klassenfähigkeiten</h3>'+learned+'</div>';
 }
 
@@ -951,12 +952,26 @@ function characterTabsNav(c){
   const active=activeCharacterTabFor(c);
   return '<div class="character-tabs" role="tablist" aria-label="Details von '+esc(c.name)+'">'+characterTabsFor(c).map(tab=>{
     const selected=tab.id===active;
-    return '<button type="button" role="tab" class="character-tab'+(selected?' is-active':'')+'" data-character-slug="'+esc(c.slug)+'" data-character-tab="'+tab.id+'" aria-selected="'+String(selected)+'" aria-controls="'+esc(c.slug+'-panel-'+tab.id)+'">'+esc(tab.label)+'</button>';
+    return '<button type="button" role="tab" class="character-tab'+(selected?' is-active':'')+'" data-character-slug="'+esc(c.slug)+'" data-character-tab="'+tab.id+'" id="'+esc(c.slug+'-tab-'+tab.id)+'" tabindex="'+(selected?'0':'-1')+'" aria-selected="'+String(selected)+'" aria-controls="'+esc(c.slug+'-panel-'+tab.id)+'">'+esc(tab.label)+'</button>';
   }).join('')+'</div>';
 }
 function characterTabPanel(c,id,content){
   const active=activeCharacterTabFor(c);
-  return '<section id="'+esc(c.slug+'-panel-'+id)+'" class="character-tab-panel" role="tabpanel" data-character-slug="'+esc(c.slug)+'" data-character-panel="'+id+'"'+(id===active?'':' hidden')+'>'+content+'</section>';
+  return '<section id="'+esc(c.slug+'-panel-'+id)+'" class="character-tab-panel" role="tabpanel" aria-labelledby="'+esc(c.slug+'-tab-'+id)+'" tabindex="0" data-character-slug="'+esc(c.slug)+'" data-character-panel="'+id+'"'+(id===active?' data-mounted="true"':' hidden')+'>'+content+'</section>';
+}
+function characterPanelContent(c,id,openDetails){
+  switch(id){
+    case 'stats':return statsPanel(c,openDetails.has(c.slug+':stats'));
+    case 'equipment':return equipmentPanel(c,openDetails.has(c.slug+':equipment'));
+    case 'talents':return talentPanel(c);
+    case 'abilities':return classAbilitiesPanel(c);
+    case 'pets':return hunterPetsPanel(c);
+    case 'professions':return professionsPanel(c,openDetails);
+    case 'reputation':return reputationPanel(c);
+    case 'quests':return questsPanel(c,questGroupStatus(displayedData.characters),displayedQuestCatalog,openDetails);
+    case 'game':return gameStatusPanel(c);
+  }
+  return '';
 }
 function setActiveCharacterTab(slug,tab){
   const character=displayedData?.characters?.find(item=>item.slug===slug);
@@ -967,68 +982,36 @@ function setActiveCharacterTab(slug,tab){
     const selected=button.dataset.characterTab===tab;
     button.classList.toggle('is-active',selected);
     button.setAttribute('aria-selected',String(selected));
+    button.tabIndex=selected?0:-1;
   });
   cards.querySelectorAll('[data-character-panel]').forEach(panel=>{
     if(panel.dataset.characterSlug!==slug)return;
     panel.hidden=panel.dataset.characterPanel!==tab;
+    if(panel.hidden||(panel.dataset.mounted&&tab!=='game'))return;
+    panel.innerHTML=characterPanelContent(character,tab,new Set());
+    panel.dataset.mounted='true';
+    if(tab==='talents')bindTalentPanel(panel,character);
   });
   if(tab==='talents')loadTalentCatalog();
 }
 function installCharacterTabs(){
-  cards.querySelectorAll('button[data-character-tab]').forEach(button=>
-    button.addEventListener('click',()=>setActiveCharacterTab(button.dataset.characterSlug,button.dataset.characterTab))
-  );
+  cards.querySelectorAll('button[data-character-tab]').forEach(button=>{
+    button.addEventListener('click',()=>setActiveCharacterTab(button.dataset.characterSlug,button.dataset.characterTab));
+    button.addEventListener('keydown',event=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+      const siblings=[...button.closest('[role="tablist"]').querySelectorAll('button[data-character-tab]')];
+      const index=siblings.indexOf(button);
+      if(index<0||!siblings.length)return;
+      const next=event.key==='Home'?0:event.key==='End'?siblings.length-1:
+        (index+(event.key==='ArrowRight'?1:-1)+siblings.length)%siblings.length;
+      event.preventDefault();
+      const target=siblings[next];
+      setActiveCharacterTab(target.dataset.characterSlug,target.dataset.characterTab);
+      target.focus();
+    });
+  });
 }
 let displayedData=null;
-function keepNewestProfiles(data){
-  if(!displayedData)return data;
-  const priorBySlug=new Map((displayedData.characters||[]).map(c=>[c.slug,c]));
-  return {...data,characters:(data.characters||[]).map(c=>{
-    const prior=priorBySlug.get(c.slug);
-    if(!prior)return c;
-    if(c.scrapeOk===false){
-      const oldTime=Date.parse(prior.scrapedAt||''),failedTime=Date.parse(c.scrapedAt||'');
-      if(!Number.isFinite(oldTime)||(Number.isFinite(failedTime)&&oldTime<=failedTime))return c;
-      return {...prior,scrapeOk:false,scrapeError:c.scrapeError};
-    }
-    // Live fields always win. For only those subfields that Blizzard omitted,
-    // reuse the latest value from this browser session instead of regressing
-    // to the older build-time JSON snapshot.
-    const liveStats=new Set(Array.isArray(c.statsFreshKeys)?c.statsFreshKeys:
-      c.statsVerified?Object.keys(c.stats||{}):[]);
-    const mergedStats={...c.stats};
-    for(const [key,value] of Object.entries(prior.stats||{})){
-      if(!liveStats.has(key))mergedStats[key]=value;
-    }
-    const liveStatEnums=new Set(Array.isArray(c.statsFreshEnums)?c.statsFreshEnums:
-      c.statsVerified?Object.keys(c.statsByEnum||{}):[]);
-    const mergedStatsByEnum={...c.statsByEnum};
-    for(const [key,value] of Object.entries(prior.statsByEnum||{})){
-      if(!liveStatEnums.has(key))mergedStatsByEnum[key]=value;
-    }
-    const detailByEnum=new Map((prior.statsDetails||[]).filter(x=>x?.enum).map(x=>[x.enum,x]));
-    for(const entry of c.statsDetails||[])if(entry?.enum)detailByEnum.set(entry.enum,entry);
-    const mergedStatsDetails=[...detailByEnum.values()];
-    const priorSkills=new Map((prior.professions||[]).map(p=>[p.name,p]));
-    const mergedProfessions=(c.professions||[]).map(p=>{
-      const previous=priorSkills.get(p.name);
-      return p.unverified&&previous?{...previous,unverified:true}:p;
-    });
-    const keepPreviousImage=c.imageVerified===false&&prior.imageUrl;
-    return {...c,
-      stats:mergedStats,
-      statsByEnum:mergedStatsByEnum,
-      statsDetails:mergedStatsDetails,
-      professions:mergedProfessions,
-      equipment:c.equipmentVerified===false&&prior.equipment?prior.equipment:c.equipment,
-      talents:c.talentsVerified===false&&prior.talents!=null?prior.talents:c.talents,
-      hunterPets:c.hunterPetsVerified===false&&prior.hunterPets?prior.hunterPets:c.hunterPets,
-      imageUrl:keepPreviousImage?prior.imageUrl:c.imageUrl,
-      avatarUrl:keepPreviousImage?prior.avatarUrl:c.avatarUrl,
-      imageCheckedAt:keepPreviousImage?prior.imageCheckedAt:c.imageCheckedAt
-    };
-  })};
-}
 function lastActivity(c){
  const options={dateStyle:'short',timeStyle:'short',timeZone:'Europe/Berlin'};
  const login=Date.parse(c.lastLoginAt||'');
@@ -1045,7 +1028,6 @@ function render(data,{live=false,success=null,questCatalog=displayedQuestCatalog
  displayedPetCatalog=petCatalog||{};
  const openDetails=new Set([...cards.querySelectorAll('details[data-detail-key][open]')].map(el=>el.dataset.detailKey));
  const chars=displayOrder('alphabetical',data.characters||[]);
- const questStatus=questGroupStatus(chars);
 
 const levels=chars.map(c=>c.level).filter(n=>Number.isInteger(n)&&n>0);
  const min=levels.length?Math.min(...levels):null,max=levels.length?Math.max(...levels):null;
@@ -1062,11 +1044,11 @@ const levels=chars.map(c=>c.level).filter(n=>Number.isInteger(n)&&n>0);
  cards.innerHTML=chars.map((c,index)=>`<article class="card ${classColor(c)}">
   <div class="cardhead">
     <div class="card-intro">
-      <span class="card-overline">STECKBRIEF NR. ${String(index+1).padStart(2,'0')} / 04</span>
+      <span class="card-overline">STECKBRIEF NR. ${String(index+1).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span>
       <h2 class="name">${esc(c.name)}</h2>
       <p class="player">Abenteurer: <strong>${esc(c.player)}</strong></p>
     </div>
-    <div class="level" aria-label="Stufe ${esc(c.level)}"><div class="level-inner"><span>Stufe</span><strong>${esc(c.level)}</strong></div></div>
+    <div class="level"><div class="level-inner"><span>Stufe</span><strong>${esc(c.level)}</strong></div></div>
   </div>
   ${renderPortrait(c)}
   <p class="status activity-note">${lastActivity(c)}</p>
@@ -1076,20 +1058,12 @@ const levels=chars.map(c=>c.level).filter(n=>Number.isInteger(n)&&n>0);
   ${experienceProgress(c)}
   ${characterTabsNav(c)}
   <div class="character-tab-panels">
-    ${characterTabPanel(c,'stats',statsPanel(c,openDetails.has(c.slug+':stats')))}
-    ${characterTabPanel(c,'equipment',equipmentPanel(c,openDetails.has(c.slug+':equipment')))}
-    ${characterTabPanel(c,'talents',talentPanel(c))}
-    ${characterTabPanel(c,'abilities',classAbilitiesPanel(c))}
-    ${isHunter(c)?characterTabPanel(c,'pets',hunterPetsPanel(c)):''}
-    ${characterTabPanel(c,'professions',professionsPanel(c,openDetails))}
-    ${characterTabPanel(c,'reputation',reputationPanel(c))}
-    ${characterTabPanel(c,'quests',questsPanel(c,questStatus,displayedQuestCatalog,openDetails))}
-    ${characterTabPanel(c,'game',gameStatusPanel(c))}
+    ${characterTabsFor(c).map(({id})=>characterTabPanel(c,id,id===activeCharacterTabFor(c)?characterPanelContent(c,id,openDetails):'')).join('')}
   </div>
  </article>`).join("");
  installPortraitFallbacks();
  installCharacterTabs();
- cards.querySelectorAll('[data-character-panel="talents"]').forEach(panel=>bindTalentPanel(panel,chars.find(c=>c.slug===panel.dataset.characterSlug)));
+ cards.querySelectorAll('[data-character-panel="talents"][data-mounted]').forEach(panel=>bindTalentPanel(panel,chars.find(c=>c.slug===panel.dataset.characterSlug)));
  if(chars.some(c=>activeCharacterTabs.get(c.slug)==='talents'))loadTalentCatalog();
  if(!compareView.hidden)renderComparison();
 }
@@ -1155,7 +1129,7 @@ function cmpEntry(value,score=null,extra='',stale=false){
 function cmpTableRow(label,values,chars,{direction=1,comparable=true,iconUrl=null}={}){
   const scores=values.map(v=>v?.score).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v));
   const min=scores.length?Math.min(...scores):null,max=scores.length?Math.max(...scores):null;
-  const diff=comparable&&scores.length>=2&&max!==min;
+  const diff=comparable&&values.every(v=>!v?.stale)&&scores.length>=2&&max!==min;
   return '<tr><th scope="row">'+(iconUrl?'<span class="knowledge-title">'+knowledgeIcon(iconUrl,22)+esc(label)+'</span>':esc(label))+'</th>'+values.map(v=>{
     const missing=!v||v.value==='–';
     const state=!diff||missing||v.score===null?'':(v.score===max?(direction===1?'best':'worst'):v.score===min?(direction===1?'worst':'best'):'middle');
@@ -1169,9 +1143,11 @@ function cmpTableRow(label,values,chars,{direction=1,comparable=true,iconUrl=nul
 function cmpSectionRows(id,chars){
   const rows=[];
   const push=(label,fn,opts={})=>rows.push(cmpTableRow(label,chars.map(fn),chars,opts));
+  const sameLevel=chars.length>1&&chars.every(c=>Number.isInteger(c.level)&&c.level===chars[0].level);
+  const sameClass=chars.length>1&&chars.every(c=>Number.isInteger(c.classId)&&c.classId===chars[0].classId);
   if(id==='stats'){
-    push('Level',c=>cmpEntry(c.level,c.level));
-    push('Erfahrung (aktuelle Stufe)',c=>cmpEntry(c.experience==null?'–':new Intl.NumberFormat('de-DE').format(c.experience),c.experience));
+    push('Level',c=>cmpEntry(c.level,c.level,'',c.scrapeOk===false));
+    push('Erfahrung (aktuelle Stufe)',c=>cmpEntry(c.experience==null?'–':new Intl.NumberFormat('de-DE').format(c.experience),c.experience,'',c.scrapeOk===false),{comparable:sameLevel});
     const namesByEnum=new Map();
     for(const c of chars)for(const entry of Array.isArray(c.statsDetails)?c.statsDetails:[]){
       if(entry?.enum&&entry?.name&&!namesByEnum.has(entry.enum))namesByEnum.set(entry.enum,entry.name);
@@ -1186,16 +1162,16 @@ function cmpSectionRows(id,chars){
         const detail=(c.statsDetails||[]).find(entry=>entry?.enum===enumKey);
         const value=c.statsByEnum?.[enumKey];
         return cmpEntry(detail?formatStatValue({...detail,value}):'–',value,'',c.scrapeOk===false||!(c.statsFreshEnums||[]).includes(enumKey));
-      });
+      },{comparable:sameLevel&&sameClass});
     }
   }
   if(id==='equipment'){
-    push('Gegenstandsstufe',c=>cmpEntry(c.equippedItemLevel??c.statsByEnum?.ITEMLEVEL,c.equippedItemLevel??c.statsByEnum?.ITEMLEVEL));
+    push('Gegenstandsstufe',c=>cmpEntry(c.equippedItemLevel??c.statsByEnum?.ITEMLEVEL,c.equippedItemLevel??c.statsByEnum?.ITEMLEVEL,'',c.scrapeOk===false||c.equipmentVerified===false),{comparable:sameLevel&&sameClass});
     const slots=chars.map(c=>{const m=new Map();for(const item of c.equipment||[]){const key=item?.slotType;if(key&&!m.has(key)&&item.item)m.set(key,item)}return m});
     for(const slotType of equipmentSlotOrder){
       const label=slots.map(m=>m.get(slotType)?.slot).find(Boolean);
       if(!label)continue;
-      push(label,(c,i)=>{const it=slots[i].get(slotType);return it?cmpEntry(it.item,it.level,'Stufe '+(it.level??'–'),c.equipmentVerified===false||c.scrapeOk===false):cmpEntry(c.equipmentVerified===false?'–':'Leer',null,'',c.equipmentVerified===false||c.scrapeOk===false)},{comparable:true});
+      push(label,(c,i)=>{const it=slots[i].get(slotType);return it?cmpEntry(it.item,it.level,'Stufe '+(it.level??'–'),c.equipmentVerified===false||c.scrapeOk===false):cmpEntry(c.equipmentVerified===false?'–':'Leer',null,'',c.equipmentVerified===false||c.scrapeOk===false)},{comparable:sameLevel&&sameClass});
     }
   }
   if(id==='talents'){
@@ -1247,13 +1223,13 @@ function renderComparison(){
   ).join('')+'</fieldset>';
   const content=selected.length<2?'<p class="compare-empty">Bitte mindestens zwei Charaktere auswählen, um den Vergleich zu starten.</p>':
     '<div class="compare-toolbar"><span>'+selected.length+' Charaktere · alphabetisch geordnet</span>'+segmentedControl('compare-mode',comparisonState.mode,[['all','Alle Werte'],['differences','Nur Unterschiede']],'Vergleichsansicht')+'</div>'+
-    '<div class="compare-scroll" tabindex="0" aria-label="Vergleichstabelle horizontal scrollen"><table class="compare-table"><thead><tr><th scope="col">Merkmal</th>'+selected.map(c=>'<th scope="col"><span class="compare-character-name">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+
+    '<div class="compare-scroll" role="region" tabindex="0" aria-label="Vergleichstabelle horizontal scrollen"><table class="compare-table"><thead><tr><th scope="col">Merkmal</th>'+selected.map(c=>'<th scope="col"><span class="compare-character-name">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+
     comparisonSections.map(([id,label])=>{
       const rows=cmpSectionRows(id,selected);
       const visible=comparisonState.mode==='differences'?rows.filter(row=>{const cells=[...row.matchAll(/<span class="compare-value">([^<]*)<\/span>/g)].map(m=>m[1]);return new Set(cells).size>1;}):rows;
       return '<tr class="compare-section-heading"><th colspan="'+(selected.length+1)+'"><button type="button" data-compare-section="'+id+'" aria-expanded="'+comparisonState.expanded.has(id)+'">'+(comparisonState.expanded.has(id)?'▾ ':'▸ ')+esc(label)+' · '+visible.length+'</button></th></tr>'+
         (comparisonState.expanded.has(id)?visible.join(''):'');
-    }).join('')+'</tbody></table></div><p class="compare-legend"><span class="compare-best">Bester Wert</span><span class="compare-middle">Zwischenwert</span><span class="compare-worst">Niedrigster Wert</span><span>Gleich / nicht bewertbar: neutral</span></p>';
+    }).join('')+'</tbody></table></div><p class="compare-legend"><span class="compare-best">Höchster Zahlenwert</span><span class="compare-middle">Zwischenwert</span><span class="compare-worst">Niedrigster Zahlenwert</span><span>Keine Aussage über Spielstärke; unterschiedliche Klassen/Stufen und nicht aktuelle Werte bleiben bei Ausrüstung und Kampfwerten neutral.</span></p>';
   compareRoot.innerHTML=choices+content;
   compareRoot.querySelectorAll('[data-compare-character]').forEach(input=>input.addEventListener('change',()=>{
     if(input.checked)comparisonState.selected.add(input.dataset.compareCharacter);else comparisonState.selected.delete(input.dataset.compareCharacter);
@@ -1399,23 +1375,28 @@ function workshopLearningHtml(result){
         '</div>'
       :'<p>'+esc(result.learningSourcesReason||'Derzeit ist keine konkrete Bezugsquelle bekannt.')+'</p>';
   return '<section class="workshop-learning"><h4>Wer könnte es lernen?</h4>'+
-    '<p class="workshop-recipe-line"><span class="knowledge-title">'+knowledgeIcon(result.item?.iconUrl,28)+'<strong>'+esc(recipe.name||result.item?.name||'Rezept')+'</strong></span>'+requirement+'</p>'+
+    '<p class="workshop-recipe-line"><span class="knowledge-title">'+knowledgeIcon(result.item?.iconUrl,28)+'<strong>'+esc(workshopItemLabel(recipe.name||result.item?.name,'Rezept'))+'</strong></span>'+requirement+'</p>'+
     workshopLearningCandidatesHtml(result)+
     '<div class="workshop-learning-sources"><h5>Bezugsquellen</h5>'+sourceHtml+'</div></section>';
+}
+function workshopItemLabel(name,fallback='Unbekannter Gegenstand'){
+  const label=typeof name==='string'?name.trim():'';
+  return label&&!/^(?:(?:Item|Gegenstand)\s+)?#?\s*\d+$/iu.test(label)?label:fallback;
 }
 function workshopTreeHtml(node,depth=0){
   if(!node?.item)return '';
   const craftable=node.status==='craftable'&&node.recipe;
   const status=craftable
     ?'<span class="workshop-node-status is-craftable">Herstellbar · '+esc(workshopCrafterText(node.recipe.crafters||[]))+'</span>'
-    :'<span class="workshop-node-status is-obtain">Muss beschafft werden</span>';
+    :node.status==='from-surplus'?'<span class="workshop-node-status is-craftable">Aus bereits geplanter Herstellung</span>':'<span class="workshop-node-status is-obtain">'+(node.status==='unknown-item'?'Bezugsquelle offen':'Muss beschafft werden')+'</span>';
   const recipe=craftable
     ?'<div class="workshop-node-meta"><span>'+esc(node.recipe.profession||'Beruf')+'</span><span>'+esc(node.recipe.craftsRequired)+'× Herstellung</span>'+
-      (node.recipe.yieldPerCraft?.variable?'<span>Ausbeute '+esc(node.recipe.yieldPerCraft.min)+'–'+esc(node.recipe.yieldPerCraft.max)+'</span>':'')+'</div>'
+      (node.recipe.yieldPerCraft?.variable?'<span>Ausbeute '+esc(node.recipe.yieldPerCraft.min)+'–'+esc(node.recipe.yieldPerCraft.max)+'</span>':'')+
+      (node.fromSurplus?'<span>'+esc(node.fromSurplus)+'× aus geplanter Herstellung</span>':'')+'</div>'
     :'';
   const children=displayList('materialBranches',node.materials||[],child=>workshopTreeHtml(child,depth+1)).join('');
   return '<div class="workshop-tree-node" style="--workshop-depth:'+depth+'"><div class="workshop-node-card">'+
-    '<div class="workshop-node-title"><strong>'+esc(node.quantity)+'× '+esc(node.item.name)+'</strong>'+status+'</div>'+recipe+'</div>'+
+    '<div class="workshop-node-title"><strong>'+esc(node.quantity)+'× '+esc(workshopItemLabel(node.item.name))+'</strong>'+status+'</div>'+recipe+'</div>'+
     (children?'<div class="workshop-tree-children">'+children+'</div>':'')+'</div>';
 }
 function workshopResultHtml(){
@@ -1424,15 +1405,19 @@ function workshopResultHtml(){
   const item=result.item||{};
   const tree=result.plan?.tree;
   const topCrafters=tree?.recipe?.crafters||item.crafters||[];
-  const craftable=tree?.status==='craftable';
+  const blocked=result.plan?.complete===false;
+  const craftable=!blocked&&tree?.status==='craftable';
   const base=(result.plan?.externalMaterials||[]);
+  const issue=result.plan?.issues?.[0]?.code;
+  const blockedReason=issue==='cycle-detected'?'Die Rezeptabhängigkeiten bilden einen Kreis.':'Die Berechnung überschreitet eine sichere Mengen- oder Strukturgrenze.';
   return '<article class="workshop-result">'+
-    '<div class="workshop-result-head"><div><span class="workshop-kicker">'+(craftable?'DIE DALTONS KÖNNEN DAS':'DERZEIT NICHT IM REPERTOIRE')+'</span><h3 class="knowledge-title">'+knowledgeIcon(item.iconUrl,40)+esc(item.name||('Item '+item.id))+'</h3>'+
+    '<div class="workshop-result-head"><div><span class="workshop-kicker">'+(blocked?'PRODUKTIONSPLAN NICHT BERECHENBAR':craftable?'DIE DALTONS KÖNNEN DAS':'DERZEIT NICHT IM REPERTOIRE')+'</span><h3 class="knowledge-title">'+knowledgeIcon(item.iconUrl,40)+esc(workshopItemLabel(item.name))+'</h3>'+
     '<p>'+esc(workshopCrafterText(topCrafters))+'</p></div>'+
     (craftable?'<label class="workshop-quantity"><span>Menge</span><input id="workshopQuantity" type="number" min="1" max="9999" step="1" value="'+esc(workshopState.quantity)+'"></label>':'')+'</div>'+
     (craftable&&tree?'<section class="workshop-production"><h4>Produktionsbaum</h4>'+workshopTreeHtml({...tree,item:{...tree.item,name:item.name||tree.item?.name}},0)+'</section>':'')+
-    (craftable&&base.length?'<section class="workshop-base-materials"><h4>Am Ende zu beschaffen</h4><div class="workshop-material-grid">'+displayList('alphabetical',base,material=>'<div><strong>'+esc(material.quantity)+'×</strong><span>'+esc(material.name)+'</span></div>').join('')+'</div></section>':'')+
-    (!craftable?workshopLearningHtml(result):'')+
+    (craftable&&base.length?'<section class="workshop-base-materials"><h4>Am Ende zu beschaffen</h4><div class="workshop-material-grid">'+displayList('alphabetical',base,material=>'<div><strong>'+esc(material.quantity)+'×</strong><span>'+esc(workshopItemLabel(material.name))+'</span></div>').join('')+'</div></section>':'')+
+    (blocked?'<p class="error">'+esc(blockedReason)+' Es kann keine verlässliche Materialliste angezeigt werden.</p>':'')+
+    (!craftable&&!blocked?workshopLearningHtml(result):'')+
     (result.source==='foreverdb'?'<p class="workshop-credit">Rezeptdaten: <a href="https://foreverdb.net" target="_blank" rel="noopener">ForeverDB.net</a></p>':'')+
     '</article>';
 }
@@ -1917,17 +1902,16 @@ function renderLocationPlanner(){
   let characterSummary='';
   if(selectedCharacter){
     const professionText=displayList('professions',selectedCharacter.professions||[],p=>p.name+' '+(p.current??'–')+'/'+(p.max??'–')).join(' · ');
-    const learnedClassAbilities=Array.isArray(selectedCharacter.knownClassAbilities)?selectedCharacter.knownClassAbilities:[];
-    const spellbookCaptured=Number.isFinite(Date.parse(selectedCharacter.knownClassAbilitiesCapturedAt||''))
-      ?new Date(selectedCharacter.knownClassAbilitiesCapturedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})
-      :null;
-    const learnedClassDetails=selectedCharacter.knownClassAbilitiesVerified
-      ?'<details class="planner-known-abilities"><summary>Bereits gelernte Klassenränge · '+esc(learnedClassAbilities.length)+(spellbookCaptured?' · Stand '+esc(spellbookCaptured):'')+'</summary><div class="planner-known-ability-list">'+
-        (learnedClassAbilities.length
-          ?displayList('alphabetical',learnedClassAbilities,ability=>'<span><strong>'+esc(ability.name||('Klassenfähigkeit #'+ability.id))+'</strong>'+(ability.rank?'<small>'+esc(ability.rank)+'</small>':'')+(ability.inferredFromHigherRank===true?'<small>durch höheren bekannten Rang mitgelernt</small>':'')+'</span>').join('')
-          :'<span><strong>Noch keine Klassenränge im synchronisierten Spellbook</strong></span>')+
-        '</div></details>'
-      :'<small>Persönlicher Lernstand noch offen · für vollständige Daten das WoW-Forever-AddOn über CurseForge installieren; nach der ersten Synchronisation wird der Lernstand automatisch übernommen.</small>';
+    const spellbookCaptured=formatAddonDate(selectedCharacter.knownClassAbilitiesCapturedAt);
+    const learnedClassAbilities=(Array.isArray(selectedCharacter.knownClassAbilities)?selectedCharacter.knownClassAbilities:[]).filter(hasNamedClassAbility);
+    let learnedClassDetails=addonDataRequirement(selectedCharacter,{title:'Persönlicher Lernstand noch offen'});
+    if(hasConfirmedClassAbilities(selectedCharacter)){
+      learnedClassDetails=learnedClassAbilities.length
+        ?'<details class="planner-known-abilities"><summary>Bereits gelernte Klassenränge · '+esc(learnedClassAbilities.length)+(spellbookCaptured?' · Stand '+esc(spellbookCaptured):'')+'</summary><div class="planner-known-ability-list">'+
+          displayList('alphabetical',learnedClassAbilities,ability=>'<span><strong>'+esc(ability.name)+'</strong>'+(ability.rank?'<small>'+esc(ability.rank)+'</small>':'')+(ability.inferredFromHigherRank===true?'<small>durch höheren bekannten Rang mitgelernt</small>':'')+'</span>').join('')+
+          '</div></details>'
+        :'<p>Für dein Zauberbuch liegen noch keine benannten Klassenränge vor.</p>';
+    }
     characterSummary='<section class="planner-character"><div><span class="planner-kicker">AKTUELLER STAND</span><h3>'+esc(selectedCharacter.name)+' · Level '+esc(selectedCharacter.level??'–')+'</h3>'+(professionText?'<p>'+esc(professionText)+'</p>':'')+learnedClassDetails+'</div>'+
       '<div class="planner-character-count"><strong>'+esc(data.counts?.availableNow??0)+'</strong><span>unterschiedliche aktuell mögliche Erledigungen an allen verfügbaren Orten</span></div></section>';
   }
@@ -1947,7 +1931,7 @@ function renderLocationPlanner(){
     })).filter(npc=>npc.actions.length);
     const unverifiedClassCount=visible.filter(action=>action.category==='class-abilities'&&action.learnedState==='unknown').length;
     const classStatusWarning=unverifiedClassCount
-      ?'<div class="planner-status-warning" role="note"><strong>Persönlicher Klassen-Lernstand offen</strong><span>'+unverifiedClassCount+' Klassenfähigkeit'+(unverifiedClassCount===1?'':'en')+' ist hier grundsätzlich lernbar, aber der persönliche Spellbook-Stand dieses Charakters wird von der Online-Profilquelle derzeit nicht geliefert. Diese Einträge werden deshalb nicht automatisch ausgewählt.</span></div>'
+      ?'<div class="planner-status-warning" role="note"><strong>Persönlicher Klassen-Lernstand offen</strong><span>'+unverifiedClassCount+' Klassenfähigkeit'+(unverifiedClassCount===1?' ist':'en sind')+' hier grundsätzlich lernbar. Solange der Stand deines Zauberbuchs offen ist, bleibt die automatische Auswahl für diese Einträge deaktiviert.</span></div>'
       :'';
     const atLocation=Number(data.counts?.atLocation)||0;
     body=(atLocation?plannerCategoryFilters(data):'')+classStatusWarning+plannerLiveDiscoveriesHtml(data)+
@@ -2030,23 +2014,41 @@ function invalidateLocationPlannerData({reloadVisible=true}={}){
 }
 
 let lastGeneratedAt=null;
+let lastProfileConfirmed=false;
 let lastDataVersion=null;
+let payloadRequestSequence=0;
+let appliedPayloadSequence=0;
+function beginPayloadRequest(){return ++payloadRequestSequence;}
 let dataLoadPromise=null;
 let versionCheckPromise=null;
+let lastVersionCheckStarted=0;
+const VERSION_EVENT_MIN_INTERVAL_MS=10000;
 function payloadDataVersion(payload={}){
   if(typeof payload?.dataVersion?.version==='string'&&payload.dataVersion.version)return payload.dataVersion.version;
   return ['data-v1',payload?.data?.generatedAt||'',payload?.petRules?.checkedAt||'',payload?.petRules?.rulebookVersion||'',payload?.petRules?.overall||''].join('|');
 }
-function applyServerPayload(payload,{live=false,success=null,force=false}={}){
+function applyServerPayload(payload,{live=false,success=null,force=false,requestSequence=beginPayloadRequest()}={}){
   const data=payload?.data;
   if(!data||!Array.isArray(data.characters))return false;
   const nextVersion=payloadDataVersion(payload);
   const nextGeneratedAt=typeof data.generatedAt==='string'?data.generatedAt:null;
+  const nextTime=Date.parse(nextGeneratedAt||''),currentTime=Date.parse(lastGeneratedAt||'');
+  const confirmed=payload.fallback!==true;
+  if(!Number.isFinite(nextTime))return false;
+  // A later response is not necessarily a later snapshot. Neither force
+  // nor request order may roll back a newer persisted profile state.
+  if(lastProfileConfirmed&&!confirmed)return false;
+  if(confirmed===lastProfileConfirmed){
+    if(Number.isFinite(currentTime)&&nextTime<currentTime)return false;
+    if((!Number.isFinite(currentTime)||nextTime===currentTime)&&requestSequence<appliedPayloadSequence)return false;
+  }
+  appliedPayloadSequence=Math.max(appliedPayloadSequence,requestSequence);
   const characterDataChanged=nextGeneratedAt!==lastGeneratedAt;
   const plannerDataChanged=characterDataChanged||nextVersion!==lastDataVersion;
-  if(!force&&lastDataVersion&&nextVersion===lastDataVersion)return false;
+  if(!force&&lastDataVersion&&nextVersion===lastDataVersion&&lastProfileConfirmed===confirmed)return false;
   lastDataVersion=nextVersion;
   lastGeneratedAt=nextGeneratedAt;
+  lastProfileConfirmed=confirmed;
   const renderData={...data,addonSync:payload?.addonSync&&typeof payload.addonSync==='object'?payload.addonSync:{}};
   render(renderData,{
     live,
@@ -2070,13 +2072,14 @@ function applyServerPayload(payload,{live=false,success=null,force=false}={}){
 }
 async function load({silent=false,force=false}={}){
   if(dataLoadPromise)return dataLoadPromise;
+  const requestSequence=beginPayloadRequest();
   dataLoadPromise=(async()=>{
     if(!silent)status.textContent="Dauerhaft gespeicherte Daten werden geladen …";
     try{
       const r=await fetch('/api/characters?t='+Date.now(),{cache:"no-store"});
       if(!r.ok)throw new Error("HTTP "+r.status);
       const result=await r.json();
-      applyServerPayload(result,{force});
+      applyServerPayload(result,{force,requestSequence});
       return true;
     }catch(e){
       if(!displayedData&&!silent){
@@ -2084,11 +2087,14 @@ async function load({silent=false,force=false}={}){
           const fallback=await fetch('/data/characters.json',{cache:'no-store'});
           if(!fallback.ok)throw Error('Fallback');
           const fallbackData=await fallback.json();
+          if(displayedData||requestSequence<appliedPayloadSequence)return false;
+          appliedPayloadSequence=requestSequence;
           lastGeneratedAt=fallbackData.generatedAt||null;
           render(fallbackData);
           if(location.hash==='#talentplaner'&&!talentPlannerView.hidden)showTalentPlanner();
-          status.textContent='Datenbank derzeit nicht verfügbar – letzter GitHub-Sicherungsstand.';
+          status.textContent='Die aktuellen Spieldaten sind gerade nicht erreichbar. Du siehst den letzten verfügbaren Stand.';
         }catch{
+          if(displayedData||requestSequence<appliedPayloadSequence)return false;
           status.innerHTML='<span class="error">Gespeicherte Daten konnten nicht geladen werden.</span>';
           if(location.hash==='#talentplaner'&&!talentPlannerView.hidden)document.querySelector('#talentPlannerContent').innerHTML='<p class="talent-planner-card" role="status">Die Charakterdaten sind derzeit nicht erreichbar. Bitte lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>';
         }
@@ -2098,15 +2104,53 @@ async function load({silent=false,force=false}={}){
   })();
   try{return await dataLoadPromise}finally{dataLoadPromise=null}
 }
+// Share only a short-lived PUBLIC version hint, never a payload or credential.
+// Web Locks prevents overlapping version requests across same-origin tabs.
+// Without Web Locks or writable storage we retain the per-tab polling path.
+const SHARED_VERSION_KEY='dalton-public-version-check-v1';
+const SHARED_VERSION_TTL_MS=90000;
+async function sharedVersionCheck({locks,storage,fetchVersion,clock=Date.now}){
+  const read=()=>{
+    try{
+      const cached=JSON.parse(storage?.getItem(SHARED_VERSION_KEY)||'null');
+      const age=clock()-cached?.checkedAt;
+      if(typeof cached?.version==='string'&&cached.version.length>0&&cached.version.length<=4096&&Number.isFinite(age)&&age>=0&&age<SHARED_VERSION_TTL_MS)return cached.version;
+    }catch{}
+    return null;
+  };
+  const fetchAndRemember=async()=>{
+    const version=await fetchVersion();
+    if(typeof version!=='string'||!version||version.length>4096)return null;
+    try{storage?.setItem(SHARED_VERSION_KEY,JSON.stringify({version,checkedAt:clock()}));}catch{}
+    return version;
+  };
+  const fresh=read();
+  if(fresh)return fresh;
+  if(!locks?.request||!storage)return fetchAndRemember();
+  let invoked=false;
+  try{
+    return await locks.request(SHARED_VERSION_KEY,{ifAvailable:true,mode:'exclusive'},async lock=>{
+      invoked=true;
+      return read()||(lock?await fetchAndRemember():null);
+    });
+  }catch{return invoked?null:fetchAndRemember();}
+}
 async function checkForNewData(){
   if(document.visibilityState==='hidden'||button.disabled||versionCheckPromise)return false;
+  const now=Date.now();
+  if(now-lastVersionCheckStarted<VERSION_EVENT_MIN_INTERVAL_MS)return false;
+  lastVersionCheckStarted=now;
   versionCheckPromise=(async()=>{
     try{
-      const response=await fetch('/api/data-version?t='+Date.now(),{cache:'no-store'});
-      if(!response.ok)return false;
-      const version=await response.json();
-      if(!version?.version)return false;
-      if(!lastDataVersion||version.version!==lastDataVersion){
+      let storage=null,locks=null;
+      try{storage=window.localStorage;locks=navigator.locks;}catch{}
+      const version=await sharedVersionCheck({storage,locks,fetchVersion:async()=>{
+        const response=await fetch('/api/data-version?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if(!response.ok)return null;
+        return (await response.json())?.version??null;
+      }});
+      if(!version)return false;
+      if(!lastDataVersion||version!==lastDataVersion){
         await load({silent:true,force:true});
         return true;
       }
@@ -2115,33 +2159,73 @@ async function checkForNewData(){
   })();
   try{return await versionCheckPromise}finally{versionCheckPromise=null}
 }
+// Only the dedicated refresh credential is retained in this open tab.
+let manualRefreshCode=null;
+const refreshDialog=document.querySelector('#refreshAuthorizationDialog');
+const refreshCodeInput=document.querySelector('#refreshAuthorizationCode');
+function requestRefreshCode(){
+  return new Promise(resolve=>{
+    refreshCodeInput.value='';
+    refreshDialog.returnValue='cancel';
+    refreshDialog.addEventListener('close',()=>{
+      const value=refreshDialog.returnValue==='confirm'?refreshCodeInput.value.trim():null;
+      refreshCodeInput.value='';
+      resolve(value||null);
+    },{once:true});
+    refreshDialog.showModal();
+    refreshCodeInput.focus();
+  });
+}
 async function refreshLive(){
-  if(button.disabled)return;
+  if(button.disabled||refreshDialog.open)return;
+  if(!manualRefreshCode){
+    manualRefreshCode=await requestRefreshCode();
+    if(!manualRefreshCode)return;
+  }
+  const requestSequence=beginPayloadRequest();
   button.disabled=true;button.textContent="↻ Wird aktualisiert …";
   if(freshness)freshness.textContent="Live-Abfrage läuft …";
   status.textContent="Blizzard-Profile werden jetzt direkt abgefragt …";
   try{
-    const r=await fetch('/api/refresh?t='+Date.now(),{cache:"no-store"});
-    if(!r.ok)throw new Error('HTTP '+r.status);
+    const r=await fetch('/api/refresh?t='+Date.now(),{method:'POST',cache:'no-store',redirect:'error',
+      headers:{Authorization:'Bearer '+manualRefreshCode}});
+    if(r.status===401){manualRefreshCode=null;throw new Error('REFRESH_UNAUTHORIZED');}
     const response=await r.json();
+    if(!r.ok){
+      // A persisted total source outage is still a newer profile generation,
+      // not a successful refresh. Publish its stale state immediately.
+      if(r.status===503&&response.persisted===true&&response.success===0&&Array.isArray(response.data?.characters)&&response.data.characters.every(c=>c.scrapeOk===false)){
+        applyServerPayload({...response,addonSync:displayedData?.addonSync||{},questCatalog:displayedQuestCatalog,petRules:displayedPetRules,reputationCatalog:displayedReputationCatalog,petCatalog:displayedPetCatalog},{live:true,success:0,force:true,requestSequence});
+      }
+      throw new Error('HTTP '+r.status);
+    }
     if(response.pending){
       status.textContent='Eine andere Aktualisierung läuft bereits. Der neue Serverstand wird automatisch übernommen, sobald er gespeichert ist.';
       setTimeout(()=>checkForNewData(),5000);
       return;
     }
     if(!response.data||!response.success)throw new Error('Keine aktuellen Profile');
-    applyServerPayload(response,{live:true,success:response.success,force:true});
+    applyServerPayload(response,{live:true,success:response.success,force:true,requestSequence});
   }catch(e){
-    status.innerHTML='<span class="error">Live-Abruf derzeit nicht verfügbar. Der gespeicherte Stand bleibt sichtbar. Bitte später erneut auf „Aktualisieren“ klicken.</span>';
+    status.textContent=e.message==='REFRESH_UNAUTHORIZED'
+      ?'Aktualisierungscode ungültig oder Live-Aktualisierung nicht freigeschaltet. Der gespeicherte Stand bleibt sichtbar.'
+      :'Live-Abruf derzeit nicht verfügbar. Der gespeicherte Stand bleibt sichtbar. Bitte später erneut auf „Aktualisieren“ klicken.';
     if(freshness&&lastGeneratedAt){const t=Number.isFinite(Date.parse(lastGeneratedAt))?new Date(lastGeneratedAt).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"}):"unbekannt";freshness.textContent="Letzter angezeigter Datenstand: "+t;}
   }finally{button.disabled=false;button.textContent="↻ Aktualisieren"}
 }
 button.innerHTML='<span aria-hidden="true">↻</span> Aktualisieren';
 button.addEventListener('click',refreshLive);
+document.getElementById('skipToContent')?.addEventListener('click',event=>{
+  const main=document.getElementById('main-content');
+  if(!main)return;
+  // Do not change the fragment-based application navigation.
+  event.preventDefault();
+  main.focus();
+});
 load();
 syncMainView();
 
-const DATA_FRESHNESS_INTERVAL_MS=60*1000;
+const DATA_FRESHNESS_INTERVAL_MS=120*1000;
 setInterval(()=>{if(document.visibilityState==='visible')checkForNewData()},DATA_FRESHNESS_INTERVAL_MS);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForNewData()});
 window.addEventListener('focus',()=>checkForNewData());

@@ -1,15 +1,23 @@
-import {readdirSync,appendFileSync,writeFileSync} from 'node:fs';
+import {readdirSync,appendFileSync,writeFileSync,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
+if(process.env.DALTON_TEST_COMMIT){
+  const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',timeout:5000});
+  assert.equal(revision.status,0,'Exact candidate proof requires a Git checkout');
+  assert.equal(revision.stdout.trim(),process.env.DALTON_TEST_COMMIT,'Test checkout differs from the stated commit');
+}
 const phases=[
   {
     "label": "01 – Stammdaten und Architektur",
     "files": [
       "scripts/test-architecture-contract.mjs",
+      "scripts/test-catalog-inventory.mjs",
+      "scripts/test-product-release.mjs",
+      "scripts/test-acceptance-packet.mjs",
       "scripts/test-game-catalog.mjs",
       "scripts/test-player-terminology.mjs",
       "scripts/test-game-language.mjs",
@@ -33,6 +41,8 @@ const phases=[
       "scripts/test-forever-details.mjs",
       "scripts/test-history.mjs",
       "scripts/test-data-version.mjs",
+      "scripts/test-public-character-profile.mjs",
+      "scripts/test-request-json.mjs",
       "scripts/test-foreverdb-budget.mjs",
       "scripts/test-refresh-api.mjs",
       "scripts/test-talent-planner-preview.mjs"
@@ -59,6 +69,9 @@ const phases=[
     "files": [
       "scripts/test-spellbook-sync.mjs",
       "scripts/test-addon-sync.mjs",
+      "scripts/test-bridge-watch.mjs",
+      "scripts/test-bridge-local-state.mjs",
+      "scripts/test-audit-p0.mjs",
       "scripts/test-addon-structure.mjs"
     ]
   },
@@ -71,8 +84,15 @@ const phases=[
   }
 ];
 const expected=readdirSync(new URL('./',import.meta.url)).filter(f=>/^test-.*\.mjs$/.test(f)).map(f=>'scripts/'+f).sort();
-const assigned=phases.flatMap(p=>p.files);
-assert.deepEqual([...assigned].sort(),expected,'Every test script must belong to exactly one ordered phase');
+// Provider integration requires a dedicated ephemeral Redis service, not
+// the ordinary network-free suite (also used by Add-on packaging).
+const externalTests=[{file:'scripts/test-device-enrollment-redis.mjs',workflow:'.github/workflows/device-enrollment-redis.yml'}];
+for(const {file,workflow} of externalTests){
+  const source=readFileSync(new URL('../'+workflow,import.meta.url),'utf8');
+  assert.ok(source.includes('run: node '+file)&&source.includes('DALTON_TEST_REDIS_CONTAINER:'),'External test must have an explicit isolated CI job: '+file);
+}
+const assigned=[...phases.flatMap(p=>p.files),...externalTests.map(t=>t.file)];
+assert.deepEqual([...assigned].sort(),expected,'Every test script must belong to exactly one ordered or dedicated CI phase');
 // Discover syntax targets rather than naming production modules in this test runner.
 const syntax=new Set();
 for(const dir of ['','scripts/','api/'])for(const f of readdirSync(new URL('../'+dir,import.meta.url),{withFileTypes:true})){
@@ -99,7 +119,7 @@ for(const phase of phases){
   }
 }
 const failed=results.filter(x=>x.status==='failed');
-const report={schemaVersion:1,node:process.version,commit:process.env.GITHUB_SHA??null,passed:results.length-failed.length,failed:failed.length,results};
+const report={schemaVersion:1,node:process.version,commit:process.env.DALTON_TEST_COMMIT??process.env.GITHUB_SHA??null,externalTests:externalTests.map(t=>({...t,status:'separate_ci_not_run_here'})),passed:results.length-failed.length,failed:failed.length,results};
 console.log('\nGesamttest: '+report.passed+'/'+results.length+' bestanden; '+failed.length+' fehlgeschlagen.');
 if(failed.length)console.error('Fehler:\n'+failed.map(x=>x.phase+' | '+x.test+' | '+(x.error??x.signal??x.exitCode)).join('\n'));
 if(process.env.DALTON_TEST_REPORT)writeFileSync(process.env.DALTON_TEST_REPORT,JSON.stringify(report,null,2)+'\n');

@@ -34,7 +34,7 @@ Ab Beta 1 gibt es für die vier Dalton-Charaktere einen sehr kleinen Ingame-Rela
 - Vor dem Versand wird der Datensatz per CBOR serialisiert, auf Geschwindigkeit komprimiert und Base64-kodiert. Die Übertragung erfolgt in kleinen, gedrosselten Paketen.
 - Ein deterministischer Inhaltsfingerabdruck verhindert erneute Komprimierung und Übertragung, wenn sich fachlich nichts geändert hat.
 - Der Empfänger akzeptiert nur das fest definierte Dalton-Roster und entfernt die privaten Bereiche `inventory` und `economy` zusätzlich.
-- Coles Account-SavedVariables speichern die zuletzt empfangenen Peer-Datensätze im Relay-Postfach.
+- Coles Account-SavedVariables speichern einen bestätigten Datensatz pro Peer im Relay-Postfach. Ein verspäteter älterer Stand bleibt außen vor. Ältere Add-on-Versionen bleiben lesbar, wenn ihre Daten eindeutig neuer sind.
 
 Optional kann auf jedem Rechner eine kleine lokale Bridge installiert werden. Sie läuft nach der einmaligen Kopplung unsichtbar im Benutzerhintergrund, beobachtet nur die Dalton-SavedVariables und lädt freigegebene Daten nach `/reload` oder Logout direkt hoch. Dadurch funktioniert der Solo-Sync auch dann, wenn Cole komplett offline ist. Ist keine Bridge installiert, bleibt der direkte Ingame-Relay zu Cole als kostenloser Fallback bestehen. Coles Rechner kann zusätzlich die über das Relay empfangenen Dalton-Datensätze zum Dashboard übertragen.
 

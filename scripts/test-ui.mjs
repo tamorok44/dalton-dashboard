@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {runInNewContext} from 'node:vm';
 import {HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics} from '../hunter-pets.js';
 import {reputationStages,reputationColors} from '../reputation-data.js';
 import {createTalentPlanner} from '../talent-planner.js';
 import {displayedTalentText} from '../talent-text-quality.js';
 import {resolvePersonalTalentState} from '../talent-personal-state.js';
+import {mergeProfiles} from './character-store.mjs';
 
 const dir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=f=>fs.readFileSync(path.join(dir,f),'utf8');
@@ -49,7 +51,7 @@ const document={querySelector(selector){
 }};
 const window={addEventListener(){}};
 const location={hash:''};
-const ui=new Function('document','window','location','HUNTER_PET_RULEBOOK_VERSION','hunterPetFamily','hunterPetCombatProfile','hunterPetMechanics','reputationStages','reputationColors','createTalentPlanner','displayedTalentText','resolvePersonalTalentState',executableSource.slice(0,start)+'\nreturn {displayOrder,displayList,talentPanel,personalTalentRanks,talentNodeStatus,talentGraph,talentNodeDetail,setTalentCatalog:value=>{displayedTalentCatalog=value},compareGermanNames,sortNamedRecords,sortQuestRecords,questGroupStatus,highestKnownClassAbilities,professionKnowledgeForDisplay,cmpSectionRows,questsPanel,render,applyServerPayload,addonSyncState,addonPresence,instanceStatusPanel,recipeRows,professionRows,professionScale,sortProfessionsForDisplay,statsPanel,equipmentSlotOrder,keepNewestProfiles,experienceProgress,totalXpAtLevel,setActiveCharacterTab,hunterPetsPanel,hunterPetCombatPanel,characterTabsFor,classAbilitiesPanel,gameStatusPanel,reputationPanel,plannerState,plannerKnownCopper,plannerPrice,plannerPriceSource,plannerPriceTier,plannerPriceSourceLabel,plannerOffers,plannerCheapestKnownOffer,plannerRequestOfferSelection,plannerConfirmSwitch,plannerKeepSelection,plannerClearSelection,plannerSelectAllVisible,plannerSelectedActions,plannerSelectionHtml,plannerPriceWarningHtml,plannerSwitchHtml,plannerNpcHtml};')(document,window,location,HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics,reputationStages,reputationColors,createTalentPlanner,displayedTalentText,resolvePersonalTalentState);
+const ui=new Function('document','window','location','HUNTER_PET_RULEBOOK_VERSION','hunterPetFamily','hunterPetCombatProfile','hunterPetMechanics','reputationStages','reputationColors','createTalentPlanner','displayedTalentText','resolvePersonalTalentState',executableSource.slice(0,start)+'\nreturn {beginPayloadRequest,sharedVersionCheck,displayOrder,displayList,talentPanel,personalTalentRanks,talentNodeStatus,talentGraph,talentNodeDetail,setTalentCatalog:value=>{displayedTalentCatalog=value},compareGermanNames,sortNamedRecords,sortQuestRecords,questGroupStatus,characterPanelContent,highestKnownClassAbilities,professionKnowledgeForDisplay,cmpSectionRows,questsPanel,render,applyServerPayload,addonSyncState,addonPresence,instanceStatusPanel,recipeRows,professionRows,professionScale,sortProfessionsForDisplay,statsPanel,equipmentSlotOrder,getDisplayedData:()=>displayedData,experienceProgress,totalXpAtLevel,setActiveCharacterTab,hunterPetsPanel,hunterPetCombatPanel,characterTabsFor,classAbilitiesPanel,gameStatusPanel,reputationPanel,plannerState,plannerKnownCopper,plannerPrice,plannerPriceSource,plannerPriceTier,plannerPriceSourceLabel,plannerOffers,plannerCheapestKnownOffer,plannerRequestOfferSelection,plannerConfirmSwitch,plannerKeepSelection,plannerClearSelection,plannerSelectAllVisible,plannerSelectedActions,plannerSelectionHtml,plannerPriceWarningHtml,plannerSwitchHtml,plannerNpcHtml,workshopTreeHtml};')(document,window,location,HUNTER_PET_RULEBOOK_VERSION,hunterPetFamily,hunterPetCombatProfile,hunterPetMechanics,reputationStages,reputationColors,createTalentPlanner,displayedTalentText,resolvePersonalTalentState);
 
 const addonPayloadQa={
   data:{generatedAt:'2026-11-24T12:22:51.000Z',characters:[{...data.characters[0],slug:'cole-dalton',name:'Cole Dalton'}]},
@@ -61,13 +63,16 @@ const addonPayloadQa={
   }},
   dataVersion:{version:'data-v3|qa-addon-sync'}
 };
+const datedFallback={...addonPayloadQa,fallback:true,data:{...addonPayloadQa.data,generatedAt:'2099-01-01T00:00:00.000Z'}};
+assert.equal(ui.applyServerPayload(datedFallback),true,'A bundled fallback may populate an empty page');
 assert.equal(ui.applyServerPayload(addonPayloadQa,{force:true}),true,'Server payload with AddOn state is accepted');
+assert.equal(ui.applyServerPayload(datedFallback,{force:true}),false,'A bundled fallback never displaces confirmed live data');
 const addonRendered=nodes.get('#cards').innerHTML;
 assert.ok(addonRendered.includes('Valanaar'),'Synced location data is rendered directly below the character activity');
 assert.ok(addonRendered.includes('62.1 / 73.4'),'WoW map coordinates are shown in the familiar xx.x / yy.y format without percent signs');
 assert.ok(!addonRendered.includes('direkte Bridge')&&!addonRendered.includes('Build 71037'),'Technical transport/build diagnostics are hidden from the player-facing game status');
 assert.ok(!addonRendered.includes('Standort-Historie')&&!addonRendered.includes('Händler & Lehrer'),'Internal history and live-evidence counters stay out of the player-facing game status');
-assert.ok(addonRendered.includes('Instanzen &amp; Dungeons'),'Game tab is now the player-facing instances and dungeons area');
+assert.ok(ui.characterPanelContent(addonPayloadQa.data.characters[0],'game',new Set()).includes('Instanzen &amp; Dungeons'),'Game tab is now the player-facing instances and dungeons area');
 
 const classAbilityQa=ui.classAbilitiesPanel({
   knownClassAbilitiesVerified:true,
@@ -169,6 +174,11 @@ const statDetails=[
   ['DODGE','Ausweichen',5.2468],['PARRY','Parieren',4.88],['BLOCK','Blocken',0],['ATTACKSPEED','Angriffsgeschwindigkeit',1.961]
 ].map(([enumKey,name,value])=>({enum:enumKey,name,value}));
 const statQa=ui.statsPanel({slug:'qa',scrapeOk:true,statsVerified:true,statsFreshEnums:statDetails.map(x=>x.enum),statsDetails:statDetails});
+const failedStats=ui.statsPanel({slug:'qa-failed',scrapeOk:false,statsVerified:true,statsFreshEnums:['ARMOR'],statsDetails:[{enum:'ARMOR',name:'Rüstung',value:100}]});
+assert.ok(failedStats.includes('letzter Stand')&&failedStats.includes('100'));
+const stalePet=hunterPetCombatProfile({scrapeOk:false,statsVerified:true,statsFreshEnums:['ARMOR','STAMINA','MELEECRIT','RANGEDCRIT'],statsByEnum:{ARMOR:100,STAMINA:20,MELEECRIT:4,RANGEDCRIT:6}});
+assert.equal(stalePet.inherited.armor,null);assert.equal(stalePet.inherited.health,null);assert.equal(stalePet.inherited.crit,null);
+assert.equal(hunterPetCombatProfile({scrapeOk:true,statsFreshEnums:['ARMOR'],statsByEnum:{ARMOR:null}}).inherited.armor,null);
 assert.equal((statQa.match(/stat-tile stat-tile-main/g)||[]).length,10);
 assert.equal((statQa.match(/stat-tile stat-tile-detail/g)||[]).length,7);
 assert.ok(statQa.includes('5,0 %')&&statQa.includes('5,2 %')&&statQa.includes('4,9 %'));
@@ -201,7 +211,7 @@ ui.render({generatedAt:'2026-11-21T12:00:00.000Z',characters:[{...data.character
     }}
   }}
 });
-const repHtml=nodes.get('#cards').innerHTML;
+const repHtml=ui.characterPanelContent(repQa,'reputation',new Set());
 assert.ok(repHtml.includes('reputation-standing" style="--rep-color:#00991A'),'Friendly status uses canonical Blizzard green');
 assert.ok(repHtml.includes('reputation-standing" style="--rep-color:#E6B300'),'Neutral status uses canonical Blizzard yellow');
 assert.ok(repHtml.includes('reputation-standing" style="--rep-color:#BF4500'),'Unfriendly status uses canonical Blizzard orange');
@@ -353,7 +363,7 @@ assert.equal(derived.focus.regenPerSecond,10);
 assert.equal(derived.enduranceTraining.rank,1);
 
 ui.render(petData,{petRules:verifiedPetRules,petCatalog:verifiedPetCatalog});
-const petCards=nodes.get('#cards').innerHTML;
+const petCards=nodes.get('#cards').innerHTML+ui.characterPanelContent(petDolly,'pets',new Set());
 assert.ok(!petCards.includes('Quellenstand aktuell'),'Normal player view hides technical source status');
 assert.ok(!petCards.includes('Referenzmodell')&&!petCards.includes('Clientdaten')&&!petCards.includes('Offiziell')&&!petCards.includes('Regelstatus-Protokoll'),'Normal player view hides evidence and rule-history jargon');
 const blockedRules=structuredClone(verifiedPetRules);
@@ -432,11 +442,7 @@ questBySlug.get('viola-dalton').activeQuests=[{id:1001,name:'Gemeinsam für alle
 questBySlug.get('dolly-dalton').completedQuestIds=[1003];
 questBySlug.get('viola-dalton').completedQuestIds=[1003,1004];
 ui.render(questData,{questCatalog:{1001:{id:1001,title:'Gemeinsam für alle',description:'Erledige die gemeinsame Aufgabe.',area:'Testgebiet',minimumLevel:10}}});
-const questCards=nodes.get('#cards').innerHTML;
-const coleMarker=questCards.indexOf('<h2 class="name">Cole Dalton</h2>');
-const coleStart=questCards.lastIndexOf('<article class="card ',coleMarker);
-const coleEnd=questCards.indexOf('</article>',coleMarker);
-const coleArea=questCards.slice(coleStart,coleEnd);
+const coleArea=ui.characterPanelContent(questBySlug.get('cole-dalton'),'quests',new Set());
 const q1=coleArea.indexOf('Gemeinsam für alle');
 const q2=coleArea.indexOf('Gemeinsam für drei');
 const q3=coleArea.indexOf('Gemeinsam für zwei');
@@ -460,19 +466,22 @@ assert.ok(css.includes('.hero-cast::after{'),'Preserve the original hero overlay
 assert.equal(nodes.get('#heroCast')?.innerHTML??'', '', 'Hero must not contain dynamic character images');
 assert.ok(!source.includes('hero-figure'), 'No character renders may be injected into the hero');
 const cards=nodes.get('#cards').innerHTML;
-assert.equal((cards.match(/class="profession"/g)||[]).length,data.characters.reduce((n,c)=>n+c.professions.length,0));
+const panelSet=(characters,id)=>characters.map(c=>ui.characterPanelContent(c,id,new Set())).join('');
+const professionsMarkup=panelSet(data.characters,'professions');
+const equipmentMarkup=panelSet(data.characters,'equipment');
+assert.equal((professionsMarkup.match(/class="profession"/g)||[]).length,data.characters.reduce((n,c)=>n+c.professions.length,0));
 const testMainStatEnums=new Set(['HEALTH','MANA','STRENGTH','INTELLECT','AGILITY','STAMINA','CRITICALSTRIKE','SPIRIT','ATTACKDPS','MANAREGEN']);
 const expectedMainStats=data.characters.reduce((n,c)=>n+(c.statsDetails||[]).filter(entry=>testMainStatEnums.has(entry.enum)).length,0);
 const expectedDetailStats=data.characters.reduce((n,c)=>n+(c.statsDetails||[]).filter(entry=>!testMainStatEnums.has(entry.enum)).length,0);
 assert.equal((cards.match(/class="stat-tile stat-tile-main"/g)||[]).length,expectedMainStats);
 assert.equal((cards.match(/class="stat-tile stat-tile-detail"/g)||[]).length,expectedDetailStats);
-assert.equal((cards.match(/class="profession-rank"/g)||[]).length,0,'No manually translated profession rank is rendered');
+assert.equal((professionsMarkup.match(/class="profession-rank"/g)||[]).length,0,'No manually translated profession rank is rendered');
 assert.ok(css.includes('.roster-title{flex:1 1 auto;min-width:0}'),'Shared roster title can shrink on narrow screens');
 assert.ok(css.includes('#compareContent{min-width:0;max-width:100%}'),'Comparison content is constrained to the viewport');
 assert.ok(css.includes('.compare-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto'),'Only the comparison table scroller may overflow horizontally');
 assert.ok(css.includes('.roster-rule{display:none}'),'Decorative roster rules are removed on narrow screens');
-assert.equal((cards.match(/class="profession-scale"/g)||[]).length,4,'Every character shows a shared 300-point reference');
-assert.equal((cards.match(/class="profession-overlay"/g)||[]).length,20,'One visible fraction in each bar');
+assert.equal((professionsMarkup.match(/class="profession-scale"/g)||[]).length,4,'Every character shows a shared 300-point reference');
+assert.equal((professionsMarkup.match(/class="profession-overlay"/g)||[]).length,20,'One visible fraction in each bar');
 assert.deepEqual(
   ui.characterTabsFor({slug:'mage-test',classId:8,class:'Magier'}).map(tab=>tab.id),
   ['stats','equipment','talents','abilities','professions','reputation','quests','game'],
@@ -487,18 +496,24 @@ assert.ok(ui.characterTabsFor({slug:'mage-test',classId:8,class:'Magier'}).some(
   'Every character gets the Instanzen & Dungeons tab');
 const spellbookOpen=ui.classAbilitiesPanel({slug:'cole-dalton',name:'Cole Dalton',knownClassAbilitiesVerified:false,knownClassAbilities:[]});
 assert.ok(spellbookOpen.includes('WoW-Forever-AddOn erforderlich'));
-assert.ok(spellbookOpen.includes('CurseForge'));
+assert.ok(spellbookOpen.includes('CurseForge')&&spellbookOpen.includes('/reload')&&spellbookOpen.includes('Verbindung der Gruppe oder deine eigene Bridge'));
 assert.ok(!spellbookOpen.includes('/dalton')&&!spellbookOpen.includes('Spellbook übernehmen'),'Dashboard darf keinen manuellen Spellbook-Code mehr verlangen');
 const gameStatusMissing=ui.gameStatusPanel({slug:'chucky-dalton',name:'Chucky Dalton',classId:11});
 assert.ok(gameStatusMissing.includes('WoW-Forever-AddOn erforderlich')&&gameStatusMissing.includes('CurseForge'),'Instanzbereich erklärt vor dem ersten Sync die AddOn-Voraussetzung');
 const presence=ui.addonPresence({slug:'cole-dalton',name:'Cole Dalton'},{
+  characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',
   currentLocation:{zone:'Die Insel Zephras',subZone:'Valanaar',x:.621,y:.734,bindLocation:'Valanaar'},
   merchantNpcCount:6,trainerNpcCount:2
 });
 assert.ok(presence.includes('Ruhestein')&&presence.includes('Valanaar')&&presence.includes('62.1 / 73.4'),'Ruhestein und letzter Standort stehen direkt bei der Charakteraktivität');
 assert.ok(presence.includes('Entdeckte NPCs')&&presence.includes('6 Händler · 2 Lehrer'),'Eindeutige Händler- und Lehrer-NPCs werden kompakt beim Standort angezeigt');
+const incompletePresence={characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',currentLocation:{zone:'Valanaar',x:null,y:null},merchantNpcCount:null,trainerNpcCount:null};
+assert.doesNotMatch(ui.addonPresence({slug:'cole-dalton'},incompletePresence),/0\.0 \/ 0\.0|0 Händler|0 Lehrer/);
+assert.equal(ui.addonPresence({slug:'other-dalton'},incompletePresence),'','A confirmation belongs to its own character');
+assert.equal(ui.addonPresence({slug:'cole-dalton'},{...incompletePresence,receivedAt:'unbekannt'}),'','An invalid timestamp cannot confirm a sync');
+assert.equal(ui.addonPresence({slug:'cole-dalton'},{...incompletePresence,pending:true}),'','Pending detail is never published in the character card');
 const gameStatusSynced=ui.gameStatusPanel({slug:'cole-dalton',name:'Cole Dalton',classId:8},{
-  receivedAt:'2026-11-24T09:30:00.000Z',
+  characterSlug:'cole-dalton',receivedAt:'2026-11-24T09:30:00.000Z',
   visitedInstances:[
     {name:'Die Tiefenmine',instanceType:'party',instanceID:321,difficultyID:1,difficultyName:'Normal',lastSeenAt:'2026-11-23T20:00:00.000Z'},
     {name:'Der alte Raid',instanceType:'raid',instanceID:654,difficultyID:1,difficultyName:'Normal',lastSeenAt:'2026-11-22T20:00:00.000Z'}
@@ -514,16 +529,37 @@ assert.ok(gameStatusSynced.includes('Offene Höhlen')&&gameStatusSynced.includes
 assert.ok(gameStatusSynced.includes('Der alte Raid')&&gameStatusSynced.includes('Besucht'),'Historisch erkannte Instanz ohne aktuellen Fortschritt wird nur als besucht bezeichnet');
 assert.ok(!gameStatusSynced.includes('Ruhestein')&&!gameStatusSynced.includes('Letzter Standort'),'Standortdaten sind nicht mehr Teil des Instanz-Reiters');
 assert.ok(!gameStatusSynced.includes('Lockouts'),'Technische Lockout-Terminologie wird nicht angezeigt');
+assert.doesNotMatch(gameStatusSynced,/aktuell als abgeschlossen|Bindung endet am/,'Historical or undated lockouts are not confirmed current');
+const future=new Date(Date.now()+60*60*1000).toISOString();
+const liveLockouts={...incompletePresence,lockouts:[
+  {name:'Gebundene Testinstanz',locked:true,resetAt:future,numEncounters:4,encounterProgress:4},
+  {name:'Testinstanz ohne Bindung',locked:false,resetAt:future,numEncounters:5,encounterProgress:null},
+  {name:'Verlängerte Testinstanz',extended:true,resetAt:future,numEncounters:5,encounterProgress:9}
+]};
+const gameStatusLive=ui.gameStatusPanel({slug:'cole-dalton'},liveLockouts);
+assert.match(gameStatusLive,/1 aktuell als abgeschlossen bestätigt/);
+assert.equal((gameStatusLive.match(/Bindung endet am/g)||[]).length,2);
+assert.doesNotMatch(gameStatusLive,/0\/5 Bosse|9\/5 Bosse/,'Missing and impossible progress must remain unknown');
+const gameStatusPending=ui.gameStatusPanel({slug:'cole-dalton'},{...liveLockouts,pending:true});
+assert.match(gameStatusPending,/Synchronisation wird noch abgeschlossen/);
+assert.doesNotMatch(gameStatusPending,/Gebundene Testinstanz|CurseForge/);
 
 const spellbookVerified=ui.classAbilitiesPanel({
   slug:'cole-dalton',name:'Cole Dalton',knownClassAbilitiesVerified:true,
   knownClassAbilitiesCapturedAt:'2026-11-23T05:55:00.000Z',
   knownClassAbilities:[
     {id:133,name:'Feuerball',rank:'Rang 1',iconUrl:'https://blob.example/spell-133.webp'},
-    {id:143,name:'Feuerball',rank:'Rang 2',iconUrl:'https://blob.example/spell-143.webp',inferredFromHigherRank:true}
+    {id:143,name:'Feuerball',rank:'Rang 2',iconUrl:'https://blob.example/spell-143.webp',inferredFromHigherRank:true},
+    {id:34999,name:'Zauber #34999'},
+    {id:35001,name:null},
+    {id:35002,name:'35002'}
   ]
 });
-assert.ok(spellbookVerified.includes('1 gelernte Fähigkeiten'));
+assert.ok(spellbookVerified.includes('1 gelernte Fähigkeit'));
+assert.doesNotMatch(spellbookVerified,/34999|35001|35002/,'An unlocalized ability never exposes a raw number');
+const unnamedSpellbook=ui.classAbilitiesPanel({slug:'cole-dalton',knownClassAbilitiesVerified:true,knownClassAbilities:[{id:34998}]});
+assert.match(unnamedSpellbook,/Keine benannten Fähigkeiten verfügbar/);
+assert.doesNotMatch(unnamedSpellbook,/0 gelernte Fähigkeiten|34998/);
 assert.ok(spellbookVerified.includes('Feuerball')&&spellbookVerified.includes('Rang 2'));
 assert.ok(spellbookVerified.includes('Durch höheren bekannten Rang mitgelernt'));
 assert.ok(spellbookVerified.includes('class="spellbook-ability-icon"')&&spellbookVerified.includes('https://blob.example/spell-143.webp'),'Gelernte Klassenfähigkeiten zeigen das archivierte Zauberbild vorne an');
@@ -531,6 +567,8 @@ const expectedCharacterTabs=data.characters.reduce((count,character)=>count+8+(N
 assert.equal((cards.match(/data-character-tab=/g)||[]).length,expectedCharacterTabs,'Only hunters receive the additional companion tab');
 assert.equal((cards.match(/class="character-tab is-active"/g)||[]).length,data.characters.length,'Exactly one tab is initially active per character');
 assert.equal((cards.match(/data-character-panel=/g)||[]).length,expectedCharacterTabs,'All applicable tab panels remain available without showing them at once');
+assert.equal((cards.match(/data-mounted="true"/g)||[]).length,data.characters.length,'Initial DOM only builds each active panel');
+assert.equal((cards.match(/ hidden><\/section>/g)||[]).length,expectedCharacterTabs-data.characters.length,'Unvisited tabs are empty ARIA targets');
 assert.ok(source.includes("setActiveCharacterTab(button.dataset.characterSlug,button.dataset.characterTab)"),'A tab click changes only the selected character card');
 assert.ok(source.includes('function addonDataRequirement'),'AddOn-abhängige Dashboardbereiche verwenden eine zentrale Statuskomponente');
 assert.ok(!source.includes('data-spellbook-code')&&!source.includes('Spellbook übernehmen'),'Manueller Spellbook-Code ist aus der Dashboard-Oberfläche entfernt');
@@ -582,8 +620,8 @@ assert.ok(sharedBarBlock.includes('letter-spacing:.025em'),'All three progress b
 assert.ok(sharedBarBlock.includes('font-variant-numeric:tabular-nums'),'All three progress bars align numbers consistently');
 assert.ok(sharedBarBlock.includes('1px 0 #04101b,-1px 0 #04101b'),'All three progress bars use the same text shadow');
 
-assert.equal((cards.match(/Ausrüstung anzeigen/g)||[]).length,data.characters.length);
-assert.equal((cards.match(/class="equip-name quality-/g)||[]).length,data.characters.reduce((n,c)=>n+c.equipment.length,0));
+assert.equal((equipmentMarkup.match(/Ausrüstung anzeigen/g)||[]).length,data.characters.length);
+assert.equal((equipmentMarkup.match(/class="equip-name quality-/g)||[]).length,data.characters.reduce((n,c)=>n+c.equipment.length,0));
 assert.equal(ui.equipmentSlotOrder.length,19);
 for(const [slug,klass] of Object.entries({
   'cole-dalton':'scene-cole','dolly-dalton':'scene-dolly','chucky-dalton':'scene-chucky','viola-dalton':'scene-viola'
@@ -658,6 +696,9 @@ assert.ok(source.includes('Rezeptkatalog · ')&&!source.includes('ForeverDB verb
 assert.ok(source.includes('Eigenständige Dalton-Werkstatt')&&source.includes('Eigenständiger Dalton-Ortsplaner')&&source.includes('https://foreverdb.net'),'Eigene Planung und externe Quellen bleiben transparent getrennt');
 assert.ok(heroHtml.includes('id="workshopView" class="main-view workshop-view"'),'Werkstatt nutzt verbindlichen main-view-Vertrag');
 assert.ok(source.includes("location.hash==='#werkstatt'?'workshop'"),'Werkstatt hat eigene Hash-Route');
+const unknownMaterial=ui.workshopTreeHtml({item:{id:90283,name:'Item 90283'},quantity:2,status:'unknown-item'});
+assert.match(unknownMaterial,/2× Unbekannter Gegenstand.*Bezugsquelle offen/);
+assert.doesNotMatch(unknownMaterial,/90283|Muss beschafft werden/);
 assert.ok(source.includes("workshopFetch('/api/workshop"),'Werkstatt nutzt serverseitige API');
 assert.ok(source.includes("function segmentedControl("),'Binäre Ansichtsfilter verwenden die gemeinsame Segment-Komponente');
 assert.ok(source.includes("segmentedControl('compare-mode'"),'Vergleich nutzt den gemeinsamen Segment-Schalter');
@@ -808,6 +849,26 @@ assert.ok(heroHtml.includes('<link rel="icon" href="/bridge-tray.svg"'),'Compact
 assert.ok(heroHtml.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ios-20261124c" sizes="180x180">'),'iOS receives a real PNG Dalton sheriff-star as Apple touch icon');
 assert.equal(manifest.icons[0].purpose,'any','Android regular manifest icon uses the unambiguous any purpose');
 const sw=read('sw.js');
+{
+  const listeners=new Map();
+  let claimOrder,finishRemoval,startRemoval,activation;
+  const removal=new Promise(resolve=>{finishRemoval=resolve});
+  const started=new Promise(resolve=>{startRemoval=resolve});
+  const deleted=[];
+  const current=sw.match(/^const CACHE="([^"]+)";/m)[1];
+  runInNewContext(sw,{
+    self:{addEventListener:(name,listener)=>listeners.set(name,listener),clients:{claim:()=>{claimOrder=[...deleted];}}},
+    caches:{keys:async()=>[current,'daltons-audit-obsolete','unrelated-cache'],delete:async key=>{
+      startRemoval();await removal;deleted.push(key);
+    }}
+  });
+  listeners.get('activate')({waitUntil:promise=>{activation=promise;}});
+  await started;
+  assert.equal(claimOrder,undefined,'An installing worker cannot claim clients during delayed cache migration');
+  finishRemoval();
+  await activation;
+  assert.deepEqual(claimOrder,['daltons-audit-obsolete'],'Only obsolete application caches are removed before takeover');
+}
 assert.ok(sw.includes('"/icon.svg"')&&sw.includes('"/android-icon.svg"')&&sw.includes('"/android-icon-maskable.svg"')&&sw.includes('"/bridge-tray.svg"')&&sw.includes('"/bridge-branding.svg"')&&sw.includes('"/apple-touch-icon.png?v=ios-20261124c"'),'All Dalton branding icons including Android and iOS variants are available offline');
 const addonCi=read('.github/workflows/addon-ci.yml');
 assert.ok(addonCi.includes('Dalton Dashboard Bridge.svg')&&addonCi.includes('Dalton Dashboard Kompakt.svg'),'Bridge player packages ship the matching icon family');
@@ -847,12 +908,17 @@ assert.ok(updateWorkflow.includes('run: npm test'),'Keep tests on code changes')
 assert.ok(source.includes("button.addEventListener('click',refreshLive)"),'Manual button still calls Blizzard live');
 assert.ok(source.includes("fetch('/api/refresh?t='+Date.now()"),'Refresh button requests live API');
 assert.ok(refreshService.includes('refreshCharacters([c])'),'Shared refresh service fetches Blizzard character profiles');
-assert.ok(refreshApi.includes("runLockedRefresh(lockToken,req.method==='GET'?'manual':'scheduled')"),'Manual and scheduled refresh sources stay distinguishable');
+assert.ok(refreshApi.includes('runLockedRefresh(lockToken,source)')&&refreshApi.includes("return 'manual'")&&refreshApi.includes("return 'scheduled'"),'Manual and scheduled refresh sources stay distinguishable');
+assert.ok(refreshApi.includes("req.method!=='POST'")&&refreshApi.indexOf('const source=refreshAuthorization(req)')<refreshApi.indexOf('if(!configured())'),'Authorization precedes provider activity');
+assert.ok(source.includes("method:'POST',cache:'no-store',redirect:'error'")&&source.includes("Authorization:'Bearer '+manualRefreshCode"),'Manual refresh uses dedicated authorized POST');
 assert.ok(vercelConfig.includes('"schedule": "7 4 * * *"')&&vercelConfig.includes('"schedule": "37 4 * * *"'),'Primary and idempotent retry Vercel cron are configured');
 const dailySnapshot=read('api/daily-snapshot.js');
-assert.ok(dailySnapshot.indexOf('ensurePetRuleState({force:true})')<dailySnapshot.indexOf('fetchForeverSnapshot(slugs)'),'Daily rule verification runs before the Blizzard snapshot');
-assert.ok(dailySnapshot.indexOf('petRuleState=await ensurePetRuleState')<dailySnapshot.indexOf('const refresh=await refreshDailyCharacters()'),'Daily rule verification runs before the persistent character refresh');
-assert.ok(refreshApi.indexOf('ensurePetRuleState({force:false})')<refreshApi.indexOf('refreshAndPersist({lockToken,source})'),'Manual refresh reuses or refreshes the rule guard before Blizzard profile refresh');
+assert.ok(dailySnapshot.includes('petRuleState=await ensurePetRuleState({force:!existing})')&&dailySnapshot.indexOf('petRuleState=await ensurePetRuleState')<dailySnapshot.indexOf('fetchForeverSnapshot(slugs,{fetchImpl})'),'Daily rule verification runs before the Blizzard snapshot');
+assert.ok(dailySnapshot.indexOf('petRuleState=await ensurePetRuleState')<dailySnapshot.indexOf('refresh=await refreshDailyCharacters(local.date)'),'Daily rule verification runs before the persistent character refresh');
+const manualSteps=['await loadCharactersForWrite()','await ensurePetRuleState({force:false})','await refreshAndPersist({lockToken,source,profileRead})']
+  .map(step=>refreshApi.indexOf(step));
+assert.ok(manualSteps[0]>=0&&manualSteps[0]<manualSteps[1]&&manualSteps[1]<manualSteps[2],
+  'Manual refresh validates its authoritative roster before the rule guard and Blizzard profile refresh');
 assert.ok(source.includes("setInterval(()=>{if(document.visibilityState==='visible')checkForNewData()}"),'Only the lightweight stored-data version is checked periodically');
 assert.ok(!/setInterval\([\s\S]{0,300}refreshLive/.test(source),'Periodic checks must never trigger Blizzard live refreshes');
 assert.ok(!source.includes('automatische Aktualisierung läuft unabhängig weiter'),'No false automatic-update promises');
@@ -888,7 +954,7 @@ assert.ok(!/^\s*schedule:/m.test(updateWorkflow));
 
 
 const levelSvg=read('level-sheriff.svg');
-assert.equal((cards.match(/class="level" aria-label="Stufe /g)||[]).length,data.characters.length,'Each character receives a labeled sheriff-star level badge');
+assert.equal((cards.match(/class="level"><div class="level-inner"><span>Stufe<\/span><strong>\d+<\/strong>/g)||[]).length,data.characters.length,'Each character receives a labeled sheriff-star level badge');
 assert.equal((cards.match(/class="level-inner"/g)||[]).length,data.characters.length,'Every level badge contains its level number');
 assert.ok(levelSvg.includes('Sechszackiger Sheriffstern'),'Level art is a sheriff star');
 assert.ok(levelSvg.includes('<polygon') && levelSvg.includes('url(#goldMetal)'),'Six-point star has golden arms');
@@ -916,10 +982,10 @@ cole.talents='Arkan: 7';
 cole.talentsVerified=true;
 changed.generatedAt='2026-11-20T15:32:00.000Z';
 ui.render(changed,{live:true,success:4});
-const changedCards=nodes.get('#cards').innerHTML;
+const changedCards=nodes.get('#cards').innerHTML+['equipment','talents','professions'].map(id=>panelSet(changed.characters,id)).join('');
 const changedSummary=nodes.get('#summary').innerHTML;
 const changedLevels=changed.characters.map(c=>c.level);
-assert.ok(changedCards.includes('class="level" aria-label="Stufe '+cole.level+'"'),'Live level updates sheriff badge');
+assert.ok(changedCards.includes('class="level"><div class="level-inner"><span>Stufe</span><strong>'+cole.level+'</strong>'),'Live level updates sheriff badge');
 assert.ok(changedCards.includes('QA neuer Stab aus der Armory'),'Live equipment changes');
 assert.ok(changedCards.includes('Arkan: 7'),'Live talent distribution changes');
 assert.ok(changedCards.includes('987'),'Live health changes');
@@ -930,17 +996,15 @@ assert.ok(changedSummary.includes((changedLevels.reduce((a,b)=>a+b,0)/changedLev
 assert.ok(changedSummary.includes((Math.max(...changedLevels)-Math.min(...changedLevels))+' Level'),'Level gap is recomputed');
 assert.ok(nodes.get('#dataFreshness').textContent.includes('Zuletzt aktualisiert'),'Visible live timestamp');
 assert.ok(!source.includes('await load({silent:true})'),'Refresh button does not fetch stale JSON first');
-/* A second click with a partial Blizzard response must keep the latest known
-   in-session skill, mana, equipment and talent values, not the old snapshot. */
+/* The API supplies the last confirmed fields in the authoritative snapshot.
+   Verify that the normal browser response path renders the same values. */
 cole.stats.Mana=680;
 cole.statsByEnum.MANA=680;
 cole.statsDetails.find(entry=>entry.enum==='MANA').value=680;
 ui.render(changed,{live:true,success:4});
-const partial=structuredClone(data);
+const partial=structuredClone(changed);
+partial.generatedAt='2026-11-28T16:00:00.000Z';
 const partialCole=partial.characters.find(c=>c.slug==='cole-dalton');
-partialCole.level=cole.level;
-partialCole.scrapeOk=true;
-partialCole.scrapedAt='2026-11-20T16:00:00.000Z';
 partialCole.stats.Gesundheit=991;
 partialCole.statsByEnum.HEALTH=991;
 partialCole.statsDetails.find(entry=>entry.enum==='HEALTH').value=991;
@@ -950,26 +1014,23 @@ partialCole.statsVerified=false;
 partialCole.professions.find(p=>p.name==='Alchemie').unverified=true;
 partialCole.equipmentVerified=false;
 partialCole.talentsVerified=false;
-partialCole.talents='unbestätigt';
 partialCole.imageVerified=false;
-const partialMerged=ui.keepNewestProfiles(partial);
-const updatedCole=partialMerged.characters.find(c=>c.slug==='cole-dalton');
+assert.equal(ui.applyServerPayload({data:partial},{live:true,success:4}),true);
+const updatedCole=ui.getDisplayedData().characters.find(c=>c.slug==='cole-dalton');
 assert.equal(updatedCole.statsByEnum.HEALTH,991,'New confirmed health value wins');
-assert.equal(updatedCole.statsByEnum.MANA,680,'Latest in-session fallback is retained');
-assert.equal(updatedCole.professions.find(p=>p.name==='Alchemie').current,74,'Earlier live skill is not replaced by snapshot');
+assert.equal(updatedCole.statsByEnum.MANA,680,'Last verified mana is retained');
+assert.equal(updatedCole.professions.find(p=>p.name==='Alchemie').current,74,'Last verified skill survives');
 assert.equal(updatedCole.professions.find(p=>p.name==='Alchemie').unverified,true,'Fallback skill stays visibly unverified');
-assert.equal(updatedCole.equipment[0].item,'QA neuer Stab aus der Armory','Equipment fallback uses last in-session set');
-assert.equal(updatedCole.talents,'Arkan: 7','Talent fallback uses last in-session distribution');
-assert.equal(updatedCole.imageUrl,cole.imageUrl,'Last live image is kept on partial media failure');
-ui.render(partialMerged,{live:true,success:4});
+assert.equal(updatedCole.equipment[0].item,'QA neuer Stab aus der Armory','Old equipment remains available');
+assert.equal(updatedCole.talents,'Arkan: 7','Last known talent distribution remains available');
+assert.equal(updatedCole.imageUrl,cole.imageUrl,'Last available image remains visible');
 const failed=structuredClone(data);
-const failedCole=failed.characters.find(c=>c.slug==='cole-dalton');
-failedCole.scrapeOk=false;
-failedCole.scrapedAt='2020-01-01T00:00:00.000Z';
-const preserved=ui.keepNewestProfiles(failed);
-assert.equal(preserved.characters.find(c=>c.slug==='cole-dalton').level,cole.level,'Failed fetch cannot roll back a newer live level');
-assert.equal(preserved.characters.find(c=>c.slug==='cole-dalton').scrapeOk,false,'Reused data are marked stale');
-ui.render(preserved,{live:true,success:3});
+failed.generatedAt='2026-11-28T16:01:00.000Z';
+failed.characters.find(c=>c.slug==='cole-dalton').scrapeOk=false;
+const preserved=mergeProfiles(partial,failed);
+assert.equal(ui.applyServerPayload({data:preserved},{live:true,success:3}),true);
+assert.equal(ui.getDisplayedData().characters.find(c=>c.slug==='cole-dalton').level,cole.level,'Failed fetch cannot roll back a confirmed level');
+assert.equal(ui.getDisplayedData().characters.find(c=>c.slug==='cole-dalton').scrapeOk,false,'Reused data are marked stale');
 assert.ok(nodes.get('#status').textContent.includes('3 von 4 Profilen'),'Partial refresh clearly reported');
 assert.ok(css.includes('.stale-value{'),'Stale-value formatting available');
 
@@ -1128,3 +1189,63 @@ assert.equal(ui.personalTalentRanks(sparseTalentChar,{...sparseClass,personalMap
 assert.equal(ui.personalTalentRanks(sparseTalentChar,{...sparseClass,personalMappingUnverified:true,personalMappingUnverifiedTalentIds:[102]}).verified,true);
 assert.equal(ui.personalTalentRanks(sparseTalentChar,{...sparseClass,personalMappingUnverified:true,personalMappingUnverifiedTalentIds:[101]}).verified,false);
 console.log('Sparse verified Armory snapshot, exact ID/rank/spell, scoped ambiguous mapping: OK');
+
+
+// F16: raw character values are not a strength ranking across classes or
+// levels, and stale values must never determine a highlighted maximum.
+{
+  const c=(classId,level,value,stale=false)=>({slug:'qa-'+classId+'-'+value,classId,level,scrapeOk:!stale,statsDetails:[{enum:'HEALTH',name:'Gesundheit'}],statsByEnum:{HEALTH:value},statsFreshEnums:['HEALTH']});
+  const health=chars=>ui.cmpSectionRows('stats',chars).find(row=>row.includes('Gesundheit'));
+  assert.ok(!/compare-(best|worst|middle)/.test(health([c(8,20,100),c(3,20,200)])));
+  assert.ok(!/compare-(best|worst|middle)/.test(health([c(8,20,100),c(8,21,200)])));
+  assert.ok(!/compare-(best|worst|middle)/.test(health([c(8,20,100),c(8,20,200,true)])));
+  assert.ok(/compare-best/.test(health([c(8,20,100),c(8,20,200)])));
+}
+
+
+// F11: two tabs share only a short-lived version hint; lock contention,
+// unsupported locks, denied storage and failed requests never block later checks.
+{
+  const values=new Map();
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  let now=100000,calls=0,busy=false,finish;
+  const locks={async request(key,options,callback){
+    assert.equal(options.ifAvailable,true);
+    if(busy)return callback(null);
+    busy=true;try{return await callback({name:key})}finally{busy=false}
+  }};
+  const delayed=()=>{calls++;return new Promise(resolve=>{finish=resolve});};
+  const first=ui.sharedVersionCheck({storage,locks,fetchVersion:delayed,clock:()=>now});
+  assert.equal(await ui.sharedVersionCheck({storage,locks,fetchVersion:delayed,clock:()=>now}),null);
+  assert.equal(calls,1);
+  finish('public-version-1');
+  assert.equal(await first,'public-version-1');
+  assert.equal(await ui.sharedVersionCheck({storage,locks,fetchVersion:delayed,clock:()=>now}),'public-version-1');
+  assert.equal(calls,1);
+  now+=90001;
+  assert.equal(await ui.sharedVersionCheck({storage,locks,fetchVersion:async()=>{calls++;return 'public-version-2'},clock:()=>now}),'public-version-2');
+  assert.equal(calls,2);
+  assert.deepEqual(Object.keys(JSON.parse([...values.values()][0])).sort(),['checkedAt','version']);
+  const denied={getItem(){throw Error('disabled')},setItem(){throw Error('disabled')}};
+  assert.equal(await ui.sharedVersionCheck({storage:denied,locks:null,fetchVersion:async()=>'fallback',clock:()=>now}),'fallback');
+  const rejectedLocks={request:async()=>{throw Error('unsupported')}};
+  assert.equal(await ui.sharedVersionCheck({storage:denied,locks:rejectedLocks,fetchVersion:async()=>'fallback-2',clock:()=>now}),'fallback-2');
+}
+
+
+// Both arrival order and persisted generation matter. A forced response
+// cannot roll back a newer failed snapshot even when its request is newer.
+{
+  const fresh={...structuredClone(data.characters[0]),slug:'qa-order',name:'QA Order',scrapeOk:true,statsVerified:true,statsFreshEnums:['ARMOR'],statsFreshKeys:['Rüstung'],statsByEnum:{ARMOR:100},statsDetails:[{enum:'ARMOR',name:'Rüstung',value:100}],stats:{Rüstung:100}};
+  const older={data:{generatedAt:'2098-01-01T00:00:00.000Z',characters:[fresh]},dataVersion:{version:'qa-old'}};
+  const failed={data:{generatedAt:'2098-01-01T00:00:00.001Z',characters:[{...fresh,scrapeOk:false,statsVerified:false,statsFreshEnums:[],statsFreshKeys:[]}]},dataVersion:{version:'qa-failed'}};
+  const oldRequest=ui.beginPayloadRequest(),refreshRequest=ui.beginPayloadRequest();
+  assert.equal(ui.applyServerPayload(failed,{force:true,requestSequence:refreshRequest}),true);
+  assert.equal(ui.applyServerPayload(older,{force:true,requestSequence:oldRequest}),false);
+  assert.equal(ui.applyServerPayload(older,{force:true}),false);
+  assert.equal(ui.applyServerPayload({...older,data:{...older.data,generatedAt:failed.data.generatedAt}},{force:true,requestSequence:oldRequest}),false);
+  assert.ok(nodes.get('#cards').innerHTML.includes('letzter Stand'));
+  const recovery={...older,data:{...older.data,generatedAt:'2098-01-01T00:00:00.002Z'},dataVersion:{version:'qa-recovered'}};
+  assert.equal(ui.applyServerPayload(recovery,{force:true}),true);
+  assert.ok(!nodes.get('#cards').innerHTML.includes('Rüstung <span class="stale-value"'));
+}

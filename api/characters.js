@@ -1,7 +1,8 @@
+import {publicCharacterData,publicQuestCatalog} from '../scripts/public-character-profile.mjs';
 import {loadTalentTreeCatalog} from '../scripts/talent-tree-store.mjs';
 import {loadLiveKnowledgeVersion} from '../scripts/live-knowledge-store.mjs';
 import {enrichKnowledgeMedia} from '../scripts/knowledge-media.mjs';
-import {loadCharacters} from '../scripts/character-store.mjs';
+import {loadPublishedCharacters} from '../scripts/character-store.mjs';
 import {loadQuestCatalogByIds} from '../scripts/quest-catalog-store.mjs';
 import {loadPublicPetRuleState} from '../scripts/pet-rule-store.mjs';
 import {loadPublicReputationCatalog} from '../scripts/reputation-catalog-store.mjs';
@@ -14,7 +15,7 @@ export default async function handler(req,res){
   res.setHeader('Cache-Control','public, no-store');
   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Methode nicht erlaubt'})}
   try{
-    const result=await loadCharacters();
+    const result=await loadPublishedCharacters();
     // Loaded only when a Talent tab is opened; no tree data in ordinary refreshes.
     if(req.query?.view==='talents'){
       const states=await loadPublicAddonSyncStates((result.data?.characters||[]).map(c=>c.slug).filter(Boolean)).catch(()=>({}));
@@ -53,7 +54,7 @@ export default async function handler(req,res){
     const dataVersion=buildDataVersion({data:result.data,petRules,addonSync,liveKnowledgeVersion});
     const media=await enrichKnowledgeMedia(result.data,petCatalog).catch(()=>({data:result.data,petCatalog}));
     const planner=talentPlannerAvailable()?{talentPlannerEnabled:true}:{};
-    return res.status(200).json({...result,...media,questCatalog,petRules,reputationCatalog,addonSync,dataVersion,...planner});
+    return res.status(200).json({data:publicCharacterData(media.data,{allowLegacyStats:result.fallback===true}),fallback:result.fallback===true,petCatalog:media.petCatalog,questCatalog:publicQuestCatalog(questCatalog),petRules,reputationCatalog,addonSync,dataVersion,...planner});
   }catch(e){
     console.error('Datenbank-Lesen fehlgeschlagen:',e);
     return res.status(503).json({error:'Gespeicherte Charakterdaten derzeit nicht erreichbar'});

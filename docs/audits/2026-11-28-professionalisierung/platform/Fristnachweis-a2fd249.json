@@ -1,0 +1,95 @@
+{
+  "commit": "a2fd249bc57cb9611166a31871fb947926253d23",
+  "environment": "local Redis on isolated Unix sockets, mocked transports",
+  "timeBudgetsMs": {
+    "work": 22000,
+    "cleanup": 27000,
+    "function": 30000
+  },
+  "runs": [
+    {
+      "redis": "7.0.15",
+      "node": "22.23.5",
+      "checks": [
+        {
+          "id": "actual-22-second-expiry-sigkill-add-on-manual-and-daily",
+          "signal": "SIGKILL",
+          "initialLeaseMs": 21809,
+          "leaseEndMs": 22082,
+          "manualWhileHeldHttp": 202,
+          "dailyWhileHeldHttp": 503,
+          "otherAfterExpiryHttp": 200,
+          "dailyAfterExpiryHttp": 200,
+          "dailyLeaseMs": 119988,
+          "dailyReceiptWritten": true,
+          "oldReleaseCannotDeleteSuccessor": true,
+          "pendingSurvivedByteForByte": true,
+          "unchangedLeaseExpiry": true
+        },
+        {
+          "id": "late-cache-and-history-are-server-fenced",
+          "actualLateEvals": 2,
+          "lateCacheAndHistoryRejected": true,
+          "earlySameCommandsSucceeded": true,
+          "positiveHistoryEntries": 1
+        },
+        {
+          "id": "late-core-mset-rejected-even-with-stale-token-recreated",
+          "replyMs": 22003,
+          "authoritativeRosterAndReceiptUnchanged": true,
+          "exercisedDeadlineSeparatelyFromLease": true,
+          "laterSyncPersistedRosterAndObservationExactlyOnce": true
+        },
+        {
+          "id": "closed-default-request-context-refuses-late-first-redis-dispatch",
+          "http": 503,
+          "replyMs": 22014,
+          "ignoredBodyResolvedAfterDeadline": true,
+          "newRedisCommands": 0
+        }
+      ]
+    },
+    {
+      "redis": "8.0.2",
+      "node": "26.13.1",
+      "checks": [
+        {
+          "id": "actual-22-second-expiry-sigkill-add-on-manual-and-daily",
+          "signal": "SIGKILL",
+          "initialLeaseMs": 21817,
+          "leaseEndMs": 22083,
+          "manualWhileHeldHttp": 202,
+          "dailyWhileHeldHttp": 503,
+          "otherAfterExpiryHttp": 200,
+          "dailyAfterExpiryHttp": 200,
+          "dailyLeaseMs": 119989,
+          "dailyReceiptWritten": true,
+          "oldReleaseCannotDeleteSuccessor": true,
+          "pendingSurvivedByteForByte": true,
+          "unchangedLeaseExpiry": true
+        },
+        {
+          "id": "late-cache-and-history-are-server-fenced",
+          "actualLateEvals": 2,
+          "lateCacheAndHistoryRejected": true,
+          "earlySameCommandsSucceeded": true,
+          "positiveHistoryEntries": 1
+        },
+        {
+          "id": "late-core-mset-rejected-even-with-stale-token-recreated",
+          "replyMs": 22003,
+          "authoritativeRosterAndReceiptUnchanged": true,
+          "exercisedDeadlineSeparatelyFromLease": true,
+          "laterSyncPersistedRosterAndObservationExactlyOnce": true
+        },
+        {
+          "id": "closed-default-request-context-refuses-late-first-redis-dispatch",
+          "http": 503,
+          "replyMs": 22008,
+          "ignoredBodyResolvedAfterDeadline": true,
+          "newRedisCommands": 0
+        }
+      ]
+    }
+  ]
+}

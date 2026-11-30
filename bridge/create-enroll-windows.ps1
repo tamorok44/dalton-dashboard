@@ -34,21 +34,41 @@ switch ($choice) {
   }
 }
 
-$output = & $target --create-enroll $slug 2>&1
-if ($LASTEXITCODE -ne 0) {
-  $output | ForEach-Object { Write-Host $_ }
+$native = New-Object System.Diagnostics.Process
+try {
+  $native.StartInfo.FileName = $target
+  $native.StartInfo.WorkingDirectory = $targetDir
+  $native.StartInfo.Arguments = '--create-enroll ' + $slug
+  $native.StartInfo.UseShellExecute = $false
+  $native.StartInfo.CreateNoWindow = $true
+  $native.StartInfo.RedirectStandardOutput = $true
+  $native.StartInfo.RedirectStandardError = $true
+  $native.StartInfo.StandardOutputEncoding = [Text.Encoding]::UTF8
+  $native.StartInfo.StandardErrorEncoding = [Text.Encoding]::UTF8
+  if (!$native.Start()) { throw "Die Bridge konnte nicht gestartet werden." }
+  $outputTask = $native.StandardOutput.ReadToEndAsync()
+  $errorTask = $native.StandardError.ReadToEndAsync()
+  $native.WaitForExit()
+  $output = $outputTask.GetAwaiter().GetResult()
+  $errors = $errorTask.GetAwaiter().GetResult()
+  $exitCode = $native.ExitCode
+} finally {
+  $native.Dispose()
+}
+
+if ($exitCode -ne 0) {
+  if (![string]::IsNullOrWhiteSpace($errors)) { Write-Host ($errors.TrimEnd()) }
   Read-Host "Enter zum Schließen"
   exit 1
 }
-$code = $output | Where-Object { $_ -match '^dalton-' } | Select-Object -Last 1
-if ([string]::IsNullOrWhiteSpace($code)) {
-  $output | ForEach-Object { Write-Host $_ }
-  throw "Es konnte kein Einrichtungscode gelesen werden."
+$codes = @($output -split '\r?\n' | Where-Object { $_ -cmatch '\Adalton-[A-Za-z0-9_-]{32}\z' })
+if ($codes.Count -ne 1) {
+  throw "Es konnte kein eindeutiger Einrichtungscode gelesen werden."
 }
 
-Set-Clipboard -Value $code
+Set-Clipboard -Value $codes[0]
 Write-Host ""
-$output | ForEach-Object { Write-Host $_ }
+Write-Host ($output.TrimEnd())
 Write-Host ""
 Write-Host "Der Einrichtungscode wurde in die Zwischenablage kopiert."
 Write-Host "Er ist 24 Stunden gültig und kann genau einmal verwendet werden."

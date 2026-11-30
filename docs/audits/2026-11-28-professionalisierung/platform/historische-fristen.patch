@@ -1,0 +1,261 @@
+--- a/docs/audits/2026-11-27/pr116-recheck-4e7c1f0/deadline-cases.mjs
++++ b/docs/audits/2026-11-27/pr116-recheck-4e7c1f0/deadline-cases.mjs
+@@ -36,7 +36,7 @@
+ const {default:addon,config}=await from('api/addon-sync.js');
+ const {default:manual}=await from('api/refresh.js');
+ const {createDailySnapshotHandler,refreshDailyCharacters}=await from('api/daily-snapshot.js');
+-const {saveCharacters,loadCharacters,loadDailyProfileReceipt,acquireRefreshLock,releaseRefreshLock,redis:requestRedis}=await from('scripts/character-store.mjs');
++const {saveCharacters,loadCharactersForWrite,loadDailyProfileReceipt,acquireRefreshLock,releaseRefreshLock,redis:requestRedis}=await from('scripts/character-store.mjs');
+ const {ADDON_WORK_MS,ADDON_CLEANUP_UNTIL_MS,ADDON_LEASE_SECONDS,runSyncDeadline}=await from('scripts/sync-deadline.mjs');
+ assert.deepEqual([ADDON_WORK_MS,ADDON_CLEANUP_UNTIL_MS,config.maxDuration,ADDON_LEASE_SECONDS],[22000,27000,30,22]);
+ const call=async (handler,req)=>{
+@@ -100,7 +100,7 @@
+     const expired=await sync(body);
+     const replyMs=round(performance.now()-started);
+     assert.equal(expired.code,503);
+-    assert.match(expired.value.error,/ADDON_SYNC_DEADLINE/);
++    assert.match(expired.value.code,/ADDON_SYNC_DEADLINE/);
+     assert.ok(replyMs>=26750&&replyMs<28000);
+     assert.ok(cleanupAt>=21800&&cleanupAt<23000);
+     assert.equal(stalled,2);
+@@ -120,7 +120,7 @@
+     assert.equal(status('audit-one').pendingObservations,false);
+     assert.equal(JSON.parse(recordAt(id)).observationCount,1);
+     assert.equal((await sync(payload('other-after-delay',{name:'Audit Two'}))).code,200);
+-    record('late-dispatched-observation-commits-after-fenced-cleanup-deadline',{replyHttp:503,replyMs,
++    record('late-dispatched-observation-rejected-after-fenced-cleanup-deadline',{replyHttp:503,replyMs,
+       cleanupStartedMs:cleanupAt,providerExecutedMs:lateAt,clientSignalAborted:true,
+       lateObservationRejected:true,pendingThenIdempotentRecovery:true,priorFindingFixed:true});
+     return;
+@@ -186,14 +186,14 @@
+     assert.ok(replyMs>=9800&&replyMs<12000);
+     assert.equal(status('audit-one'),null);
+     assert.equal(redis('GET',lock),null);
+-    assert.equal(redis('GET',permit),null);
++    assert.equal(redis('GET',permit),'revoked');
+     assert.ok(firstAt(started,isRelease)<replyMs);
+     await executed.ready;
+     assert.ok(executedAt>27000&&executedAt>replyMs);
+     assert.match(lateResult.error,/ADDON_SYNC_DEADLINE/);
+     assert.equal(redis('GET',lock),null);
+     assert.equal((await sync(payload('other-after-late-acquire',{name:'Audit Two'}))).code,200);
+-    record('late-provider-lease-is-created-after-empty-cleanup',{replyHttp:503,replyMs,providerSetMs:executedAt,
++    record('late-provider-lease-is-denied-after-cleanup',{replyHttp:503,replyMs,providerSetMs:executedAt,
+       cleanupAtMs:firstAt(started,isRelease),lateAcquireRejected:true,otherCharacterHttp:200,noCoreMutation:true,priorFindingFixed:true});
+     return;
+   }
+@@ -215,7 +215,7 @@
+     const expired=await sync(payload('late-json-body'));
+     const replyMs=round(performance.now()-started);
+     assert.equal(expired.code,503);
+-    assert.match(expired.value.error,/REDIS_REQUEST_TIMEOUT/);
++    assert.match(expired.value.code,/REDIS_REQUEST_TIMEOUT/);
+     assert.ok(replyMs>=9800&&replyMs<12000);
+     assert.equal(redis('GET',lock),null);
+     const before=counters.length;
+@@ -251,7 +251,7 @@
+     const out=await call(addon,{method:'POST',headers:{authorization:'Bearer audit-fixture-only'},[Symbol.asyncIterator]:chunks});
+     const elapsed=round(performance.now()-started);
+     assert.equal(out.code,503);
+-    assert.match(out.value.error,/ADDON_SYNC_DEADLINE/);
++    assert.match(out.value.code,/ADDON_SYNC_DEADLINE/);
+     assert.ok(elapsed>=21800&&elapsed<23300);
+     await finished.ready;
+     await wait(15);
+@@ -290,7 +290,9 @@
+     assert.equal(status('audit-one').pendingObservations,true);
+     assert.equal(recordAt(1201),null);
+     assert.equal((await sync(payload('other-before-expiry',{name:'Audit Two'}))).code,409);
+-    const manualBusy=await call(manual,{method:'GET'});
++    const manualToken='audit-manual-fixture-only-must-be-32-bytes';
++    process.env.DALTON_MANUAL_REFRESH_TOKEN=manualToken;
++    const manualBusy=await call(manual,{method:'POST',headers:{authorization:'Bearer '+manualToken}});
+     assert.equal(manualBusy.code,202);
+     assert.equal(manualBusy.value.reason,'already_running');
+     let profileCalls=0,dailyTtl;
+@@ -300,11 +302,11 @@
+       refreshDailyCharacters:day=>refreshDailyCharacters(day,{refresh:async ({lockToken})=>{
+         profileCalls++;
+         dailyTtl=redis('PTTL',lock);
+-        const {data}=await loadCharacters();
++        const {data,raw:expectedRoster}=await loadCharactersForWrite();
+         data.generatedAt=day+'T04:08:00.000Z';
+         const dailyReceipt={date:day,source:'daily',persisted:true,success:data.characters.length,total:data.characters.length,
+           generatedAt:data.generatedAt,roster:data.characters.map(c=>({slug:c.slug,id:c.blizzardCharacterId}))};
+-        await saveCharacters(data,lockToken,{dailyReceipt});
++        await saveCharacters(data,lockToken,{dailyReceipt,expectedRoster});
+         return {dailyReceipt};
+       }})
+     });
+@@ -337,7 +339,7 @@
+     assert.equal(await releaseRefreshLock(originalToken,{addon:true}),1);
+     assert.equal(redis('GET',lock),successor);
+     await releaseRefreshLock(successor);
+-    record('actual-35-second-expiry-sigkill-add-on-manual-and-daily',{signal:'SIGKILL',initialLeaseMs:initialTtl,leaseEndMs,
++    record('actual-22-second-expiry-sigkill-add-on-manual-and-daily',{signal:'SIGKILL',initialLeaseMs:initialTtl,leaseEndMs,
+       manualWhileHeldHttp:202,dailyWhileHeldHttp:503,otherAfterExpiryHttp:200,dailyAfterExpiryHttp:200,
+       dailyLeaseMs:dailyTtl,dailyReceiptWritten:true,oldReleaseCannotDeleteSuccessor:true,
+       pendingSurvivedByteForByte:true,unchangedLeaseExpiry:true});
+@@ -363,8 +365,9 @@
+       const original=recordAt(id);
+       const attempts=[];
+       transport=(cmd,options,execute)=>{
+-        if(isObservation(cmd)&&cmd[6]===key){
+-          attempts.push({v2:cmd[18],v1:cmd[19],raw:cmd[10]});
++        if(isObservation(cmd)&&cmd[3+Number(cmd[2])]===key){
++          const arg=3+Number(cmd[2]);
++          attempts.push({v2:cmd[arg+12],v1:cmd[arg+13],raw:cmd[arg+4]});
+           if(attempts.length===1){
+             switch(kind){
+               case 'missing-v1-to-empty': redis('SET',key,''); break;
+@@ -469,19 +472,18 @@
+     const replyMs=round(performance.now()-start);
+     assert.equal(expired.code,503);
+     assert.ok(replyMs>=9800&&replyMs<12000);
+-    assert.equal(redis('GET',permit),null);
++    assert.equal(redis('GET',permit),'revoked');
+     const {result,time}=await done.ready;
+-    assert.equal(result.result,'OK');
++    assert.equal(result.result,null);
+     assert.ok(time>replyMs&&time<22000);
+     assert.equal(redis('GET',lock),null);
+     const remaining=redis('PTTL',permit);
+-    assert.ok(remaining>0&&remaining<9000);
++    assert.ok(remaining>100000&&remaining<=120000);
+     assert.equal(counters.filter(({cmd})=>isAcquire(cmd)).length,0);
+     assert.equal((await sync(payload('other-unblocked-by-inert-permit',{name:'Audit Two'}))).code,200);
+-    await wait(remaining+25);
+-    assert.equal(redis('GET',permit),null);
+-    record('delayed-sole-issue-inert-until-original-cutoff',{replyMs,issueMs:time,remainingPermitMs:remaining,
+-      noLockCommandWasDispatched:true,noSharedLock:true,otherCharacterHttp:200,permitNaturallyExpired:true});
++    assert.equal(redis('GET',permit),'revoked');
++    record('delayed-sole-issue-denied-after-confirmed-revocation',{replyMs,issueMs:time,remainingMarkerMs:remaining,
++      noLockCommandWasDispatched:true,noSharedLock:true,otherCharacterHttp:200});
+     return;
+   }
+
+@@ -507,7 +509,7 @@
+     const {delivered,ms}=await done.ready;
+     assert.match(delivered.error,/ADDON_SYNC_DEADLINE/);
+     assert.ok(ms>=27000);
+-    assert.equal(redis('GET',key),null);
++    assert.equal(redis('GET',key),'revoked');
+     assert.equal(redis('GET',lock),null);
+     assert.ok(!counters.some(({cmd})=>isAcquire(cmd)));
+     record('permit-issue-after-absolute-cutoff-is-rejected',{replyMs,issueExecutedMs:ms,
+@@ -542,7 +544,7 @@
+     const replyMs=round(performance.now()-start);
+     assert.equal(expired.code,503);
+     assert.ok(replyMs>=9800&&replyMs<12000);
+-    assert.equal(redis('GET',permit),null);
++    assert.equal(redis('GET',permit),'revoked');
+     assert.equal(redis('GET',lock),null);
+     const received=await done.ready;
+     assert.ok(received.time>replyMs&&received.time<22000);
+@@ -554,18 +556,12 @@
+         rejectedWhileOriginallyUnexpired:true,revokedPermitUnavailable:true,otherCharacterHttp:200});
+       return;
+     }
+-    assert.equal(received.duplicate.result,'OK');
+-    assert.equal(received.actual.result,'OK');
+-    assert.equal(redis('GET',lock),token);
+-    const restoredTtl=redis('PTTL',lock);
+-    assert.ok(restoredTtl>0&&restoredTtl<9000);
+-    assert.equal((await sync(payload('other-blocked-by-replayed-permit',{name:'Audit Two'}))).code,409);
+-    await wait(restoredTtl+25);
+-    assert.equal(redis('GET',lock),null);
+-    assert.equal((await sync(payload('other-after-resurrected-permit-expiry',{name:'Audit Two'}))).code,200);
+-    record('replayed-issuance-resurrects-confirmed-revoked-permit',{replyMs,acquireAttemptMs:received.time,
+-      originalIssuanceReplayedByTransport:true,revocationPreviouslyConfirmed:true,postReplyLockCreated:true,
+-      blockedOtherCharacterHttp:409,expiredAtOriginalCutoff:true,findingConfirmed:true});
++    assert.equal(received.duplicate.result,null);
++    assert.match(received.actual.error,/ADDON_PERMIT_REVOKED/);
++    assert.equal(redis('GET',lock),null);
++    assert.equal((await sync(payload('other-unblocked-by-replay',{name:'Audit Two'}))).code,200);
++    record('replayed-issuance-cannot-resurrect-confirmed-revoked-permit',{replyMs,acquireAttemptMs:received.time,
++      originalIssuanceReplayedByTransport:true,revocationPreviouslyConfirmed:true,postReplyLockCreated:false,otherCharacterHttp:200});
+     return;
+   }
+
+@@ -604,44 +600,38 @@
+   if(mode==='provider-clock-divergence'){
+     // Simulated split clocks across transport responses and the Redis executor.
+     // No host clock is changed, and every mutation still runs on real Redis.
+-    const scoped=gate();
+     const start=performance.now();
+-    let shifted=false,firstObservation=false;
++    let shifted=false,refusedCleanup=false,issueError;
+     transport=async(cmd,options,execute)=>{
+       if(cmd[0]==='TIME'&&!shifted){
+         shifted=true;
+         const time=(await execute().json()).result;
+         return Response.json({result:[String(Number(time[0])+40),time[1]]});
+       }
+-      if(isRelease(cmd))throw Error('Synthetic cleanup not executed');
+-      if(isObservation(cmd)&&!firstObservation){
+-        firstObservation=true;
+-        await sleepUntil(start,23500);
+-        assert.ok(options.signal.aborted);
+-        const data=await execute().json();
+-        scoped.open(data);
+-        return Response.json(data);
+-      }
++      if(isIssue(cmd)){const reply=await execute().json();issueError=reply.error;return Response.json(reply);}
++      if(isRelease(cmd)){refusedCleanup=true;throw Error('Synthetic cleanup not executed');}
+       return execute();
+     };
+     const out=await sync(payload('synthetic-provider-clocks-disagree',{id:1220}));
+     const replyMs=round(performance.now()-start);
+     assert.equal(out.code,503);
+     assert.ok(replyMs>=21900&&replyMs<23000);
++    assert.match(out.value.code,/ADDON_SYNC_DEADLINE/);
++    assert.match(issueError,/ADDON_SYNC_DEADLINE/);
++    assert.equal(refusedCleanup,true);
+     assert.equal(recordAt(1220),null);
+-    const remaining=redis('PTTL',lock);
+-    assert.ok(remaining>38000&&remaining<41000);
+-    assert.equal((await scoped.ready).result,'OK');
+-    assert.ok(recordAt(1220));
+-    record('simulated-provider-clock-divergence-defeats-max-lease',{sampledClockAheadSeconds:40,replyMs,
+-      liveRedisLeaseRemainingAfterReplyMs:remaining,lateObservationAccepted:true,
+-      providerClockDivergenceWasSynthetic:true,conditionalRiskConfirmed:true});
++    assert.equal(redis('GET',lock),null);
++    assert.ok(!counters.some(({cmd})=>isAcquire(cmd)||isObservation(cmd)));
++    const permit=counters.find(({cmd})=>isIssue(cmd)).cmd[3];
++    assert.equal(redis('GET',permit),null);
++    record('simulated-provider-clock-divergence-is-rejected',{sampledClockAheadSeconds:40,replyMs,
++      blockedAtIssue:true,failedCleanup:true,lateObservationAttempted:false,providerClockDivergenceWasSynthetic:true});
+     return;
+   }
+
+   if(mode==='late-core-commit'){
+     const {encodeCompactMaster}=await from('scripts/compact-master-cache.mjs');
+-    redis('SET','dalton-dashboard:foreverdb:class-master:v8:mage:1.60.1.71139:gz1',encodeCompactMaster({classMaster:{slug:'mage',abilities:[{ranks:[{id:133}]}]}}));
++    redis('SET','dalton-dashboard:foreverdb:class-master:v9:mage:1.60.1.71139:gz1',encodeCompactMaster({observedBuild:'1.60.1.71139',classMaster:{slug:'mage',abilities:[{ranks:[{id:133}]}]}}));
+     redis('HSET','dalton-dashboard:foreverdb:class-spell-locale:v2','133',JSON.stringify({id:133,name:'Audit Spielzauber'}));
+     const base=redis('GET',rosterKey),done=gate();
+     const start=performance.now();
+--- a/docs/audits/2026-11-27/pr116-recheck-c064aac/crash-worker.mjs
++++ b/docs/audits/2026-11-27/pr116-recheck-c064aac/crash-worker.mjs
+@@ -36,17 +36,17 @@
+   await addon(addonRequest(payload),reply());
+ }else{
+   const {createDailySnapshotHandler,refreshDailyCharacters}=await import(join(tree,'api/daily-snapshot.js'));
+-  const {saveCharacters,loadCharacters}=await import(join(tree,'scripts/character-store.mjs'));
++  const {saveCharacters,loadCharactersForWrite}=await import(join(tree,'scripts/character-store.mjs'));
+   const handler=createDailySnapshotHandler({
+     configured:()=>true,blizzardApiConfigured:()=>true,dailySnapshotStoreConfigured:()=>false,
+     berlinClock:()=>({date,hour:5,minute:7}),
+     ensurePetRuleState:async()=>({}),publicPetRuleState:()=>({}),
+     refreshDailyCharacters:day=>refreshDailyCharacters(day,{refresh:async({lockToken})=>{
+-      const {data}=await loadCharacters();
+-      data.generatedAt=day+'T04:08:00Z';
++      const {data,raw:expectedRoster}=await loadCharactersForWrite();
++      data.generatedAt=new Date(Math.max(Date.now(),Date.parse(data.generatedAt)+1)).toISOString();
+       const dailyReceipt={date:day,roster:data.characters.map(c=>({slug:c.slug,id:c.blizzardCharacterId??null})),source:'daily',success:data.characters.length,total:data.characters.length,
+         persisted:true,generatedAt:data.generatedAt};
+-      await saveCharacters(data,lockToken,{dailyReceipt});
++      await saveCharacters(data,lockToken,{dailyReceipt,expectedRoster});
+       return {dailyReceipt};
+     }})
+   });

@@ -1,4 +1,7 @@
 import {preferredForeverZoneName} from './player-terminology.mjs';
+export const SAVED_VARIABLES_SCHEMA_VERSION=1;
+export const ADDON_SYNC_MAX_BYTES=900000;
+const SYNC_PAYLOAD_SCHEMA_VERSION=1;
 const SAFE_SECTION_NAMES=Object.freeze([
   'character',
   'spellbook',
@@ -24,14 +27,19 @@ function optionalFinite(value){return value===null||value===undefined||value==='
 function text(value,max=240){return typeof value==='string'&&value.trim()?value.trim().slice(0,max):null}
 function epochIso(value){
   const n=finite(value);
-  if(n!==null&&n>0)return new Date(n*1000).toISOString();
-  const parsed=Date.parse(value||'');
-  return Number.isFinite(parsed)?new Date(parsed).toISOString():null;
+  const date=new Date(n!==null&&n>0?n*1000:Date.parse(value||''));
+  return Number.isFinite(date.getTime())?date.toISOString():null;
 }
 function cloneSafe(value){return JSON.parse(JSON.stringify(value??null))}
 
+export function assertSupportedSavedVariablesVersion(db){
+  if(db&&Object.hasOwn(db,'schemaVersion')&&db.schemaVersion!==SAVED_VARIABLES_SCHEMA_VERSION)
+    throw new Error('Nicht unterstützte SavedVariables-Version');
+}
+
 export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
   const db=object(charDb);
+  assertSupportedSavedVariablesVersion(db);
   const sections={};
   for(const name of SAFE_SECTION_NAMES){
     if(db[name]!==undefined)sections[name]=cloneSafe(db[name]);
@@ -42,7 +50,7 @@ export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
   }
   const meta=object(db.meta);
   return {
-    schemaVersion:1,
+    schemaVersion:SYNC_PAYLOAD_SCHEMA_VERSION,
     syncId:text(syncId,128),
     client:{transport:'dalton-sync-companion',transportVersion:'0.1.0-beta.1'},
     addon:{
@@ -55,6 +63,26 @@ export function buildSafeAddonSyncPayload(charDb,{syncId=null}={}){
     },
     sections
   };
+}
+
+export function compactInteractionMetadata(value){
+  const interactions=structuredClone(value);
+  if(!interactions||typeof interactions!=='object')return interactions;
+  function compactSnapshot(snapshot){
+    if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return;
+    delete snapshot.fingerprint;
+    if(snapshot.items&&typeof snapshot.items==='object'){
+      for(const item of Object.values(snapshot.items)){
+        if(typeof item?.link==='string'&&Number.isSafeInteger(item.itemID)&&item.itemID>0&&
+          Number(item.link.match(/item:(\d+)/)?.[1])===item.itemID)delete item.link;
+      }
+    }
+  }
+  for(const entry of [interactions.currentMerchant,interactions.currentTrainer])compactSnapshot(entry);
+  for(const history of [interactions.merchantHistory,interactions.trainerHistory]){
+    if(history&&typeof history==='object')for(const entry of Object.values(history))compactSnapshot(entry);
+  }
+  return interactions;
 }
 
 const VOLATILE_SYNC_KEYS=new Set([
@@ -88,7 +116,8 @@ export function addonSyncContentIdentity(payload){
 
 export function normalizeAddonSyncPayload(raw){
   const input=object(raw);
-  if(Number(input.schemaVersion)!==1)throw new Error('Nicht unterstützte Addon-Sync-Version');
+  if(input.schemaVersion!==SYNC_PAYLOAD_SCHEMA_VERSION&&input.schemaVersion!==String(SYNC_PAYLOAD_SCHEMA_VERSION))
+    throw new Error('Nicht unterstützte Addon-Sync-Version');
   const incoming=object(input.sections);
   for(const forbidden of ['economy','inventory']){
     if(Object.prototype.hasOwnProperty.call(incoming,forbidden)){
@@ -104,7 +133,7 @@ export function normalizeAddonSyncPayload(raw){
       locale:input.addon?.locale,
       lastUpdatedAt:input.addon?.lastUpdatedAt
     },
-    ...incoming
+    ...Object.fromEntries(SAFE_SECTION_NAMES.filter(name=>Object.hasOwn(incoming,name)).map(name=>[name,incoming[name]]))
   },{syncId:input.syncId});
   payload.client={
     transport:text(input.client?.transport,80)||'dalton-sync-companion',
@@ -142,7 +171,7 @@ export function addonSpellbookSnapshot(payload,classMaster=null){
     characterSlug:text(character.name,120),
     classId:integer(character.classID),
     level:integer(character.level),
-    capturedAt:epochIso(spellbook.capturedAt)||epochIso(character.capturedAt)||new Date().toISOString(),
+    capturedAt:epochIso(spellbook.capturedAt)||epochIso(character.capturedAt),
     entries
   };
 }
@@ -212,14 +241,15 @@ export function publicAddonSyncSummary(state={}){
     extended:entry?.extended===true,
     isRaid:entry?.isRaid===true,
     maxPlayers:finite(entry?.maxPlayers),
-    numEncounters:finite(entry?.numEncounters??entry?.lock?.encountersTotal),
-    encounterProgress:finite(entry?.encounterProgress??entry?.lock?.encountersCompleted),
+    numEncounters:optionalFinite(entry?.numEncounters??entry?.lock?.encountersTotal),
+    encounterProgress:optionalFinite(entry?.encounterProgress??entry?.lock?.encountersCompleted),
     instanceID:integer(entry?.instanceID)
   })).filter(entry=>entry.name);
   return {
     characterSlug:text(state.characterSlug,80),
     receivedAt:text(state.receivedAt,80),
     syncId:text(payload.syncId,128),
+    ...(state.pendingObservations===true?{pending:true}:{}),
     addonVersion:text(payload.addon?.version,80),
     transport:text(payload.client?.transport,80),
     transportVersion:text(payload.client?.transportVersion,80),

@@ -6,6 +6,14 @@ on:
       - "addons/DaltonDashboard/**"
       - "scripts/test-addon-structure.mjs"
       - "scripts/test-addon-sync.mjs"
+      - "scripts/fixtures/relay-runtime.lua"
+      - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
+      - "scripts/fixtures/windows-bridge-process.ps1"
+      - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/windows-state-acl.ps1"
+      - "scripts/test-bridge-local-state.mjs"
+      - "scripts/fixtures/macos-launchagent-native.mjs"
+      - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -17,6 +25,11 @@ on:
       - "api/addon-device-promote.js"
       - "bridge/**"
       - "docs/dalton-sync-companion.md"
+      - "docs/releases/products.json"
+      - "scripts/product-release.mjs"
+      - "scripts/release-archive.py"
+      - "scripts/test-release-archive.py"
+      - "scripts/test-product-release.mjs"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/addon-ci.yml"
@@ -27,6 +40,14 @@ on:
       - "addons/DaltonDashboard/**"
       - "scripts/test-addon-structure.mjs"
       - "scripts/test-addon-sync.mjs"
+      - "scripts/fixtures/relay-runtime.lua"
+      - "scripts/fixtures/windows-bridge-gui-fixture.mjs"
+      - "scripts/fixtures/windows-bridge-process.ps1"
+      - "scripts/fixtures/windows-watchdog-native.ps1"
+      - "scripts/fixtures/windows-state-acl.ps1"
+      - "scripts/test-bridge-local-state.mjs"
+      - "scripts/fixtures/macos-launchagent-native.mjs"
+      - "scripts/fixtures/bridge-resource-soak.mjs"
       - "scripts/addon-sync.mjs"
       - "scripts/addon-sync-store.mjs"
       - "scripts/addon-device-auth.mjs"
@@ -38,6 +59,11 @@ on:
       - "api/addon-device-promote.js"
       - "bridge/**"
       - "docs/dalton-sync-companion.md"
+      - "docs/releases/products.json"
+      - "scripts/product-release.mjs"
+      - "scripts/release-archive.py"
+      - "scripts/test-release-archive.py"
+      - "scripts/test-product-release.mjs"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/addon-ci.yml"
@@ -46,15 +72,21 @@ on:
 permissions:
   contents: read
 
+env:
+  DALTON_RELEASE_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   test-and-package:
     runs-on: ubuntu-latest
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.DALTON_RELEASE_EXPECTED_COMMIT }}
+          persist-credentials: false
 
       - name: Node 22 einrichten
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
@@ -65,85 +97,165 @@ jobs:
       - name: Tests ausführen
         run: npm test
 
+      - name: ZIP-Metadaten und Wiederholbarkeit prüfen
+        run: python3 scripts/test-release-archive.py
+
       - name: Bridge-Dry-Run gegen SavedVariables-Fixture
         run: node scripts/dalton-sync-client.mjs --dry-run --file scripts/fixtures/bridge-savedvariables.lua
 
-      - name: Lua-5.1-Syntax prüfen
+      - name: Lua-5.1-Syntax und Relay-Zustandsübergänge prüfen
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get install -y lua5.1
           find addons/DaltonDashboard -type f -name "*.lua" -print0 | xargs -0 -n1 luac5.1 -p
+          lua5.1 scripts/fixtures/relay-runtime.lua
 
-      - name: Addon-Paket bauen
+      - name: Paketbezeichnungen ermitteln
+        id: release
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          cd addons
-          zip -r "../dist/DaltonDashboard-0.1.0-beta.1.zip" DaltonDashboard             -x "*/.DS_Store" "*/Thumbs.db"
-          cd ..
-          unzip -l dist/DaltonDashboard-0.1.0-beta.1.zip
+          addon=$(node scripts/product-release.mjs name addon curseforge)
+          companion=$(node scripts/product-release.mjs name sync-companion node)
+          printf 'addon=%s\ncompanion=%s\n' "$addon" "$companion" >> "$GITHUB_OUTPUT"
+
+      - name: Addon-Paket bauen
+        shell: bash
+        env:
+          PACKAGE: ${{ steps.release.outputs.addon }}
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          git archive --format=tar HEAD addons/DaltonDashboard | tar -x -C "$scratch"
+          python3 scripts/release-archive.py "$scratch/addons/DaltonDashboard" "dist/$PACKAGE.zip" --prefix DaltonDashboard
+          unzip -t "dist/$PACKAGE.zip"
+          node scripts/product-release.mjs evidence addon curseforge dist
 
       - name: Sync-Companion-Paket bauen
         shell: bash
+        env:
+          PACKAGE: ${{ steps.release.outputs.companion }}
         run: |
           set -euo pipefail
           mkdir -p dist/DaltonDashboardSyncCompanion
           cp scripts/dalton-sync-client.mjs dist/DaltonDashboardSyncCompanion/
           cp scripts/savedvariables-parser.mjs dist/DaltonDashboardSyncCompanion/
           cp scripts/addon-sync.mjs dist/DaltonDashboardSyncCompanion/
+          cp scripts/player-terminology.mjs dist/DaltonDashboardSyncCompanion/
           cp docs/dalton-sync-companion.md dist/DaltonDashboardSyncCompanion/README.md
-          cd dist
-          zip -r "DaltonDashboardSyncCompanion-0.1.0-beta.1.zip" DaltonDashboardSyncCompanion
-          cd ..
-          unzip -l dist/DaltonDashboardSyncCompanion-0.1.0-beta.1.zip
+          python3 scripts/release-archive.py dist/DaltonDashboardSyncCompanion "dist/$PACKAGE.zip" --prefix DaltonDashboardSyncCompanion
+          unzip -t "dist/$PACKAGE.zip"
+          node scripts/product-release.mjs evidence sync-companion node dist
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          unzip -q "dist/$PACKAGE.zip" -d "$scratch"
+          cp scripts/fixtures/bridge-savedvariables.lua "$scratch/fixture.lua"
+          cd "$scratch"
+          node DaltonDashboardSyncCompanion/dalton-sync-client.mjs --help
+          node DaltonDashboardSyncCompanion/dalton-sync-client.mjs --dry-run --file "$scratch/fixture.lua"
 
       - name: Addon-Testpaket bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboard-0.1.0-beta.1
-          path: dist/DaltonDashboard-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.addon }}
+          path: |
+            dist/${{ steps.release.outputs.addon }}.zip
+            dist/${{ steps.release.outputs.addon }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
       - name: Sync-Companion-Testpaket bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboardSyncCompanion-0.1.0-beta.1
-          path: dist/DaltonDashboardSyncCompanion-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.companion }}
+          path: |
+            dist/${{ steps.release.outputs.companion }}.zip
+            dist/${{ steps.release.outputs.companion }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
   bridge-windows:
     runs-on: windows-latest
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.DALTON_RELEASE_EXPECTED_COMMIT }}
+          persist-credentials: false
+
+      - name: Node für Paketnachweise einrichten
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Paketbezeichnungen ermitteln
+        id: release
+        shell: pwsh
+        run: |
+          "operator=$(node scripts/product-release.mjs name bridge-windows operator)" >> $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw "Paketname fehlt" }
+          "player=$(node scripts/product-release.mjs name bridge-windows player)" >> $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw "Paketname fehlt" }
 
       - name: Bun einrichten
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Unsichtbare Windows-Bridge bauen
         shell: pwsh
+        env:
+          OPERATOR_PACKAGE: ${{ steps.release.outputs.operator }}
+          PLAYER_PACKAGE: ${{ steps.release.outputs.player }}
         run: |
           New-Item -ItemType Directory -Path dist/bridge-windows -Force | Out-Null
-          bun build scripts/dalton-sync-client.mjs --compile --minify --windows-hide-console --outfile dist/bridge-windows/DaltonDashboardBridge.exe
+          bun build scripts/dalton-sync-client.mjs --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --windows-hide-console --target=bun-windows-x64 --outfile dist/bridge-windows/DaltonDashboardBridge.exe
+          if ($LASTEXITCODE -ne 0) { throw "Windows-Kompilierung fehlgeschlagen" }
           Copy-Item bridge/install-windows.ps1 dist/bridge-windows/
+          Copy-Item bridge/watch-windows.ps1 dist/bridge-windows/
+          Copy-Item bridge/protect-windows-state.ps1 dist/bridge-windows/
           Copy-Item bridge/Installieren.cmd dist/bridge-windows/
           Copy-Item bridge/uninstall-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Deinstallieren.cmd dist/bridge-windows/
           Copy-Item bridge/create-enroll-windows.ps1 dist/bridge-windows/
           Copy-Item bridge/Einrichtungscode-erstellen.cmd dist/bridge-windows/
 
-          & dist/bridge-windows/DaltonDashboardBridge.exe --help
-          if ($LASTEXITCODE -ne 0) { throw "Bridge --help fehlgeschlagen" }
+          foreach ($script in @("install-windows.ps1", "uninstall-windows.ps1", "create-enroll-windows.ps1", "watch-windows.ps1", "protect-windows-state.ps1")) {
+            $parseTokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path "dist/bridge-windows/$script").Path, [ref]$parseTokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { throw "PowerShell-Syntaxfehler in $script" }
+          }
+          & scripts/fixtures/windows-watchdog-native.ps1
+          & scripts/fixtures/windows-state-acl.ps1
+          node scripts/test-bridge-local-state.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Bridge-Datei- und Restore-Prüfung fehlgeschlagen" }
+          $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
+          node scripts/fixtures/bridge-resource-soak.mjs $compiled
+          if ($LASTEXITCODE -ne 0) { throw "Bridge-Dauerprobe fehlgeschlagen" }
+          $help = Start-Process -FilePath $compiled -ArgumentList '--help' -Wait -PassThru
+          if ($help.ExitCode -ne 0) { throw "Bridge --help fehlgeschlagen" }
+          node scripts/test-bridge-watch.mjs --crash-only
+          if ($LASTEXITCODE -ne 0) { throw 'Windows-Bridge-Wiederanlaufprüfung fehlgeschlagen' }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--revoke-device" -Quiet)) { throw "Bridge-Quellcode enthält Geräte-Widerruf nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--create-enroll" -Quiet)) { throw "Bridge-Quellcode enthält Hub-Einrichtung nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--promote-production" -Quiet)) { throw "Bridge-Quellcode enthält Produktionsübernahme nicht" }
           if (-not (Select-String -Path bridge/create-enroll-windows.ps1 -Pattern "cole-dalton" -Quiet)) { throw "Windows-Hub-Helfer ist nicht auf Cole begrenzt" }
-          & dist/bridge-windows/DaltonDashboardBridge.exe --dry-run --file scripts/fixtures/bridge-savedvariables.lua
-          if ($LASTEXITCODE -ne 0) { throw "Bridge Dry-Run fehlgeschlagen" }
+          $fixture = (Resolve-Path scripts/fixtures/bridge-savedvariables.lua).Path
+          $scratch = Join-Path $env:RUNNER_TEMP ("dalton-dotenv-probe-" + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          try {
+            Set-Content -LiteralPath (Join-Path $scratch '.env') -Value 'DALTON_SYNC_ENDPOINT=invalid-test-value'
+            $dryRun = Start-Process -FilePath $compiled -WorkingDirectory $scratch -ArgumentList @('--dry-run', '--file', ('"{0}"' -f $fixture)) -Wait -PassThru
+            if ($dryRun.ExitCode -ne 0) { throw "Bridge Dry-Run in einem Arbeitsverzeichnis mit fremder .env fehlgeschlagen" }
+          } finally {
+            Remove-Item -LiteralPath $scratch -Recurse -Force
+          }
 
           $p = Start-Process -FilePath "dist/bridge-windows/DaltonDashboardBridge.exe" -ArgumentList "--dry-run","--watch","--file","scripts/fixtures/bridge-savedvariables.lua" -PassThru
           Start-Sleep -Seconds 4
@@ -157,86 +269,155 @@ jobs:
           Write-Host "Bridge Idle-Baseline: Working Set ${wsMb} MB; CPU-Zeit in 4 s: ${idleCpu} s"
           Stop-Process -Id $p.Id -Force
 
-          Compress-Archive -Path dist/bridge-windows/* -DestinationPath dist/DaltonDashboardBridge-Windows-0.1.0-beta.1.zip -Force
+          $guiFixture = Join-Path $env:RUNNER_TEMP ('dalton-bridge-gui-' + [guid]::NewGuid().ToString('N') + '.exe')
+          try {
+            bun build scripts/fixtures/windows-bridge-gui-fixture.mjs --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --windows-hide-console --target=bun-windows-x64 --outfile $guiFixture
+            if ($LASTEXITCODE -ne 0) { throw 'Kompilierung der isolierten GUI-Prüfung fehlgeschlagen' }
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/fixtures/windows-bridge-process.ps1 -FixtureExe $guiFixture
+            if ($LASTEXITCODE -ne 0) { throw 'Windows-Bridge-Prozessprüfung fehlgeschlagen' }
+          } finally {
+            Remove-Item -LiteralPath $guiFixture -Force -ErrorAction SilentlyContinue
+          }
+
+          python scripts/release-archive.py dist/bridge-windows "dist/${env:OPERATOR_PACKAGE}.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Windows-Betreiberpaket fehlt" }
 
           New-Item -ItemType Directory -Path "dist/bridge-player-windows/Dalton Dashboard Bridge" -Force | Out-Null
           Copy-Item dist/bridge-windows/DaltonDashboardBridge.exe "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/Installieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/Deinstallieren.cmd "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/install-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/watch-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
+          Copy-Item dist/bridge-windows/protect-windows-state.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item dist/bridge-windows/uninstall-windows.ps1 "dist/bridge-player-windows/Dalton Dashboard Bridge/"
           Copy-Item bridge/README-Spieler-Windows.txt "dist/bridge-player-windows/Dalton Dashboard Bridge/README - ZUERST LESEN.txt"
           Copy-Item bridge-branding.svg "dist/bridge-player-windows/Dalton Dashboard Bridge/Dalton Dashboard Bridge.svg"
           Copy-Item bridge-tray.svg "dist/bridge-player-windows/Dalton Dashboard Bridge/Dalton Dashboard Kompakt.svg"
-          Compress-Archive -Path "dist/bridge-player-windows/Dalton Dashboard Bridge" -DestinationPath dist/DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.1.zip -Force
+          python scripts/release-archive.py "dist/bridge-player-windows/Dalton Dashboard Bridge" "dist/${env:PLAYER_PACKAGE}.zip" --prefix "Dalton Dashboard Bridge"
+          if ($LASTEXITCODE -ne 0) { throw "Windows-Spielerpaket fehlt" }
+
+          node scripts/product-release.mjs evidence bridge-windows operator dist
+          if ($LASTEXITCODE -ne 0) { throw "Paketnachweis fehlt" }
+          node scripts/product-release.mjs evidence bridge-windows player dist
+          if ($LASTEXITCODE -ne 0) { throw "Paketnachweis fehlt" }
 
       - name: Windows-Bridge bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboardBridge-Windows-0.1.0-beta.1
-          path: dist/DaltonDashboardBridge-Windows-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.operator }}
+          path: |
+            dist/${{ steps.release.outputs.operator }}.zip
+            dist/${{ steps.release.outputs.operator }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
       - name: Windows-Spielerpaket bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.1
-          path: dist/DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.player }}
+          path: |
+            dist/${{ steps.release.outputs.player }}.zip
+            dist/${{ steps.release.outputs.player }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
   bridge-macos:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.DALTON_RELEASE_EXPECTED_COMMIT }}
+          persist-credentials: false
 
-      - name: Bun einrichten
-        uses: oven-sh/setup-bun@v2
+      - name: Node für Paketnachweise einrichten
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
 
-      - name: macOS-Bridge für Intel und Apple Silicon bauen
+      - name: Paketbezeichnungen ermitteln
+        id: release
         shell: bash
         run: |
           set -euo pipefail
+          operator=$(node scripts/product-release.mjs name bridge-macos operator)
+          player=$(node scripts/product-release.mjs name bridge-macos player)
+          printf 'operator=%s\nplayer=%s\n' "$operator" "$player" >> "$GITHUB_OUTPUT"
+
+      - name: Bun einrichten
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: macOS-Bridge für Intel und Apple Silicon bauen
+        shell: bash
+        env:
+          OPERATOR_PACKAGE: ${{ steps.release.outputs.operator }}
+          PLAYER_PACKAGE: ${{ steps.release.outputs.player }}
+        run: |
+          set -euo pipefail
           mkdir -p dist/bridge-macos
-          bun build scripts/dalton-sync-client.mjs --compile --minify --target=bun-darwin-arm64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-arm64
-          bun build scripts/dalton-sync-client.mjs --compile --minify --target=bun-darwin-x64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-x64
+          compile_flags=(--compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig)
+          bun build scripts/dalton-sync-client.mjs "${compile_flags[@]}" --target=bun-darwin-arm64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-arm64
+          bun build scripts/dalton-sync-client.mjs "${compile_flags[@]}" --target=bun-darwin-x64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-x64
           cp bridge/Installieren.command dist/bridge-macos/
           cp bridge/Deinstallieren.command dist/bridge-macos/
           cp bridge/Einrichtungscode-erstellen.command dist/bridge-macos/
           cp bridge/Testen.command dist/bridge-macos/
           chmod +x dist/bridge-macos/*
+          for wrapper in dist/bridge-macos/*.command; do zsh -n "$wrapper"; done
+          node docs/audits/2026-11-28-professionalisierung/tests/macos-wrapper.mjs bridge
+          node scripts/test-bridge-watch.mjs --crash-only
+          case "$(uname -m)" in
+            arm64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-arm64 ;;
+            x86_64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-x64 ;;
+            *) exit 1 ;;
+          esac
+          fixture_home=$(mktemp -d)
+          trap 'rm -rf "$fixture_home"' EXIT
+          env -i HOME="$fixture_home" PATH="$PATH" DALTON_WOW_ROOT="$fixture_home" "$runnable" --dry-run --file scripts/fixtures/bridge-savedvariables.lua
+          node scripts/fixtures/macos-bridge-startup.mjs "$runnable"
+          node scripts/fixtures/macos-launchagent-native.mjs "$runnable"
+          node scripts/fixtures/bridge-resource-soak.mjs "$runnable"
           grep -q -- "--revoke-device" scripts/dalton-sync-client.mjs
           grep -q "Gerätezugang" bridge/Deinstallieren.command
           grep -q "Gerätezugang" bridge/uninstall-windows.ps1
           grep -q "cole-dalton" bridge/Einrichtungscode-erstellen.command
-          cd dist
-          zip -r DaltonDashboardBridge-macOS-0.1.0-beta.1.zip bridge-macos
-          mkdir -p "bridge-player-macos/Dalton Dashboard Bridge"
-          cp bridge-macos/DaltonDashboardBridge-macos-arm64 "bridge-player-macos/Dalton Dashboard Bridge/"
-          cp bridge-macos/DaltonDashboardBridge-macos-x64 "bridge-player-macos/Dalton Dashboard Bridge/"
-          cp bridge-macos/Installieren.command "bridge-player-macos/Dalton Dashboard Bridge/"
-          cp bridge-macos/Deinstallieren.command "bridge-player-macos/Dalton Dashboard Bridge/"
-          cp ../bridge/README-Spieler-macOS.txt "bridge-player-macos/Dalton Dashboard Bridge/README - ZUERST LESEN.txt"
-          cp ../bridge-branding.svg "bridge-player-macos/Dalton Dashboard Bridge/Dalton Dashboard Bridge.svg"
-          cp ../bridge-tray.svg "bridge-player-macos/Dalton Dashboard Bridge/Dalton Dashboard Kompakt.svg"
-          chmod +x "bridge-player-macos/Dalton Dashboard Bridge/"*.command "bridge-player-macos/Dalton Dashboard Bridge/"/DaltonDashboardBridge-macos-*
-          zip -r DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.1.zip "bridge-player-macos/Dalton Dashboard Bridge"
-          cd ..
+          python3 scripts/release-archive.py dist/bridge-macos "dist/$OPERATOR_PACKAGE.zip" --prefix bridge-macos
+          player="dist/bridge-player-macos/Dalton Dashboard Bridge"
+          mkdir -p "$player"
+          cp dist/bridge-macos/DaltonDashboardBridge-macos-{arm64,x64} "$player/"
+          cp dist/bridge-macos/{Installieren,Deinstallieren}.command "$player/"
+          cp bridge/README-Spieler-macOS.txt "$player/README - ZUERST LESEN.txt"
+          cp bridge-branding.svg "$player/Dalton Dashboard Bridge.svg"
+          cp bridge-tray.svg "$player/Dalton Dashboard Kompakt.svg"
+          python3 scripts/release-archive.py "$player" "dist/$PLAYER_PACKAGE.zip" --prefix "bridge-player-macos/Dalton Dashboard Bridge"
+          unzip -t "dist/$OPERATOR_PACKAGE.zip"
+          unzip -t "dist/$PLAYER_PACKAGE.zip"
+          node scripts/product-release.mjs evidence bridge-macos operator dist
+          node scripts/product-release.mjs evidence bridge-macos player dist
 
       - name: macOS-Bridge bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboardBridge-macOS-0.1.0-beta.1
-          path: dist/DaltonDashboardBridge-macOS-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.operator }}
+          path: |
+            dist/${{ steps.release.outputs.operator }}.zip
+            dist/${{ steps.release.outputs.operator }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
       - name: macOS-Spielerpaket bereitstellen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.1
-          path: dist/DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.1.zip
+          name: ${{ steps.release.outputs.player }}
+          path: |
+            dist/${{ steps.release.outputs.player }}.zip
+            dist/${{ steps.release.outputs.player }}.evidence.json
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 

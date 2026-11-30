@@ -1,0 +1,78 @@
+{
+  "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+  "repackedFrom": "1ddebcc99be59f5749063aca6726397ddd512c72",
+  "verifiedArchives": [
+    {
+      "schemaVersion": 2,
+      "product": "bridge-macos",
+      "version": "0.1.0-beta.6",
+      "variant": "operator",
+      "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+      "sourceDirty": false,
+      "contracts": {
+        "bridgeCore": "0.1.0-beta.5",
+        "savedVariables": 1,
+        "syncPayload": 1,
+        "deviceApi": 3,
+        "deviceRecord": 1
+      },
+      "artifact": "DaltonDashboardBridge-macOS-0.1.0-beta.6.zip",
+      "sha256": "2883fb7c9d2129b1c508de54be59de274c3e003d4d3bb4e05cc3fe5912db29fb",
+      "bytes": 83843955
+    },
+    {
+      "schemaVersion": 2,
+      "product": "bridge-macos",
+      "version": "0.1.0-beta.6",
+      "variant": "player",
+      "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+      "sourceDirty": false,
+      "contracts": {
+        "bridgeCore": "0.1.0-beta.5",
+        "savedVariables": 1,
+        "syncPayload": 1,
+        "deviceApi": 3,
+        "deviceRecord": 1
+      },
+      "artifact": "DaltonDashboardBridge-Spieler-macOS-0.1.0-beta.6.zip",
+      "sha256": "860e939dcc9953bf0438a61853a773d7e55e4fd098101b931db44cfd0456955f",
+      "bytes": 83845929
+    },
+    {
+      "schemaVersion": 2,
+      "product": "bridge-windows",
+      "version": "0.1.0-beta.7",
+      "variant": "operator",
+      "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+      "sourceDirty": false,
+      "contracts": {
+        "bridgeCore": "0.1.0-beta.5",
+        "savedVariables": 1,
+        "syncPayload": 1,
+        "deviceApi": 3,
+        "deviceRecord": 1
+      },
+      "artifact": "DaltonDashboardBridge-Windows-0.1.0-beta.7.zip",
+      "sha256": "4c4637acd8a8e39736804921c0bc6025a19b426b42c0f7312db03e601ea91f46",
+      "bytes": 54455072
+    },
+    {
+      "schemaVersion": 2,
+      "product": "bridge-windows",
+      "version": "0.1.0-beta.7",
+      "variant": "player",
+      "commit": "b3334865adae95b647118fb74a1b99d307226b36",
+      "sourceDirty": false,
+      "contracts": {
+        "bridgeCore": "0.1.0-beta.5",
+        "savedVariables": 1,
+        "syncPayload": 1,
+        "deviceApi": 3,
+        "deviceRecord": 1
+      },
+      "artifact": "DaltonDashboardBridge-Spieler-Windows-0.1.0-beta.7.zip",
+      "sha256": "acace14f45416f6bc44147171831014d88afcfd933c81e943473938a8889924a",
+      "bytes": 54457000
+    }
+  ]
+}
