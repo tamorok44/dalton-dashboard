@@ -3,7 +3,7 @@
 Das neue Offline-Werkzeug erzeugt eine gemeinsame, maschinenlesbare Arbeitsakte für 37 Testfälle (Provider, native Geräte, mobile PWA, Spiel und Assistenztechnik). Es ruft keine Infrastruktur auf und enthält keine Zugänge. Die bestehenden detaillierten Abnahmebedingungen sind unverändert verbindlich.
 
 1. Im unveränderten Checkout des zu prüfenden Kandidaten ausführen: `node scripts/acceptance-packet.mjs init "$(git rev-parse HEAD)" abnahme.json`.
-2. Der Betreiber ergänzt die getrennten Projekt-, Redis-, Blob- und Deployment-IDs, die geschützte Test-Origin, die zweite Prüferrolle sowie die schriftlich bestätigte kostenfreie Teststrecke. Quotenbeleg als bereinigte lokale Datei ablegen und SHA-256 erfassen. Keine Tokens, Share-URLs, Passwörter oder realen Spielerdaten in diese Akte.
+2. Der Betreiber ergänzt die getrennten Projekt-, Redis-, Blob- und Deployment-IDs, die geschützte Test-Origin, die zweite Prüferrolle sowie die schriftlich bestätigte Kostenobergrenze der isolierten Teststrecke. Quotenbeleg als bereinigte lokale Datei ablegen und SHA-256 erfassen. Keine Tokens, Share-URLs, Passwörter oder realen Spielerdaten in diese Akte.
 3. Die CI-Evidence-Dateien und originalen ZIPs der Spielerpakete sowie die getrennten Dashboard-Quellnachweise in einem lokalen Verzeichnis ablegen. Artefakt-IDs und frühere Upgrade-Paketidentitäten ergänzen. Das Werkzeug prüft Commit, Version, Verträge und tatsächliche ZIP-Hashes.
 4. Die verantwortlichen Personen bearbeiten die vorbereiteten Testfälle nach den unveränderten [Betriebs-](platform/Isolierte-Betriebsabnahme.md), [Cutover-](platform/Cutover.md) und [Geräte-/Spielplänen](Geraete-und-Spielabnahme.md). Pro Fall nur bereinigte Nachweisdatei, SHA-256, UTC, Umgebung und Ergebnis dokumentieren. Eine bestandene lokale Fixture darf keinen externen Fall als bestanden markieren.
 5. `node scripts/acceptance-packet.mjs check abnahme.json nachweise` listet fehlende oder inkonsistente Belege. Exit 2 bedeutet unvollständig, Exit 1 ungültig. Auch Exit 0 besagt nur strukturelle Vollständigkeit; die manuelle unabhängige Prüfung und ausdrückliche Produktfreigabe bleiben Pflicht.
@@ -33,7 +33,7 @@ Zum historischen Quellstand `1ddebcc` gehört die archivierte [Abnahmevorlage](A
 
 ## Belege mit dem aktuellen Prüfwerkzeug
 
-Für eine neue Abnahme verwende eine mit `init` erzeugte Akte im Schema 2. Ausgefüllte Akten bleiben außerhalb des Repositories.
+Für eine neue Abnahme verwende eine mit `init` erzeugte Akte im Schema 3. Bestehende Akten im Schema 2 bleiben lesbar und verlangen unverändert den Nachweis ohne Zusatzkosten. Ausgefüllte Akten bleiben außerhalb des Repositories.
 
 - Kandidat und Vorgänger als getrennte Artefakte erfassen. Für beide Bridge-Vorgänger das originale Spieler-ZIP und seine passende `.evidence.json` im Nachweisordner ablegen. In der Akte steht der SHA-256 des ZIPs. Beim Dashboard-Vorgänger die frühere isolierte Deployment-ID angeben und den SHA-256 der zugehörigen Datei `DaltonDashboard-Web-….evidence.json` erfassen. Deployment-Zuordnung und Origin werden zusätzlich manuell attestiert.
 - Pro Prüffall eine UTF-8-JSON-Datei ablegen. Die Felder `commit`, `caseId`, `status`, `observedAt` und `environment` müssen den Werten in der Akte entsprechen. In `observation` steht kurz das tatsächliche Ergebnis und die Referenz auf gegebenenfalls beigefügte bereinigte Belege. Gemeinsame Mitschnitte können in mehreren Fallbelegen referenziert werden. Der Hash in der Akte gilt für die jeweilige Fall-JSON.
@@ -41,3 +41,12 @@ Für eine neue Abnahme verwende eine mit `init` erzeugte Akte im Schema 2. Ausge
 
 
 Für den korrigierten Produktstand liegt der [vorbereitete Abnahmebogen](Abnahmevorlage-b333486.json) mit den GitHub-Artefaktzuordnungen vor. Vor Befüllung lokal kopieren. Den geprüften Produktstand und den dokumentierten Browser-Prüfstand getrennt erfassen. [Gegenprüfung und technische Entscheidung](Gegenpruefung-1ddebcc.md)
+
+
+## Kostenfreigabe für diese Abnahme (30.11.2026)
+
+Der Auftraggeber hat den einmaligen Planungsrahmen von 5 USD für die isolierte Abnahme genehmigt; keine zusätzlichen Fixkostentarife. Dies ist kein technischer Provider-Cost-Cap. Schema 3 trennt daher genehmigtes Limit (`costLimitUsdCents=500`) und tatsächlich abgerechneten Zusatzaufwand (`actualAdditionalCostUsdCents`, auf volle USD-Cents aufgerundet). Die tatsächlichen Kosten dürfen erst nach dem vollständig vorliegenden, abgegrenzten Abrechnungsnachweis erfasst werden; bis dahin bleibt der Wert null. Abweichungen zwischen Zeitraum, Projekt, Commit, Kostenlimit und Abschlussabrechnung oder eine Überschreitung des Limits blockieren die strukturelle Freigabe. Die bestehenden Sicherheits-, Rollen-, Artefakt- und 37 Fallbelege bleiben unverändert.
+
+Die getrennte Kostengenehmigungsdatei ist JSON mit exakt `commit`, `testProjectId`, `currency` (USD), `costLimitUsdCents`, `noNewFixedCosts` (true) und `observation` (Referenz auf dokumentierte Zustimmung). Der abgegrenzte, vollständige Abrechnungsbeleg ist JSON mit exakt `commit`, `testProjectId`, `currency`, `actualAdditionalCostUsdCents`, `noNewFixedCosts`, `periodStart`, `periodEnd` (UTC ISO mit Millisekunden) und `observation` (Referenz auf bereinigte Providerbelege). Beide Dateien und ihre SHA-256 werden in der lokalen Akte hinterlegt und von der zweiten Rolle inhaltlich geprüft. Die Prüfung bestätigt keine Kostenrechnung oder Identität allein anhand der JSON-Werte. Keine Zugangsdaten, personenbezogenen Angaben oder Abrechnungsdetails anderer Projekte veröffentlichen.
+
+Die realen Redis-, Blob- und Tageslauf-Teilnachweise sind im [Gesamtauftrag #121](https://github.com/tamorok44/dalton-dashboard/issues/121) erfasst. Sie schließen noch keinen externen Fall. Der Produktcode für diese Teilnachweise ist a78cae924d07e4022f334806a92e35b1f20e97ce; der nachfolgende Abnahmewerkzeugstand verändert keine Laufzeitmodule.

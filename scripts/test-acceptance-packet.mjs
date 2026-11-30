@@ -10,7 +10,7 @@ const commit='a'.repeat(40);
 const bytes=Buffer.from('synthetic redacted proof');
 const hash=createHash('sha256').update(bytes).digest('hex');
 try{
-  const packet=template(commit);
+  const packet=template(commit,{schemaVersion:2});
   assert.ok((await inspect(packet,dir)).missing.length>30);
   Object.assign(packet.isolation,{testProjectId:'test-p',productionProjectId:'prod-p',testRedisId:'test-r',productionRedisId:'prod-r',testBlobId:'test-b',productionBlobId:'prod-b',
     origin:'https://test.invalid',productionOrigins:['https://prod.invalid'],deploymentId:'test-d',protected:true,syntheticOnly:true,cronDisabled:true,operator:'qa-a',reviewer:'qa-b',noAdditionalCost:true,quotaEvidenceFile:'quota.json',quotaEvidenceSha256:hash});
@@ -52,6 +52,35 @@ try{
   unsafe.isolation.noAdditionalCost=false;
   const unsafeResult=await inspect(unsafe,dir);
   assert.ok(unsafeResult.missing.includes('isolation:origin')&&unsafeResult.missing.includes('isolation:noAdditionalCost'));
+  // A positive authorized limit is not a zero-cost assertion. Check actual
+  // settlement separately; legacy v2 retains the stricter zero-only contract.
+  const bounded=structuredClone(packet);bounded.schemaVersion=3;
+  delete bounded.isolation.noAdditionalCost;
+  const approved={commit,testProjectId:'test-p',currency:'USD',costLimitUsdCents:500,noNewFixedCosts:true,observation:'synthetic approval only'};
+  const settlement={commit,testProjectId:'test-p',currency:'USD',actualAdditionalCostUsdCents:240,noNewFixedCosts:true,
+    periodStart:'2026-11-30T06:00:00.000Z',periodEnd:'2026-11-30T07:00:00.000Z',observation:'synthetic settled evidence only'};
+  const writeProof=async(name,value)=>{const raw=JSON.stringify(value);await fs.writeFile(join(dir,name),raw);return createHash('sha256').update(raw).digest('hex')};
+  Object.assign(bounded.isolation,{costLimitUsdCents:500,actualAdditionalCostUsdCents:240,noNewFixedCosts:true,
+    costApprovalEvidenceFile:'cost-approval.json',costApprovalEvidenceSha256:await writeProof('cost-approval.json',approved),
+    quotaEvidenceFile:'cost-settlement.json',quotaEvidenceSha256:await writeProof('cost-settlement.json',settlement)});
+  assert.equal(template(commit).schemaVersion,3);
+  assert.equal((await inspect(bounded,dir)).status,'structurally-complete-manual-review-required');
+  assert.equal((await inspect(bounded,dir)).releaseAuthorized,false);
+  const missingActual=structuredClone(bounded);missingActual.isolation.actualAdditionalCostUsdCents=null;
+  assert.ok((await inspect(missingActual,dir)).missing.includes('isolation:actualAdditionalCostUsdCents'));
+  const aboveLimit=structuredClone(bounded);aboveLimit.isolation.actualAdditionalCostUsdCents=501;
+  assert.ok((await inspect(aboveLimit,dir)).missing.includes('isolation:costLimitExceeded'));
+  const changedLimit=structuredClone(bounded);changedLimit.isolation.costLimitUsdCents=600;
+  assert.ok((await inspect(changedLimit,dir)).missing.includes('isolation:costApprovalEvidence'));
+  const wrongFixed=structuredClone(bounded);wrongFixed.isolation.noNewFixedCosts=false;
+  assert.ok((await inspect(wrongFixed,dir)).missing.includes('isolation:noNewFixedCosts'));
+  const wrongScope=structuredClone(bounded);wrongScope.isolation.testProjectId='another-project';
+  const wrongScopeResult=await inspect(wrongScope,dir);
+  assert.ok(wrongScopeResult.missing.includes('isolation:costApprovalEvidence')&&wrongScopeResult.missing.includes('isolation:quotaEvidence'));
+  const missingProof=structuredClone(bounded);missingProof.isolation.costApprovalEvidenceSha256='f'.repeat(64);
+  assert.ok((await inspect(missingProof,dir)).missing.includes('isolation:costApprovalEvidence'));
+  const negative=structuredClone(bounded);negative.isolation.actualAdditionalCostUsdCents=-1;
+  assert.ok((await inspect(negative,dir)).missing.includes('isolation:actualAdditionalCostUsdCents'));
   const extra=structuredClone(packet);extra.isolation.token='synthetic-not-a-secret';
   await assert.rejects(inspect(extra,dir),/Unexpected isolation fields/);
   const mismatched=structuredClone(packet);

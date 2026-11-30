@@ -39,14 +39,18 @@ async function readEvidence(dir,name){
   const bytes=await fs.readFile(path);
   return {value:JSON.parse(bytes),sha256:createHash('sha256').update(bytes).digest('hex')};
 }
-export function template(commit){
+export function template(commit,{schemaVersion=3}={}){
   if(!commitSha.test(commit))throw Error('Exact candidate SHA required');
+  if(![2,3].includes(schemaVersion))throw Error('Invalid packet schema');
   return {
-    schemaVersion:2,commit,
+    schemaVersion,commit,
     isolation:{testProjectId:null,productionProjectId:null,testRedisId:null,productionRedisId:null,
       testBlobId:null,productionBlobId:null,origin:null,productionOrigins:[],deploymentId:null,
       protected:false,syntheticOnly:false,cronDisabled:false,operator:null,reviewer:null,
-      noAdditionalCost:false,quotaEvidenceFile:null,quotaEvidenceSha256:null},
+      ...(schemaVersion===2?{noAdditionalCost:false}:{
+        costLimitUsdCents:null,actualAdditionalCostUsdCents:null,noNewFixedCosts:false,
+        costApprovalEvidenceFile:null,costApprovalEvidenceSha256:null
+      }),quotaEvidenceFile:null,quotaEvidenceSha256:null},
     artifacts:packageTargets.map(([product,variant])=>({product,variant,artifactId:null,evidenceFile:releaseTarget(product,variant).name+'.evidence.json'})),
     previousPackages:['bridge-windows','bridge-macos','dashboard'].map(product=>({
       product,version:null,commit:null,sha256:null,artifactId:null,evidenceFile:null,
@@ -57,8 +61,8 @@ export function template(commit){
 }
 export async function inspect(packet,dir){
   const missing=[];
-  if(!keys(packet,['schemaVersion','commit','isolation','artifacts','previousPackages','cases'])||packet.schemaVersion!==2||!commitSha.test(packet.commit))throw Error('Invalid packet schema');
-  const expected=template(packet.commit);
+  if(!keys(packet,['schemaVersion','commit','isolation','artifacts','previousPackages','cases'])||![2,3].includes(packet.schemaVersion)||!commitSha.test(packet.commit))throw Error('Invalid packet schema');
+  const expected=template(packet.commit,{schemaVersion:packet.schemaVersion});
   const iso=packet.isolation;
   if(!keys(iso,Object.keys(expected.isolation)))throw Error('Unexpected isolation fields');
   for(const name of ['testProjectId','productionProjectId','testRedisId','productionRedisId','testBlobId','productionBlobId','deploymentId','operator','reviewer']){
@@ -68,12 +72,42 @@ export async function inspect(packet,dir){
     if(iso[pair[0]]===iso[pair[1]])missing.push('isolation:distinct-'+pair[0]);
   }
   if(!origin(iso.origin)||!Array.isArray(iso.productionOrigins)||!iso.productionOrigins.length||!iso.productionOrigins.every(origin)||iso.productionOrigins.includes(iso.origin))missing.push('isolation:origin');
-  for(const k of ['protected','syntheticOnly','cronDisabled','noAdditionalCost'])if(iso[k]!==true)missing.push('isolation:'+k);
+  for(const k of ['protected','syntheticOnly','cronDisabled'])if(iso[k]!==true)missing.push('isolation:'+k);
+  if(packet.schemaVersion===2&&iso.noAdditionalCost!==true)missing.push('isolation:noAdditionalCost');
   async function checkProof(label,file,hash){
     if(!fileName(file)||typeof hash!=='string'||!sha.test(hash)){missing.push(label);return}
     try{if((await digest(dir,file)).sha256!==hash)missing.push(label)}catch{missing.push(label)}
   }
-  await checkProof('isolation:quotaEvidence',iso.quotaEvidenceFile,iso.quotaEvidenceSha256);
+  if(packet.schemaVersion===2)await checkProof('isolation:quotaEvidence',iso.quotaEvidenceFile,iso.quotaEvidenceSha256);
+  else {
+    const cents=value=>Number.isSafeInteger(value)&&value>=0;
+    const validLimit=cents(iso.costLimitUsdCents);
+    const validActual=cents(iso.actualAdditionalCostUsdCents);
+    if(!validLimit)missing.push('isolation:costLimitUsdCents');
+    if(!validActual)missing.push('isolation:actualAdditionalCostUsdCents');
+    if(validLimit&&validActual&&iso.actualAdditionalCostUsdCents>iso.costLimitUsdCents)missing.push('isolation:costLimitExceeded');
+    if(iso.noNewFixedCosts!==true)missing.push('isolation:noNewFixedCosts');
+    // Keep an explicit approval even for a zero limit in new packets.
+    // These are attestations, not a way to infer settled provider charges.
+    // The operator and independent reviewer still verify all source evidence.
+    try{
+      const {value,sha256}=await readEvidence(dir,iso.costApprovalEvidenceFile);
+      if(!validLimit||sha256!==iso.costApprovalEvidenceSha256||
+        !keys(value,['commit','testProjectId','currency','costLimitUsdCents','noNewFixedCosts','observation'])||
+        value.commit!==packet.commit||value.testProjectId!==iso.testProjectId||value.currency!=='USD'||
+        value.costLimitUsdCents!==iso.costLimitUsdCents||value.noNewFixedCosts!==true||
+        typeof value.observation!=='string'||!value.observation.trim())throw Error('Wrong cost approval');
+    }catch{missing.push('isolation:costApprovalEvidence')}
+    try{
+      const {value,sha256}=await readEvidence(dir,iso.quotaEvidenceFile);
+      if(!validActual||sha256!==iso.quotaEvidenceSha256||
+        !keys(value,['commit','testProjectId','currency','actualAdditionalCostUsdCents','noNewFixedCosts','periodStart','periodEnd','observation'])||
+        value.commit!==packet.commit||value.testProjectId!==iso.testProjectId||value.currency!=='USD'||
+        value.actualAdditionalCostUsdCents!==iso.actualAdditionalCostUsdCents||value.noNewFixedCosts!==true||
+        !time(value.periodStart)||!time(value.periodEnd)||Date.parse(value.periodStart)>=Date.parse(value.periodEnd)||
+        typeof value.observation!=='string'||!value.observation.trim())throw Error('Wrong cost settlement');
+    }catch{missing.push('isolation:quotaEvidence')}
+  }
   if(!Array.isArray(packet.artifacts)||packet.artifacts.length!==expected.artifacts.length)throw Error('Invalid artifact set');
   for(const spec of expected.artifacts){
     const matches=packet.artifacts.filter(a=>a.product===spec.product&&a.variant===spec.variant);
