@@ -1,0 +1,106 @@
+{
+  "date": "2026-11-30",
+  "candidate": "819dc2fa103f7cae12983f80ee4df5e3d16856f5",
+  "previous": "557cd85c3e4b9e2a444aba495d4bd0aea9ac2d0b",
+  "backendVersion": "0.1.0-beta.3",
+  "dashboardVersion": "0.1.0-beta.6",
+  "releaseAuthorized": false,
+  "externalCasesClosed": 0,
+  "tests": {
+    "archiveRelocation": {
+      "runId": 46473802594,
+      "passed": 8,
+      "offline": true
+    },
+    "productRecovery": {
+      "runId": 46474238546,
+      "passed": 7,
+      "requests": 188,
+      "redisKeys": 8,
+      "restored": 6,
+      "quarantined": 2,
+      "localArchiveAdapter": true,
+      "clean": true
+    },
+    "providerFix": {
+      "firstFailureRun": 46474505739,
+      "diagnosticRun": 46474645792,
+      "providerError": "Attempt to modify a readonly table in addon-sync-fence:v1",
+      "patchedProbeRun": 46474818229,
+      "exactCandidateRun": 46475248870,
+      "passed": 6,
+      "requests": 36,
+      "clean": true,
+      "actualProvider": true,
+      "localHandlerHarness": true
+    },
+    "staticInventory": {
+      "runId": 46475557266,
+      "filesScanned": 93,
+      "literals": 45,
+      "unclassified": [],
+      "physicalInventoryVerified": false
+    }
+  },
+  "ci": [
+    {
+      "name": "Addon CI",
+      "id": 46475143348,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "name": "Dalton Browser und Performance",
+      "id": 46475143411,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "name": "Dalton-Dashboard prüfen",
+      "id": 46475143313,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Dalton Geräteberechtigungen Redis",
+      "id": 46475143289,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Dalton isolierte Datenabnahme",
+      "id": 46475143413,
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "mac": [
+    {
+      "name": "webkit",
+      "id": 142021484678,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "native (macos-15, arm64, bun-darwin-arm64)",
+      "id": 142021485430,
+      "status": "completed",
+      "conclusion": "cancelled"
+    },
+    {
+      "name": "native (macos-15-intel, x86_64, bun-darwin-x64)",
+      "id": 142021485431,
+      "status": "in_progress",
+      "conclusion": null
+    }
+  ],
+  "newVercelDeployments": 0,
+  "newFixedCosts": false,
+  "settledCostConfirmed": false,
+  "limits": [
+    "Full physical product and Blob inventory, independent attestation, separate store, complete recovery and RPO/RTO still required",
+    "Full protected bridge HTTPS endpoint and mobile physical upgrade still required",
+    "Prior packages and proof identity must be rebound to new candidate; no automatic equivalence",
+    "Physical device and game acceptance, final costs and independent reassessment outstanding"
+  ]
+}

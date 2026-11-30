@@ -1,0 +1,419 @@
+{
+  "candidate": "819dc2fa103f7cae12983f80ee4df5e3d16856f5",
+  "filesScanned": 93,
+  "staticLiterals": [
+    {
+      "literal": "dalton-dashboard:addon-device:v1:",
+      "files": [
+        "scripts/addon-device-auth.mjs"
+      ],
+      "family": "device-grants-and-invites",
+      "disposition": "quarantine",
+      "notes": "Never restore old grants; re-enroll under new binding."
+    },
+    {
+      "literal": "dalton-dashboard:addon-summary:v1:",
+      "files": [
+        "scripts/addon-sync-store.mjs"
+      ],
+      "family": "addon-state",
+      "disposition": "authoritative",
+      "notes": "Receipts, pending observations, summary and generation."
+    },
+    {
+      "literal": "dalton-dashboard:addon-sync:v1:",
+      "files": [
+        "scripts/addon-sync-store.mjs",
+        "scripts/storage-rollback-projection.mjs"
+      ],
+      "family": "addon-state",
+      "disposition": "authoritative",
+      "notes": "Receipts, pending observations, summary and generation."
+    },
+    {
+      "literal": "dalton-dashboard:characters:v1",
+      "files": [
+        "scripts/character-store.mjs",
+        "scripts/storage-rollback-projection.mjs"
+      ],
+      "family": "roster",
+      "disposition": "authoritative",
+      "notes": "Exact profile bytes and independently reconciled generation."
+    },
+    {
+      "literal": "dalton-dashboard:core:compact:v2:preview",
+      "files": [
+        "scripts/version-metadata.mjs"
+      ],
+      "family": "version-and-core",
+      "disposition": "authoritative",
+      "notes": "Both scopes and v1/v2 metadata; partial-restore gate."
+    },
+    {
+      "literal": "dalton-dashboard:core:compact:v2:production",
+      "files": [
+        "scripts/version-metadata.mjs"
+      ],
+      "family": "version-and-core",
+      "disposition": "authoritative",
+      "notes": "Both scopes and v1/v2 metadata; partial-restore gate."
+    },
+    {
+      "literal": "dalton-dashboard:data-version:meta:v1",
+      "files": [
+        "scripts/version-metadata.mjs"
+      ],
+      "family": "version-and-core",
+      "disposition": "authoritative",
+      "notes": "Both scopes and v1/v2 metadata; partial-restore gate."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:build-delta:v1:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:class-master:v9:",
+      "files": [
+        "scripts/class-training-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:class-spell-locale:v2",
+      "files": [
+        "scripts/class-training-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:daily-budget:v1:",
+      "files": [
+        "scripts/foreverdb-budget.mjs"
+      ],
+      "family": "provider-budgets",
+      "disposition": "quarantine",
+      "notes": "Retain audit record; reconcile current provider consumption before reopening."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:item:v1:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:minute-budget:v1:",
+      "files": [
+        "scripts/foreverdb-budget.mjs"
+      ],
+      "family": "provider-budgets",
+      "disposition": "quarantine",
+      "notes": "Retain audit record; reconcile current provider consumption before reopening."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:profession-master:v4:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:spell:v1:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:foreverdb:vendor:v1:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:game-catalog:meta:v1",
+      "files": [
+        "scripts/game-catalog-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:game-catalog:v1:",
+      "files": [
+        "scripts/game-catalog-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:history:changes:v1",
+      "files": [
+        "scripts/history-store.mjs"
+      ],
+      "family": "history",
+      "disposition": "authoritative",
+      "notes": "History list, daily index/pointers, raw archive references."
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:index:v1",
+      "files": [
+        "scripts/history-store.mjs",
+        "scripts/storage-rollback-projection.mjs"
+      ],
+      "family": "history",
+      "disposition": "authoritative",
+      "notes": "History list, daily index/pointers, raw archive references."
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:last:v1",
+      "files": [
+        "scripts/history-store.mjs",
+        "scripts/storage-rollback-projection.mjs"
+      ],
+      "family": "history",
+      "disposition": "authoritative",
+      "notes": "History list, daily index/pointers, raw archive references."
+    },
+    {
+      "literal": "dalton-dashboard:history:daily:lock:",
+      "files": [
+        "scripts/history-store.mjs"
+      ],
+      "family": "refresh-and-daily-locks",
+      "disposition": "quarantine",
+      "notes": "Transient leases, permits and cooldowns must not be replayed."
+    },
+    {
+      "literal": "dalton-dashboard:knowledge-media:batch:v1",
+      "files": [
+        "scripts/knowledge-media.mjs"
+      ],
+      "family": "media-batch-lease",
+      "disposition": "quarantine",
+      "notes": "90-second exclusive media batch lease; never replay."
+    },
+    {
+      "literal": "dalton-dashboard:knowledge-media:namespace:v1",
+      "files": [
+        "scripts/knowledge-media.mjs"
+      ],
+      "family": "media-namespace-cache",
+      "disposition": "review",
+      "notes": "Six-hour resolved namespace cache; verify current namespace before restoring."
+    },
+    {
+      "literal": "dalton-dashboard:known-world-locations:v1:",
+      "files": [
+        "scripts/location-catalog.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:live-knowledge:v1:",
+      "files": [
+        "scripts/live-knowledge-store.mjs",
+        "scripts/restore-inventory.mjs",
+        "scripts/storage-rollback-projection.mjs"
+      ],
+      "family": "observations",
+      "disposition": "authoritative",
+      "notes": "Quarantine records and legacy/modern halves."
+    },
+    {
+      "literal": "dalton-dashboard:media-registry:v1",
+      "files": [
+        "scripts/media-registry.mjs"
+      ],
+      "family": "media",
+      "disposition": "review",
+      "notes": "Separate physical object inventory and URL relocation."
+    },
+    {
+      "literal": "dalton-dashboard:pet-localization:v3:",
+      "files": [
+        "scripts/pet-localization-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:pet-rules:v1",
+      "files": [
+        "scripts/pet-rule-store.mjs"
+      ],
+      "family": "pet-rules",
+      "disposition": "review",
+      "notes": "Own rule evidence and external observations; preserve source/proof."
+    },
+    {
+      "literal": "dalton-dashboard:quest-catalog:latest:v1",
+      "files": [
+        "scripts/quest-catalog-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:quest-catalog:v1",
+      "files": [
+        "scripts/quest-catalog-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:refresh:lock",
+      "files": [
+        "scripts/character-store.mjs"
+      ],
+      "family": "refresh-and-daily-locks",
+      "disposition": "quarantine",
+      "notes": "Transient leases, permits and cooldowns must not be replayed."
+    },
+    {
+      "literal": "dalton-dashboard:refresh:manual:cooldown",
+      "files": [
+        "scripts/character-store.mjs"
+      ],
+      "family": "refresh-and-daily-locks",
+      "disposition": "quarantine",
+      "notes": "Transient leases, permits and cooldowns must not be replayed."
+    },
+    {
+      "literal": "dalton-dashboard:talent-rules:preview:v1",
+      "files": [
+        "scripts/talent-preview-observation.mjs"
+      ],
+      "family": "talent-rule-observations",
+      "disposition": "review",
+      "notes": "Build-specific observation with validity deadline; preserve only after source/build/expiry review."
+    },
+    {
+      "literal": "dalton-dashboard:talent-rules:production:v1",
+      "files": [
+        "scripts/talent-preview-observation.mjs"
+      ],
+      "family": "talent-rule-observations",
+      "disposition": "review",
+      "notes": "Build-specific observation with validity deadline; preserve only after source/build/expiry review."
+    },
+    {
+      "literal": "dalton-dashboard:talent-tree-catalog:v2",
+      "files": [
+        "scripts/talent-tree-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:talent-tree-catalog:v3:all-classes",
+      "files": [
+        "scripts/talent-tree-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:item-recipes:v3:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master-draft:v2",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master-refresh-lock:v1",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "refresh-and-daily-locks",
+      "disposition": "quarantine",
+      "notes": "Transient leases, permits and cooldowns must not be replayed."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:master:v2",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:meta-refresh-lock:v1",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "refresh-and-daily-locks",
+      "disposition": "quarantine",
+      "notes": "Transient leases, permits and cooldowns must not be replayed."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:meta:v1",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:recipes:v3:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    },
+    {
+      "literal": "dalton-dashboard:workshop:foreverdb:search:v1:",
+      "files": [
+        "scripts/workshop-store.mjs"
+      ],
+      "family": "master-and-caches",
+      "disposition": "review",
+      "notes": "Classify authoritative master, derived cache, expiry and rights before restore."
+    }
+  ],
+  "physicalInventoryVerified": false,
+  "releaseAuthorized": false
+}
