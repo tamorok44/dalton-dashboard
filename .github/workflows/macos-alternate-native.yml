@@ -1,0 +1,78 @@
+name: Dalton alternative native macOS-Abnahme
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['.github/workflows/macos-alternate-native.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            bun: bun-darwin-arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            bun: bun-darwin-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      DALTON_SOAK_SECONDS: '3600'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'a78cae924d07e4022f334806a92e35b1f20e97ce'
+          persist-credentials: false
+      - name: Native Runneridentität
+        run: |
+          sw_vers
+          uname -m
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(git rev-parse HEAD)" = "a78cae924d07e4022f334806a92e35b1f20e97ce"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+      - name: Native Bridge und LaunchAgent
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          bun build scripts/dalton-sync-client.mjs --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target=${{ matrix.bun }} --outfile dist/DaltonDashboardBridge
+          node docs/audits/2026-11-28-professionalisierung/tests/macos-wrapper.mjs bridge
+          node scripts/fixtures/macos-bridge-startup.mjs "$PWD/dist/DaltonDashboardBridge"
+          node scripts/fixtures/macos-launchagent-native.mjs "$PWD/dist/DaltonDashboardBridge"
+      - name: Native einstündige Ressourcenmessung
+        run: node scripts/fixtures/bridge-resource-soak.mjs "$PWD/dist/DaltonDashboardBridge"
+  webkit:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'a78cae924d07e4022f334806a92e35b1f20e97ce'
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --prefix "$RUNNER_TEMP/dalton-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
+      - run: node "$RUNNER_TEMP/dalton-browser/node_modules/playwright/cli.js" install webkit
+      - name: WebKit und iPhone-Browserprofil
+        env:
+          DALTON_PLAYWRIGHT_MODULE: ${{ runner.temp }}/dalton-browser/node_modules/playwright/index.mjs
+          DALTON_BROWSER: webkit
+          DALTON_BROWSER_REPORT: browser-report
+          DALTON_AXE_PATH: ${{ runner.temp }}/dalton-browser/node_modules/axe-core/axe.min.js
+        run: node scripts/browser-talent-regression.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: dalton-macos-alternative-webkit
+          path: browser-report/
+          if-no-files-found: warn
+          retention-days: 7
