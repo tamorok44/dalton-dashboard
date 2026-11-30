@@ -61,7 +61,12 @@ let offlineFixture=false,refreshRequests=0;
 const offlineRequests=new Set();
 const syntheticRefreshCode='synthetic-browser-refresh-code-0123456789';
 const server=createServer(async(req,res)=>{
- if(offlineFixture){offlineRequests.add(req.method+' '+new URL(req.url,'http://127.0.0.1').pathname);req.socket.destroy();return;}
+ if(offlineFixture){
+   offlineRequests.add(req.method+' '+new URL(req.url,'http://127.0.0.1').pathname);
+   if(offlineFixture==='socket-abort')req.socket.destroy();
+   else{res.writeHead(503,{'Cache-Control':'no-store'});res.end();}
+   return;
+ }
  try{
  const url=new URL(req.url,'http://127.0.0.1');
  const send=(status,body)=>{const json=JSON.stringify(body);res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(json);return Buffer.byteLength(json)};
@@ -482,7 +487,7 @@ try{
  const offline=await browser.newContext({serviceWorkers:'allow',locale:'de-DE'});
  try{
    const page=await offline.newPage();
-   await page.route(url=>url.origin!==origin,r=>r.abort());
+   await offline.route(url=>url.origin!==origin,r=>r.abort());
    const before=providerReads;
    // A static same-origin document without the app's auto-registration.
    await page.goto(origin+'/qa-sw-shell');
@@ -510,7 +515,12 @@ try{
    assert.equal(installed.apiCached,false);
    // Abort network connections at the fixture server, not via a browser
    // emulation flag that can bypass Service Worker routing in Firefox.
-   offlineFixture=true;
+   // The Linux Playwright WebKit process intermittently drops the protocol
+   // connection after the fixture destroys sockets. Deny every response with
+   // 503 there; a shell document still needs a worker to receive HTTP 200.
+   // The other runners continue to exercise transport failure.
+   const failureMode=engine==='webkit'&&process.platform==='linux'?'http-503':'socket-abort';
+   offlineFixture=failureMode;
    const staticResult=await page.evaluate(async()=>{
      const results=await Promise.all(['/','/talent-planner.js','/talent-personal-state.js','/talent-text-quality.js'].map(async path=>{
        try{const r=await fetch(path,{signal:AbortSignal.timeout(10000)});return {path,ok:r.ok&&(await r.text()).length>0,status:r.status}}
@@ -553,7 +563,8 @@ try{
        offlineNavigations.push({cycle,...result});
      }finally{await reopened.close()}
    }
-   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:'fixture_socket_abort',offlineNavigations};
+   assert.ok(!offlineRequests.has('GET /'),'Offline document must be served without contacting the fixture');
+   report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:failureMode,offlineNavigations};
  }catch(error){report.pwa={...report.pwa,status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
  finally{offlineFixture=false;await offline.close()}
  report.discoveryBytes=discoveryBytes;report.pathBytes=pathBytes;report.providerReads=providerReads;
