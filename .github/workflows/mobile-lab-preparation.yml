@@ -1,0 +1,41 @@
+name: Dalton mobile Abnahmepakete vorbereiten
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/build-mobile-lab.mjs','scripts/test-mobile-lab.mjs']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'a78cae924d07e4022f334806a92e35b1f20e97ce'
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exakte Shells und synthetische API-Fixtures vorbereiten
+        run: |
+          git -C candidate cat-file -e 'ef868b0d4db19423033f31d213c98b28b94530fc^{commit}'
+          node scripts/build-mobile-lab.mjs candidate mobile-lab
+      - name: Browserwerkzeug
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/qa-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Gleichursprüngliches Update und Offline-Prüfung
+        run: |
+          DALTON_PLAYWRIGHT_MODULE="$RUNNER_TEMP/qa-browser/node_modules/playwright/index.mjs" node scripts/test-mobile-lab.mjs mobile-lab
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dalton-synthetic-mobile-lab-a78cae9
+          path: mobile-lab/
+          if-no-files-found: error
+          retention-days: 7
