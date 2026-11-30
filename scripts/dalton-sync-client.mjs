@@ -10,7 +10,7 @@ import {parseLuaSavedVariable} from './savedvariables-parser.mjs';
 import {buildSafeAddonSyncPayload,publicAddonSyncSummary,addonSyncContentIdentity,assertSupportedSavedVariablesVersion} from './addon-sync.mjs';
 
 const execFileAsync=promisify(execFile);
-const VERSION='0.1.0-beta.3';
+const VERSION='0.1.0-beta.4';
 const TRANSPORT_VERSION='0.1.0-beta.1';
 const DEFAULT_ENDPOINT='https://dalton-dashboard-eight.vercel.app/api/addon-sync';
 const TRUSTED_NAMES=new Set(['cole dalton','chucky dalton','dolly dalton','viola dalton']);
@@ -42,21 +42,49 @@ const loadConfig=()=>readLocalState(configFile());
 // steal a lock by age: a paused process could still commit. Fail closed.
 async function withConfigMutation(operation){
   const dir=dirname(configFile()),lock=dir+'.mutation.lock';
+  async function run(){
+    const result=await operation();
+    // A terminated mutator may leave a private temporary copy. The canonical
+    // config and journal are the commit points. Preserve copies on failure.
+    try{
+      const entries=await fs.readdir(dir,{withFileTypes:true});
+      for(const entry of entries)if(entry.isFile()&&/^\.config-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$/.test(entry.name))
+        await fs.rm(join(dir,entry.name),{force:true});
+    }catch(error){if(error.code!=='ENOENT')console.warn('Temporäre Bridge-Dateien konnten nicht bereinigt werden.');}
+    return result;
+  }
   const owner=process.env.DALTON_BRIDGE_INSTALL_LOCK;
   if(owner){
     await assertInstallLock(lock,owner);
-    return operation();
+    return run();
   }
   await fs.mkdir(dirname(dir),{recursive:true});
   try{await fs.mkdir(lock,{mode:0o700})}
   catch(error){if(error.code==='EEXIST')throw Error('Andere Geräteverwaltung aktiv oder unterbrochen; bitte nach Prüfung erneut versuchen');throw error;}
-  try{return await operation()}
+  try{return await run()}
   finally{await fs.rmdir(lock)}
 }
 async function assertInstallLock(lock,owner){
   const marker=await fs.readFile(join(lock,'owner'),'utf8').catch(()=>null);
   if(!/^[a-f0-9]{32}$/i.test(owner)||marker?.trim()!==owner)
     throw Error('Sperre für Bridge-Installation oder Deinstallation nicht bestätigt');
+}
+async function confirmWatcherStartup(config,endpoint){
+  const directory=dirname(configFile()),lock=directory+'.mutation.lock';
+  const request=join(lock,'startup-request');
+  const nonce=platform()==='darwin'
+    ?await fs.readFile(request,'utf8').then(value=>value.trim(),error=>{if(error.code!=='ENOENT')throw error;return null})
+    :process.env.DALTON_BRIDGE_STARTUP_NONCE;
+  if(!nonce)return;
+  if(!/^[a-f0-9]{32}$/i.test(nonce))throw Error('Autostart-Anfrage ist ungültig');
+  if(platform()==='darwin')await assertInstallLock(lock,nonce);
+  const device=deviceReference(config);
+  if(!device?.deviceScope||!device.deviceBinding||!validDeviceToken(device.deviceToken))
+    throw Error('Gespeicherte Kopplung für den Autostart ist unvollständig');
+  assertStoredDeviceOrigin(config,endpoint);
+  const receipt=join(directory,'.startup-'+nonce);
+  try{await fs.writeFile(receipt,'ready\n',{flag:'wx',mode:0o600})}
+  catch(error){if(error.code!=='EEXIST'||platform()!=='darwin'||await fs.readFile(receipt,'utf8')!=='ready\n')throw error;}
 }
 async function saveLocalState(file,value){
   const dir=dirname(file);
@@ -721,9 +749,9 @@ function payloadRecord(charDb,{key,transport,source,diagnostics=null}){
     localDiagnostics:diagnostics
   };
 }
-async function readCharacterRecord(file,characterName){
+async function readCharacterRecord(file,characterName,readSource){
   if(!file)return null;
-  const raw=await readSavedVariables(file);
+  const raw=await readSource(file);
   const charDb=parseLuaSavedVariable(raw,'DaltonDashboardCharDB');
   if(!trustedCharacter(charDb))return null;
   if(characterName&&normalizedName(charDb.character.name)!==normalizedName(characterName))
@@ -763,20 +791,25 @@ export function relayRecordsFromGlobalDb(globalDb,{source='relay'}={}){
   }
   return records.sort((a,b)=>a.key.localeCompare(b.key,'de'));
 }
-async function readRelayRecords(file){
+async function readRelayRecords(file,readSource){
   if(!file)return [];
-  const raw=await readSavedVariables(file);
+  const raw=await readSource(file);
   const globalDb=parseLuaSavedVariable(raw,'DaltonDashboardDB');
   return relayRecordsFromGlobalDb(globalDb,{source:file});
 }
 async function readRecords(sources,{characterName=null}={}){
   const records=[];
   const errors=[];
+  // When both tables live in the same SavedVariables file, use one bounded
+  // read. Treat each table's parsing result independently.
+  let sharedRead;
+  const readSource=file=>sources.characterFile===sources.relayFile
+    ?sharedRead??=readSavedVariables(file):readSavedVariables(file);
   try{
-    const local=await readCharacterRecord(sources.characterFile,characterName);
+    const local=await readCharacterRecord(sources.characterFile,characterName,readSource);
     if(local)records.push(local);
   }catch(error){errors.push(error)}
-  try{records.push(...await readRelayRecords(sources.relayFile))}
+  try{records.push(...await readRelayRecords(sources.relayFile,readSource))}
   catch(error){errors.push(error)}
   return {records,errors};
 }
@@ -1127,14 +1160,7 @@ export async function main(argv=process.argv.slice(2),{readConfig=loadConfig,sig
   }
   const auth=options.dryRun?null:bridgeAuthorization(config,target.endpoint);
   if(!options.dryRun&&!auth)throw Error('Bridge ist noch nicht eingerichtet');
-  const startupNonce=process.env.DALTON_BRIDGE_STARTUP_NONCE;
-  if(options.watch&&!options.dryRun&&/^[a-f0-9]{32}$/i.test(startupNonce??'')){
-    const device=deviceReference(config);
-    if(!device?.deviceScope||!device.deviceBinding||!validDeviceToken(device.deviceToken))
-      throw Error('Gespeicherte Kopplung für den Autostart ist unvollständig');
-    assertStoredDeviceOrigin(config,target.endpoint);
-    await fs.writeFile(join(dirname(configFile()),'.startup-'+startupNonce),'ready\n',{flag:'wx',mode:0o600});
-  }
+  if(options.watch&&!options.dryRun)await confirmWatcherStartup(config,target.endpoint);
   const sourceOptions={
     characterName:config.deviceToken?config.characterName:null,
     includeRelay:!auth||auth!=='Device '+config.deviceToken||!TRUSTED_SLUGS.has(config.characterSlug)||config.characterSlug==='cole-dalton'

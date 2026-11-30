@@ -8,7 +8,7 @@
     "syncPayload": 1,
     "savedVariables": 1,
     "relay": 1,
-    "bridgeCore": "0.1.0-beta.3"
+    "bridgeCore": "0.1.0-beta.4"
   },
   "products": {
     "dashboard-frontend": {
@@ -24,7 +24,7 @@
       "deployment": "DaltonDashboard-Backend"
     },
     "bridge-windows": {
-      "version": "0.1.0-beta.3",
+      "version": "0.1.0-beta.4",
       "tagPrefix": "bridge-windows/v",
       "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
       "packages": {
@@ -33,7 +33,7 @@
       }
     },
     "bridge-macos": {
-      "version": "0.1.0-beta.3",
+      "version": "0.1.0-beta.4",
       "tagPrefix": "bridge-macos/v",
       "contracts": ["bridgeCore", "savedVariables", "syncPayload", "deviceApi", "deviceRecord"],
       "packages": {

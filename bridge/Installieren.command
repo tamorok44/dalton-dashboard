@@ -34,7 +34,8 @@ fi
 STAGED="$TARGET_DIR/.bridge-install"
 PREVIOUS="$TARGET_DIR/.bridge-previous-$$"
 PLIST_STAGE="$PLIST.install-$$"
-trap 'rm -f "$STAGED" "$PREVIOUS" "$PLIST_STAGE" "$LOCK/owner"; rmdir "$LOCK"' EXIT
+STARTUP_RECEIPT=""
+trap 'rm -f "$STAGED" "$PREVIOUS" "$PLIST_STAGE" "$LOCK/owner" "$LOCK/startup-request"; if [[ -n "$STARTUP_RECEIPT" ]]; then rm -f "$STARTUP_RECEIPT"; fi; rmdir "$LOCK"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
@@ -94,11 +95,26 @@ cat > "$PLIST_STAGE" <<EOF
 </plist>
 EOF
 plutil -lint "$PLIST_STAGE"
+DOMAIN="gui/$(id -u)"
+SERVICE="$DOMAIN/de.dalton.dashboard.bridge"
+if ! launchctl bootout "$SERVICE" >/dev/null 2>&1; then
+  if STATUS="$(LC_ALL=C launchctl print "$SERVICE" 2>&1)" || [[ "$STATUS" != *"Could not find service"* ]]; then
+    echo "Der bisherige Autostart konnte nicht sicher beendet werden."
+    exit 1
+  fi
+fi
 mv -f "$PLIST_STAGE" "$PLIST"
-
-launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
-launchctl kickstart -k "gui/$(id -u)/de.dalton.dashboard.bridge"
+STARTUP_RECEIPT="$TARGET_DIR/.startup-$OWNER"
+printf '%s\n' "$OWNER" > "$LOCK/startup-request"
+launchctl bootstrap "$DOMAIN" "$PLIST"
+for attempt in {1..100}; do
+  if [[ -f "$STARTUP_RECEIPT" && "$(cat "$STARTUP_RECEIPT")" == ready ]]; then break; fi
+  if [[ "$attempt" == 100 ]]; then
+    echo "Die Bridge hat ihren Start nicht bestätigt. Bitte die Einrichtung erneut ausführen."
+    exit 1
+  fi
+  sleep 0.1
+done
 DALTON_BRIDGE_INSTALL_LOCK="$OWNER" "$TARGET" --finish-install
 
 echo ""

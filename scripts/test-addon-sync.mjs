@@ -485,6 +485,10 @@ try{
     await watcherDone;
     delete env.DALTON_BRIDGE_STARTUP_NONCE;
     const installLock=dir+'.mutation.lock',owner='e'.repeat(32);
+    const interrupted=join(dir,'.config-12345678-1234-4321-8123-123456789abc.tmp');
+    const unknown=join(dir,'.config-unknown.tmp');
+    await writeFile(interrupted,'synthetic interrupted write');
+    await writeFile(unknown,'keep unknown file');
     await mkdir(installLock);
     await writeFile(join(installLock,'owner'),owner);
     await writeFile(file,originalConfig);
@@ -493,9 +497,12 @@ try{
     const wrongOwner=await run(['--revoke-device']);
     assert.equal(wrongOwner.code,1);
     assert.equal(await readFile(file,'utf8'),originalConfig);
+    assert.equal(await readFile(interrupted,'utf8'),'synthetic interrupted write');
     env.DALTON_BRIDGE_INSTALL_LOCK=owner;
     const owned=await run(['--revoke-device']);
     assert.equal(owned.code,0,owned.output);
+    await assert.rejects(readFile(interrupted),{code:'ENOENT'});
+    assert.equal(await readFile(unknown,'utf8'),'keep unknown file');
     assert.equal(await readFile(join(installLock,'owner'),'utf8'),owner,'Only the wrapper releases its encompassing lock');
   }finally{
     for(const child of children)if(child.exitCode===null)child.kill();

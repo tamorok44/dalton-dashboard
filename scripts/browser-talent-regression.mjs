@@ -58,9 +58,10 @@ const cspCandidate=vercelConfig.headers.flatMap(x=>x.headers).find(x=>x.key==='C
 assert.ok(cspCandidate,'CSP candidate must be exercised in browser fixture');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.webmanifest':'application/manifest+json'};
 let offlineFixture=false,refreshRequests=0;
+const offlineRequests=new Set();
 const syntheticRefreshCode='synthetic-browser-refresh-code-0123456789';
 const server=createServer(async(req,res)=>{
- if(offlineFixture){req.socket.destroy();return;}
+ if(offlineFixture){offlineRequests.add(req.method+' '+new URL(req.url,'http://127.0.0.1').pathname);req.socket.destroy();return;}
  try{
  const url=new URL(req.url,'http://127.0.0.1');
  const send=(status,body)=>{const json=JSON.stringify(body);res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(json);return Buffer.byteLength(json)};
@@ -493,7 +494,11 @@ try{
      if(!('serviceWorker' in navigator))throw Error('service worker unavailable');
      await navigator.serviceWorker.register('/sw.js');
    });
-   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:20000});
+   await page.waitForFunction(async()=>{
+     const active=(await navigator.serviceWorker.getRegistration())?.active;
+     const controller=navigator.serviceWorker.controller;
+     return active?.state==='activated'&&controller?.state==='activated'&&controller.scriptURL===active.scriptURL;
+   },{},{timeout:20000});
    const expectedCache=/^const CACHE="([^"]+)";/m.exec(shell)?.[1];
    assert.ok(expectedCache,'Service worker cache version must be declared');
    const installed=await page.evaluate(async(expected)=>{
@@ -512,7 +517,8 @@ try{
    offlineFixture=true;
    const staticResult=await page.evaluate(async()=>{
      const results=await Promise.all(['/','/talent-planner.js','/talent-personal-state.js','/talent-text-quality.js'].map(async path=>{
-       try{const r=await fetch(path);return r.ok&&(await r.text()).length>0}catch{return false}
+       try{const r=await fetch(path,{signal:AbortSignal.timeout(10000)});return {path,ok:r.ok&&(await r.text()).length>0,status:r.status}}
+       catch(error){return {path,ok:false,error:error.name}}
      }));
      let liveUnavailable=false;
      try{const r=await fetch('/api/characters?view=talent-planner&character=qa-class-8',{cache:'no-store'});liveUnavailable=!r.ok}catch{liveUnavailable=true}
@@ -522,13 +528,14 @@ try{
      try{const r=await fetch('/qa-foreign-only');foreignUnavailable=!r.ok}catch{foreignUnavailable=true}
      return {results,liveUnavailable,refreshUnavailable,foreignUnavailable};
    });
-   assert.deepEqual(staticResult.results,[true,true,true,true],'app shell must remain available offline');
+   report.pwa={status:'failed',shellRequests:staticResult.results,networkAttempts:[...offlineRequests].sort(),cachedStaticAssets:installed.paths.length};
+   assert.deepEqual(staticResult.results.map(result=>result.ok),[true,true,true,true],'app shell must remain available offline');
    assert.equal(staticResult.liveUnavailable,true,'live plans must not be served by service worker offline');
    assert.equal(staticResult.refreshUnavailable,true,'Authorized POST must never be answered by offline cache');
    assert.equal(staticResult.foreignUnavailable,true,'Worker must never serve assets from unrelated caches');
    assert.equal(providerReads,before,'PWA install/offline cache must not trigger provider observation');
    report.pwa={status:'passed',cachedStaticAssets:installed.paths.length,apiCached:false,offlineAssets:4,offlineLiveBlocked:true,networkFailure:'fixture_socket_abort'};
- }catch(error){report.pwa={status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
+ }catch(error){report.pwa={...report.pwa,status:'failed',error:String(error.stack||error)};console.error(report.pwa.error);throw error}
  finally{offlineFixture=false;await offline.close()}
  report.discoveryBytes=discoveryBytes;report.pathBytes=pathBytes;report.providerReads=providerReads;
  assert.ok(discoveryBytes>0&&discoveryBytes<20000,'discovery payload budget');

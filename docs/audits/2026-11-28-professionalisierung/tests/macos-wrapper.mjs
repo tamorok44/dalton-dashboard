@@ -46,7 +46,7 @@ function run(code, details = {}, command = join(packageDir, 'Installieren.comman
 }
 
 function report(id, assertions) {
-  console.log(JSON.stringify({ id, evidence: 'Linux Zsh, synthetic CLI and launchctl, Python plist parser', ...assertions }));
+  console.log(JSON.stringify({ id, evidence: `${process.platform} Zsh, synthetic CLI and launchctl, Python plist parser`, ...assertions }));
 }
 
 try {
@@ -58,6 +58,7 @@ try {
   shell(join(bin, 'uname'), "printf 'x86_64\\n'");
   shell(join(bin, 'uuidgen'), "printf 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\\n'");
   shell(join(bin, 'xattr'), 'exit 0');
+  shell(join(bin, 'sleep'), 'exit 0');
   executable(join(bin, 'inspect-plist'), `#!/usr/bin/env python3
 import os, pathlib, plistlib, sys
 with open(sys.argv[1], 'rb') as stream:
@@ -78,8 +79,9 @@ esac
 if [ "$1" = bootstrap ]; then
   inspect-plist "$3"
   if [ "$BREAK_AT" = bootstrap ]; then exit 3; fi
+  nonce=$(cat "$(dirname "$TARGET").mutation.lock/startup-request")
+  if [ "$BREAK_AT" != missing-startup ]; then printf 'ready\\n' > "$(dirname "$TARGET")/.startup-$nonce"; fi
 fi
-if [ "$1" = kickstart ] && [ "$BREAK_AT" = kickstart ]; then exit 4; fi
 `);
   const candidate = join(packageDir, 'DaltonDashboardBridge-macos-x64');
   shell(candidate, `
@@ -131,13 +133,21 @@ esac`);
   report('N4-N6-special-home-bootstrap-interruption', { journalSurvives: true, noSecondEnrollment: true, plistPathsRoundTrip: true });
 
   reset();
-  const failedKickstart = run(good, { BREAK_AT: 'kickstart' });
-  assert.notEqual(failedKickstart.status, 0, failedKickstart.stderr);
-  assert.doesNotMatch(failedKickstart.stdout, /ist eingerichtet/);
+  const unconfirmed = run(good, { BREAK_AT: 'missing-startup' });
+  assert.notEqual(unconfirmed.status, 0, unconfirmed.stderr);
+  assert.doesNotMatch(unconfirmed.stdout, /ist eingerichtet/);
   assert.ok(existsSync(journal));
-  assert.ok(currentEvents().includes('launchctl:kickstart'));
+  assert.ok(currentEvents().includes('launchctl:bootstrap'));
   assert.ok(currentEvents().every(event => !event.startsWith('--finish-install:')));
-  report('N4-N6-kickstart-interruption', { noCompletionReceipt: true, journalSurvives: true });
+  assert.equal(existsSync(lock), false);
+  report('N4-N6-bootstrap-without-confirmed-process', { noCompletionReceipt: true, journalSurvives: true });
+
+  reset();
+  const blockedBootstrap = run(good, { BREAK_AT: 'service-denied' });
+  assert.notEqual(blockedBootstrap.status, 0);
+  assert.ok(!currentEvents().includes('launchctl:bootstrap'));
+  assert.ok(existsSync(journal));
+  report('N4-replacement-needs-confirmed-bootout', { noSecondServiceStarted: true, journalSurvives: true });
 
   reset();
   const afterClaim = run(good, { BREAK_AT: 'after-claim' });

@@ -222,6 +222,8 @@ jobs:
           $compiled = (Resolve-Path dist/bridge-windows/DaltonDashboardBridge.exe).Path
           $help = Start-Process -FilePath $compiled -ArgumentList '--help' -Wait -PassThru
           if ($help.ExitCode -ne 0) { throw "Bridge --help fehlgeschlagen" }
+          node scripts/test-bridge-watch.mjs --crash-only
+          if ($LASTEXITCODE -ne 0) { throw 'Windows-Bridge-Wiederanlaufprüfung fehlgeschlagen' }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--revoke-device" -Quiet)) { throw "Bridge-Quellcode enthält Geräte-Widerruf nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--create-enroll" -Quiet)) { throw "Bridge-Quellcode enthält Hub-Einrichtung nicht" }
           if (-not (Select-String -Path scripts/dalton-sync-client.mjs -Pattern "--promote-production" -Quiet)) { throw "Bridge-Quellcode enthält Produktionsübernahme nicht" }
@@ -302,7 +304,7 @@ jobs:
           compression-level: 0
 
   bridge-macos:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - name: Repository auschecken
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -345,7 +347,18 @@ jobs:
           cp bridge/Einrichtungscode-erstellen.command dist/bridge-macos/
           cp bridge/Testen.command dist/bridge-macos/
           chmod +x dist/bridge-macos/*
-          for wrapper in dist/bridge-macos/*.command; do bash -n "$wrapper"; done
+          for wrapper in dist/bridge-macos/*.command; do zsh -n "$wrapper"; done
+          node docs/audits/2026-11-28-professionalisierung/tests/macos-wrapper.mjs bridge
+          node scripts/test-bridge-watch.mjs --crash-only
+          case "$(uname -m)" in
+            arm64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-arm64 ;;
+            x86_64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-x64 ;;
+            *) exit 1 ;;
+          esac
+          fixture_home=$(mktemp -d)
+          trap 'rm -rf "$fixture_home"' EXIT
+          env -i HOME="$fixture_home" PATH="$PATH" DALTON_WOW_ROOT="$fixture_home" "$runnable" --dry-run --file scripts/fixtures/bridge-savedvariables.lua
+          node scripts/fixtures/macos-bridge-startup.mjs "$runnable"
           grep -q -- "--revoke-device" scripts/dalton-sync-client.mjs
           grep -q "Gerätezugang" bridge/Deinstallieren.command
           grep -q "Gerätezugang" bridge/uninstall-windows.ps1

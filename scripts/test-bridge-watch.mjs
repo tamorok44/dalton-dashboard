@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {mkdir,mkdtemp,readFile,rename,rm,truncate,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
@@ -13,6 +15,7 @@ const original=await readFile(new URL('./fixtures/bridge-savedvariables.lua',imp
 const watchTiming={debounceMs:35,retryMs:75,maxRetryMs:150,discoveryMs:10000};
 const token='ddv1_'+'A'.repeat(43);
 const config={endpoint,deviceToken:token,characterSlug:'cole-dalton',characterName:'Cole Dalton'};
+const crashOnly=process.argv.includes('--crash-only');
 const oldFetch=globalThis.fetch;
 const envKeys=['DALTON_SYNC_ENDPOINT','DALTON_SYNC_TOKEN','DALTON_DEVICE_TOKEN','DALTON_SYNC_PREVIEW_SHARE_URL','DALTON_WOW_ROOT','DALTON_BRIDGE_STARTUP_NONCE','PROGRAMFILES(X86)','PROGRAMFILES'];
 const oldEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
@@ -77,6 +80,59 @@ function launch(file,fetch,{configOverride=config,discover=false}={}){
 }
 
 try{
+  // Force-terminate a real Watch process after the receiver commits and
+  // before its acknowledgement. The restarted process has no in-memory state.
+  {
+    const {file}=await makeFile();
+    const server=receiver();
+    const worker=String.raw`
+      const [module,config,file]=process.argv.slice(1);
+      const {main}=await import(module);
+      globalThis.fetch=async(url,options)=>{
+        const reply=new Promise(resolve=>process.once('message',resolve));
+        process.send({url:String(url),auth:options.headers.Authorization,payload:JSON.parse(options.body)});
+        return Response.json(await reply);
+      };
+      const controller=new AbortController();
+      process.on('disconnect',()=>controller.abort());
+      await main(['--watch','--file',file],{readConfig:async()=>JSON.parse(config),signal:controller.signal});`;
+    const attempt=async(acknowledge)=>{
+      const child=spawn(process.execPath,['--input-type=module','--eval',worker,new URL('./dalton-sync-client.mjs',import.meta.url).href,JSON.stringify(config),file],{
+        env:{...process.env,DALTON_WOW_ROOT:join(root,'empty-root')},stdio:['ignore','ignore','inherit','ipc']
+      });
+      const exited=once(child,'exit');
+      try{
+        const [message]=await once(child,'message',{signal:AbortSignal.timeout(5000)});
+        assert.equal(message.url,endpoint);
+        assert.equal(message.auth,'Device '+token);
+        const reply=await server.accept(message.payload).json();
+        if(acknowledge){child.send(reply);child.disconnect();}
+        else child.kill('SIGKILL');
+        const [code,signal]=await exited;
+        if(acknowledge)assert.equal(code,0);
+        else assert.equal(signal,'SIGKILL');
+        return reply;
+      }finally{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await exited;}
+    };
+    const first=await attempt(false),second=await attempt(true);
+    assert.equal(first.duplicate,false);
+    assert.equal(second.duplicate,true);
+    assert.equal(first.acceptedSyncId,second.acceptedSyncId);
+    console.log('Bridge crash: hard process exit after commit and idempotent restart: OK');
+  }
+
+  if(!crashOnly)await runWatchScenarios();
+}finally{
+  for(const controller of controllers)controller.abort();
+  globalThis.fetch=oldFetch;
+  for(const [key,value] of Object.entries(oldEnv)){
+    if(value===undefined)delete process.env[key];
+    else process.env[key]=value;
+  }
+  await rm(root,{recursive:true,force:true});
+}
+
+async function runWatchScenarios(){
   // Capture ordering and receipt deduplication use the backend state machine,
   // while the disk writes and watcher here are actual platform operations.
   {
@@ -312,12 +368,4 @@ try{
     await assert.rejects(main(['--dry-run','--file',file],{readConfig:async()=>({})}),/höchstens 16 MiB/);
   }
   console.log('Bridge watch: receipt ordering and retry, offline recovery, throttling, credential scope, filesystem replacements, late Relay discovery, shutdown and size limits: OK');
-}finally{
-  for(const controller of controllers)controller.abort();
-  globalThis.fetch=oldFetch;
-  for(const [key,value] of Object.entries(oldEnv)){
-    if(value===undefined)delete process.env[key];
-    else process.env[key]=value;
-  }
-  await rm(root,{recursive:true,force:true});
 }
