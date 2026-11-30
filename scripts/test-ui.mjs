@@ -954,7 +954,7 @@ assert.ok(!/^\s*schedule:/m.test(updateWorkflow));
 
 
 const levelSvg=read('level-sheriff.svg');
-assert.equal((cards.match(/class="level" aria-label="Stufe /g)||[]).length,data.characters.length,'Each character receives a labeled sheriff-star level badge');
+assert.equal((cards.match(/class="level"><div class="level-inner"><span>Stufe<\/span><strong>\d+<\/strong>/g)||[]).length,data.characters.length,'Each character receives a labeled sheriff-star level badge');
 assert.equal((cards.match(/class="level-inner"/g)||[]).length,data.characters.length,'Every level badge contains its level number');
 assert.ok(levelSvg.includes('Sechszackiger Sheriffstern'),'Level art is a sheriff star');
 assert.ok(levelSvg.includes('<polygon') && levelSvg.includes('url(#goldMetal)'),'Six-point star has golden arms');
@@ -985,7 +985,7 @@ ui.render(changed,{live:true,success:4});
 const changedCards=nodes.get('#cards').innerHTML+['equipment','talents','professions'].map(id=>panelSet(changed.characters,id)).join('');
 const changedSummary=nodes.get('#summary').innerHTML;
 const changedLevels=changed.characters.map(c=>c.level);
-assert.ok(changedCards.includes('class="level" aria-label="Stufe '+cole.level+'"'),'Live level updates sheriff badge');
+assert.ok(changedCards.includes('class="level"><div class="level-inner"><span>Stufe</span><strong>'+cole.level+'</strong>'),'Live level updates sheriff badge');
 assert.ok(changedCards.includes('QA neuer Stab aus der Armory'),'Live equipment changes');
 assert.ok(changedCards.includes('Arkan: 7'),'Live talent distribution changes');
 assert.ok(changedCards.includes('987'),'Live health changes');

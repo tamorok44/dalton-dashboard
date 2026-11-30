@@ -351,7 +351,7 @@
     },
     {
       "owner": "renderComparison",
-      "line": "'<div class=\"compare-scroll\" tabindex=\"0\" aria-label=\"Vergleichstabelle horizontal scrollen\"><table class=\"compare-table\"><thead><tr><th scope=\"col\">Merkmal</th>'+selected.map(c=>'<th scope=\"col\"><span class=\"compare-character-name\">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+"
+      "line": "'<div class=\"compare-scroll\" role=\"region\" tabindex=\"0\" aria-label=\"Vergleichstabelle horizontal scrollen\"><table class=\"compare-table\"><thead><tr><th scope=\"col\">Merkmal</th>'+selected.map(c=>'<th scope=\"col\"><span class=\"compare-character-name\">'+esc(c.name)+'</span><small>'+esc(c.class||'')+' · Level '+esc(c.level??'–')+'</small></th>').join('')+'</tr></thead><tbody>'+"
     },
     {
       "owner": "renderComparison",
