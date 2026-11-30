@@ -2,7 +2,7 @@ name: Dalton Bridge API Providerprobe
 on:
   push:
     branches: ['audit-lab/upstash-scratch-20261130']
-    paths: ['scripts/test-real-bridge-api.mjs']
+    paths: ['scripts/test-real-bridge-api.mjs','scripts/sync-deadline.mjs']
 permissions:
   contents: read
 jobs:
@@ -24,4 +24,5 @@ jobs:
       - run: |
           npm --prefix candidate ci --ignore-scripts --no-audit --no-fund
           cp scripts/qa-archive-relocation.mjs scripts/isolated-backup-engine.mjs scripts/test-real-bridge-api.mjs candidate/scripts/
+          cp scripts/sync-deadline.mjs candidate/scripts/sync-deadline.mjs
           node candidate/scripts/test-real-bridge-api.mjs
