@@ -1,0 +1,27 @@
+name: Dalton statisches Redis-Schlüsselinventar
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/qa-key-family-inventory.mjs']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+          path: candidate
+          persist-credentials: false
+      - run: node scripts/qa-key-family-inventory.mjs candidate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dalton-static-key-inventory
+          path: key-family-inventory.json
+          if-no-files-found: error
+          retention-days: 7
