@@ -25,3 +25,8 @@ Für einen Modellwechsel oder eine neue Sitzung zuerst `git status --short --bra
 ## Technischer Kandidat nach 1aab63dd
 
 Der [Abschlusskandidat vom 30. November](Abschlusskandidat-2026-11-30.md) verweist auf Quellcommit, lokale Belege, CI-Artefakte und die aktualisierte 55-Kriterien-Matrix. Bei unverändertem Code diese Tests nicht wiederholen. Für die nächste Abnahme die vorbereitete Akte und die sieben Gruppentermine aus [Abnahmepaket.md](Abnahmepaket.md) verwenden. Zuerst die isolierte kostenfreie Betriebsumgebung und die Rollen attestieren. Fehlende Geräte, Anbieter- und WoW-Nachweise bleiben offen. Keine Produktionsfreigabe.
+
+
+## Technische Gegenprüfung
+
+Die [Gegenprüfung von 1ddebcc](Gegenpruefung-1ddebcc.md) führt die korrigierten Bridge-Pakete, die Bindung der externen Prüfbelege und die Browser-Gegenprobe zusammen. Der [Abnahmebogen für b333486](Abnahmevorlage-b333486.json) ist die aktuelle Vorlage. Die 55 Bewertungskriterien bleiben unverändert. Externe Abnahmen beginnen nach bestätigter kostenfreier Testumgebung.
