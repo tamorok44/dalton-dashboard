@@ -37,7 +37,9 @@ function guard(args){
 }
 async function request(db,args,encoding){
  assert.ok(owned.includes(db)&&++requests<=600);guard(args);
- return originalFetch(db.endpoint,{method:'POST',headers:{Authorization:'Bearer '+db.token,'Content-Type':'application/json',...(encoding?{'Upstash-Encoding':encoding}:{})},body:JSON.stringify(args),redirect:'error',signal:AbortSignal.timeout(7000)});
+ const r=await originalFetch(db.endpoint,{method:'POST',headers:{Authorization:'Bearer '+db.token,'Content-Type':'application/json',...(encoding?{'Upstash-Encoding':encoding}:{})},body:JSON.stringify(args),redirect:'error',signal:AbortSignal.timeout(7000)});
+ if(!r.ok){const j=await r.clone().json().catch(()=>({}));const raw=String(j.error??'').replaceAll(db.token,'[redacted]').replace(/ddv1_[A-Za-z0-9_-]+|dalton-[A-Za-z0-9_-]{32}|https?:\/\/[^\s]+|[a-f0-9]{32,}/gi,'[redacted]');console.log(JSON.stringify({diagnostic:'provider-http-error',op:args[0],luaLabel:args[0]==='EVAL'?String(args[1]).split('\n')[0].match(/^-- [a-z0-9:-]+$/)?.[0]??'unlabeled':null,status:r.status,error:raw.slice(0,200)}))}
+ return r;
 }
 async function cmd(db,args,encoding){const r=await request(db,args,encoding);assert.equal(r.status,200);const j=await r.json();assert.ok(Object.hasOwn(j,'result')&&!j.error);return j.result;}
 globalThis.fetch=async(url,options)=>{
