@@ -1,0 +1,32 @@
+name: Dalton korrigierte Recovery-Gesamtkette lokal
+on:
+  push:
+    branches: ['audit-lab/betriebsabnahme-819dc2f']
+    paths: ['scripts/test-corrected-local-product-recovery.mjs']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y redis-server
+          redis-server --version
+          npm --prefix candidate ci --ignore-scripts --no-audit --no-fund
+          cp scripts/{local-dump-verifier,qa-archive-relocation,isolated-backup-engine,product-recovery-policy,test-corrected-local-product-recovery}.mjs candidate/scripts/
+          mkdir -p candidate/evidence
+          cp evidence/Redis-Schluessel-Inventar-819dc2f.json candidate/evidence/
+          node candidate/scripts/test-corrected-local-product-recovery.mjs
