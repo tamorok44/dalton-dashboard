@@ -1,0 +1,172 @@
+{
+  "candidate": "819dc2fa103f7cae12983f80ee4df5e3d16856f5",
+  "runId": 46489193006,
+  "jobId": 142096846031,
+  "scope": "Independent exact-candidate Linux cross-build versus native Windows CI originals",
+  "reports": [
+    {
+      "variant": "operator",
+      "artifactId": 15405261897,
+      "originalSha256": "2d183c331c02651c9f36eb384c83834cfc65d4659f485d6a25a737564705364a",
+      "independentLinuxRebuildSha256": "4c4637acd8a8e39736804921c0bc6025a19b426b42c0f7312db03e601ea91f46",
+      "previousReportedLocalSha256": "4c4637acd8a8e39736804921c0bc6025a19b426b42c0f7312db03e601ea91f46",
+      "previousLocalHashReproduced": true,
+      "exactOriginalReproduced": false,
+      "afterTextEolAlignmentSha256": "2d183c331c02651c9f36eb384c83834cfc65d4659f485d6a25a737564705364a",
+      "afterTextEolAlignmentExactOriginal": true,
+      "memberDifferences": [
+        {
+          "file": "Deinstallieren.cmd",
+          "nativeSha256": "1afab5dcc591648e91b5ecde88546d38f13a71ffe07efac98aae4183786317ce",
+          "rebuildSha256": "b6622116026a9d4685a509b1066476b2d8567a8c38229960559a73867c29b5e1",
+          "nativeBytes": 200,
+          "rebuildBytes": 191,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Einrichtungscode-erstellen.cmd",
+          "nativeSha256": "52275958121b674cc6f030de72b1efe0dcb6adbae83dcdbb35f6c43a3d98e34d",
+          "rebuildSha256": "ac4ffd3c62809262ffeb44e4a6a06313960a8405048327e2b131b79925a9e313",
+          "nativeBytes": 196,
+          "rebuildBytes": 189,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Installieren.cmd",
+          "nativeSha256": "2c7f22a43a43dccfdc2469e96d2a023bc99724c24b6917ee6c67a50616418504",
+          "rebuildSha256": "82f483e27adaf88eb910d1f585289b404c6cb76184b09b54f925042a7784c763",
+          "nativeBytes": 196,
+          "rebuildBytes": 187,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "create-enroll-windows.ps1",
+          "nativeSha256": "f2ab9231d3a719e203af96530d737b6c3555ecefb17bc2afbd0524d144b27a24",
+          "rebuildSha256": "92ee4242226c91fe168b0102b91a222f14c52ff8d92c119d67babe0c076cee4d",
+          "nativeBytes": 2608,
+          "rebuildBytes": 2533,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "install-windows.ps1",
+          "nativeSha256": "b5e657166b6b5caab2804f9d9be56af5e5f720a99381874083a6dc69d2e8ca80",
+          "rebuildSha256": "5a85046d6b24df2ed12dc957794f678bf83407c609c9c79ccfb4ace095931b2c",
+          "nativeBytes": 8262,
+          "rebuildBytes": 8101,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "protect-windows-state.ps1",
+          "nativeSha256": "556688964857a6e49de6a6cd036ca5d16b7d9d65a9a738499d416a7853e75f64",
+          "rebuildSha256": "4b4a3560bee4ea94524e9979d290e0712ea00cfc2afafce0a8a35f1ee3b36308",
+          "nativeBytes": 1444,
+          "rebuildBytes": 1414,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "uninstall-windows.ps1",
+          "nativeSha256": "201ea05b8b1c1d48dc9d254bbdd9c11931c0b9fb0aa220d22b50522bacd9e087",
+          "rebuildSha256": "bbdcd2cfdc8ebf105fdc9e394f381db442dc839aa336cb15810999ea6a9d5c1c",
+          "nativeBytes": 3219,
+          "rebuildBytes": 3153,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "watch-windows.ps1",
+          "nativeSha256": "1e685a268e518ff829c1a22c15f858e55d151c1bfd1ad03b98e3e7c86eb34c35",
+          "rebuildSha256": "ae9eaef0cf34a15bd82de14a16a58a58772bf09e12b5c8fb84abb4dbbc75ac37",
+          "nativeBytes": 3741,
+          "rebuildBytes": 3673,
+          "lineEndingsOnly": true
+        }
+      ]
+    },
+    {
+      "variant": "player",
+      "artifactId": 15406350399,
+      "originalSha256": "ff1fac065848afa06c2b7a287940fae2b87aee7dcf2eb8fcf8a3f26705cc1b68",
+      "independentLinuxRebuildSha256": "acace14f45416f6bc44147171831014d88afcfd933c81e943473938a8889924a",
+      "previousReportedLocalSha256": "acace14f45416f6bc44147171831014d88afcfd933c81e943473938a8889924a",
+      "previousLocalHashReproduced": true,
+      "exactOriginalReproduced": false,
+      "afterTextEolAlignmentSha256": "ff1fac065848afa06c2b7a287940fae2b87aee7dcf2eb8fcf8a3f26705cc1b68",
+      "afterTextEolAlignmentExactOriginal": true,
+      "memberDifferences": [
+        {
+          "file": "Dalton Dashboard Bridge/Dalton Dashboard Bridge.svg",
+          "nativeSha256": "9ce0cacbb702c4dc955ceea07178a712d2d61353820897ec6ddea2074b301df8",
+          "rebuildSha256": "a8a963f44fe265f56f93f9a0da8ff51b30df00f66942add27e2771410990a08d",
+          "nativeBytes": 2124,
+          "rebuildBytes": 2111,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/Dalton Dashboard Kompakt.svg",
+          "nativeSha256": "23fff5dd42b9ff6d965423131a3edd0445802323629afdf74487b64195e7cb6f",
+          "rebuildSha256": "f1c09cfbc357910a6d85d9126b8247cb3ca5398fb5402ce62ec868b8e9667def",
+          "nativeBytes": 1806,
+          "rebuildBytes": 1793,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/Deinstallieren.cmd",
+          "nativeSha256": "1afab5dcc591648e91b5ecde88546d38f13a71ffe07efac98aae4183786317ce",
+          "rebuildSha256": "b6622116026a9d4685a509b1066476b2d8567a8c38229960559a73867c29b5e1",
+          "nativeBytes": 200,
+          "rebuildBytes": 191,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/Installieren.cmd",
+          "nativeSha256": "2c7f22a43a43dccfdc2469e96d2a023bc99724c24b6917ee6c67a50616418504",
+          "rebuildSha256": "82f483e27adaf88eb910d1f585289b404c6cb76184b09b54f925042a7784c763",
+          "nativeBytes": 196,
+          "rebuildBytes": 187,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/README - ZUERST LESEN.txt",
+          "nativeSha256": "0594e50ea19891b2fb6f9d15f2a23daec1d1b5025bee5cec27c6d0ecd88c22ef",
+          "rebuildSha256": "6f172ea5e69f1996d560afb17002cb16996dc51054ab03b7307bacc943d46dcf",
+          "nativeBytes": 2176,
+          "rebuildBytes": 2135,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/install-windows.ps1",
+          "nativeSha256": "b5e657166b6b5caab2804f9d9be56af5e5f720a99381874083a6dc69d2e8ca80",
+          "rebuildSha256": "5a85046d6b24df2ed12dc957794f678bf83407c609c9c79ccfb4ace095931b2c",
+          "nativeBytes": 8262,
+          "rebuildBytes": 8101,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/protect-windows-state.ps1",
+          "nativeSha256": "556688964857a6e49de6a6cd036ca5d16b7d9d65a9a738499d416a7853e75f64",
+          "rebuildSha256": "4b4a3560bee4ea94524e9979d290e0712ea00cfc2afafce0a8a35f1ee3b36308",
+          "nativeBytes": 1444,
+          "rebuildBytes": 1414,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/uninstall-windows.ps1",
+          "nativeSha256": "201ea05b8b1c1d48dc9d254bbdd9c11931c0b9fb0aa220d22b50522bacd9e087",
+          "rebuildSha256": "bbdcd2cfdc8ebf105fdc9e394f381db442dc839aa336cb15810999ea6a9d5c1c",
+          "nativeBytes": 3219,
+          "rebuildBytes": 3153,
+          "lineEndingsOnly": true
+        },
+        {
+          "file": "Dalton Dashboard Bridge/watch-windows.ps1",
+          "nativeSha256": "1e685a268e518ff829c1a22c15f858e55d151c1bfd1ad03b98e3e7c86eb34c35",
+          "rebuildSha256": "ae9eaef0cf34a15bd82de14a16a58a58772bf09e12b5c8fb84abb4dbbc75ac37",
+          "nativeBytes": 3741,
+          "rebuildBytes": 3673,
+          "lineEndingsOnly": true
+        }
+      ]
+    }
+  ],
+  "releaseAuthorized": false,
+  "externalCasesClosed": 0
+}
