@@ -23,6 +23,7 @@ const server=createServer(async(req,res)=>{
    const reply={code:200,setHeader:(k,v)=>res.setHeader(k,v),status(code){this.code=code;return this},json(body){res.writeHead(this.code,{'Content-Type':'application/json'});res.end(JSON.stringify(body))}};
    return handler({method:req.method,query:Object.fromEntries(u.searchParams)},reply);
   }
+  if(path==='/qa-sw-shell'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end('<!doctype html><title>Isolated PWA control</title>');return}
   const name=path==='/'?'index.html':path.slice(1);
   if(!Object.hasOwn(active.hashes,name)){res.writeHead(404);res.end();return}
   const bytes=await readFile(join(dir,name));assert.equal(sha(bytes),active.hashes[name]);
@@ -38,25 +39,32 @@ try{
  const ctx=await browser.newContext({...pw.devices['Pixel 7'],serviceWorkers:'allow'});
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():(outside++,r.abort()));
  const page=await ctx.newPage();
- const waitCache=async current=>page.waitForFunction(async ({cache,assets})=>{
-   const registration=await navigator.serviceWorker.getRegistration();
-   const controller=navigator.serviceWorker.controller;
-   const keys=await caches.keys();
-   if(!controller||controller.state!=='activated'||!registration?.active||registration.installing||!keys.includes(cache))return false;
-   const paths=(await (await caches.open(cache)).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search).sort();
-   return JSON.stringify(paths)===JSON.stringify([...assets].sort())&&keys.filter(x=>x.startsWith('daltons-audit-')).join(',')===cache;
+ const waitCache=async current=>page.evaluate(async ({cache,assets})=>{
+   const deadline=performance.now()+15000;
+   let last=null;
+   while(performance.now()<deadline){
+     const registration=await navigator.serviceWorker.getRegistration();
+     const controller=navigator.serviceWorker.controller;
+     const keys=await caches.keys();
+     const paths=keys.includes(cache)?(await (await caches.open(cache)).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search).sort():[];
+     last={controller:controller?.state,active:registration?.active?.state,installing:registration?.installing?.state,keys,paths};
+     if(controller?.state==='activated'&&registration?.active?.state==='activated'&&!registration.installing&&
+       JSON.stringify(paths)===JSON.stringify([...assets].sort())&&keys.filter(x=>x.startsWith('daltons-audit-')).join(',')===cache)return paths;
+     await new Promise(r=>setTimeout(r,100));
+   }
+   throw Error('Cache activation incomplete: '+JSON.stringify(last));
  },{cache:current.cache,assets:current.assets});
- await page.goto(origin);await waitCache(active);
+ await page.goto(origin+'/qa-sw-shell');
+ await page.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');});
+ await waitCache(active);
  const initial=await page.evaluate(()=>fetch('/api/characters').then(r=>r.json()));
  assert.equal(initial.data.characters.length,9);assert.ok(initial.data.characters.every(c=>c.slug.startsWith('qa-class-')));
  const denied=await page.evaluate(()=>fetch('/api/refresh',{method:'POST'}).then(r=>r.status));assert.equal(denied,404);
  const workshop=await page.evaluate(()=>fetch('/api/workshop').then(r=>r.json()));assert.equal(workshop.synthetic,true);
  const catalog=await page.evaluate(()=>fetch('/api/characters?view=talents').then(r=>r.json()));assert.ok(Object.keys(catalog.classes).length);
  active=meta[1];await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
- await waitCache(active);
- await page.waitForFunction(async name=>(await caches.keys()).filter(x=>x.startsWith('daltons-audit-')).join(',')===name,active.cache);
+ const cachePaths=await waitCache(active);
  const version=await page.evaluate(()=>fetch('/api/data-version').then(r=>r.json()));assert.equal(version.version,'synthetic-'+active.commit.slice(0,12));
- const cachePaths=await page.evaluate(async name=>(await (await caches.open(name)).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search),active.cache);
  assert.deepEqual(cachePaths.sort(),[...active.assets].sort());
  assert.ok(cachePaths.every(x=>!x.startsWith('/api/')));
  const css=active.assets.find(x=>x.startsWith('/styles.css?'));
