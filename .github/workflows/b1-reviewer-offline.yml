@@ -1,0 +1,16 @@
+name: Dalton B1 unabhängige Leserprobe – Offline-Gates
+on:
+  push:
+    branches: ['audit-lab/betriebsabnahme-819dc2f']
+    paths: ['scripts/b1-independent-review.mjs','scripts/test-b1-independent-review.mjs']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/test-b1-independent-review.mjs
