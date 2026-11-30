@@ -1,0 +1,16 @@
+name: Dalton verschlüsselter Sicherungsprototyp
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/isolated-backup-engine.mjs','scripts/test-isolated-backup-engine.mjs']
+permissions:
+  contents: read
+jobs:
+  isolated-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/test-isolated-backup-engine.mjs
