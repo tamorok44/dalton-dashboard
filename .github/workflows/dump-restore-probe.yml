@@ -1,0 +1,16 @@
+name: Dalton binärer Redis-Export
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['scripts/dump-restore-probe.mjs']
+permissions:
+  contents: read
+jobs:
+  dump-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/dump-restore-probe.mjs
