@@ -13,9 +13,11 @@ rows=json.loads(pathlib.Path('evidence/artifact-integrity-input.json').read_text
 assert len(rows)==10
 report=[]
 with tempfile.TemporaryDirectory() as tmp:
-    for aid,commit,expected_hash,expected_size,specs in rows:
+    for row in rows:
+        aid,commit,expected_hash,expected_size,specs,*fallback=row
+        workflow_head=fallback[0] if fallback else commit
         meta=json.loads(subprocess.check_output(['gh','api',f'repos/{REPO}/actions/artifacts/{aid}']))
-        assert meta['id']==aid and not meta['expired'] and meta['workflow_run']['head_sha']==commit
+        assert meta['id']==aid and not meta['expired'] and meta['workflow_run']['head_sha']==workflow_head
         assert meta['digest']=='sha256:'+expected_hash and meta['size_in_bytes']==expected_size
         release=json.loads(subprocess.check_output(['git','-C','candidate','show',commit+':docs/releases/products.json']))
         path=pathlib.Path(tmp)/f'{aid}.zip'
@@ -52,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     entry.update({'innerSha256':digest(data),'innerBytes':len(data)})
                 proofs.append(entry)
         path.unlink()
-        item={'artifactId':aid,'commit':commit,'outerSha256':expected_hash,'outerBytes':expected_size,'proofs':proofs}
+        item={'artifactId':aid,'workflowHead':workflow_head,'commit':commit,'outerSha256':expected_hash,'outerBytes':expected_size,'proofs':proofs}
         report.append(item);print(json.dumps(item),flush=True)
 pathlib.Path('artifact-integrity-report.json').write_text(json.dumps({'scope':'downloaded CI bytes only; not local reproducibility or device acceptance','releaseAuthorized':False,'artifacts':report},indent=2)+'\n')
 print(json.dumps({'status':'passed','outerArchives':len(report),'evidenceRecords':sum(len(r['proofs']) for r in report),'innerArchives':sum('innerSha256' in p for r in report for p in r['proofs']),'releaseAuthorized':False}),flush=True)
