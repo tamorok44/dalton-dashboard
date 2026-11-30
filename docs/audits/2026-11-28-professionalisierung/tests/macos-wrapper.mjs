@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, basename } from 'node:path';
 
@@ -59,6 +59,11 @@ try {
   shell(join(bin, 'uuidgen'), "printf 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\\n'");
   shell(join(bin, 'xattr'), 'exit 0');
   shell(join(bin, 'sleep'), 'exit 0');
+  shell(join(bin, 'mv'), `
+if [ "$BREAK_AT" = restore-denied ]; then
+  case "$2" in */.bridge-previous-*) exit 9 ;; esac
+fi
+exec /bin/mv "$@"`);
   executable(join(bin, 'inspect-plist'), `#!/usr/bin/env python3
 import os, pathlib, plistlib, sys
 with open(sys.argv[1], 'rb') as stream:
@@ -116,6 +121,17 @@ esac`);
   assert.equal(currentEvents().filter(event => event.startsWith('--enroll:')).length, 1);
   assert.ok(currentEvents().every(event => !event.startsWith('launchctl:')));
   report('N6-invalid-code-before-remote-commit', { previousBinaryKept: true, priorConfigurationKept: true });
+
+  reset();
+  const deniedRollback=run('bad\n',{ BREAK_AT: 'restore-denied' });
+  assert.notEqual(deniedRollback.status,0);
+  assert.doesNotMatch(deniedRollback.stdout,/ist eingerichtet/);
+  assert.equal(readFileSync(config,'utf8'),state);
+  const backup=readdirSync(targetDir).filter(file=>file.startsWith('.bridge-previous-'));
+  assert.equal(backup.length,1);
+  assert.equal(readFileSync(join(targetDir,backup[0]),'utf8'),old);
+  assert.equal(existsSync(lock),false);
+  report('N6-failed-binary-restore-retains-backup', { previousBinaryKept: true, priorConfigurationKept: true });
 
   reset();
   const failedBootstrap = run(good, { BREAK_AT: 'bootstrap' });

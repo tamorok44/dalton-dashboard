@@ -32,13 +32,15 @@ if ! (umask 077; mkdir "$LOCK"); then
   exit 1
 fi
 STAGED="$TARGET_DIR/.bridge-install"
-PREVIOUS="$TARGET_DIR/.bridge-previous-$$"
+PREVIOUS=""
 PLIST_STAGE="$PLIST.install-$$"
 STARTUP_RECEIPT=""
-trap 'rm -f "$STAGED" "$PREVIOUS" "$PLIST_STAGE" "$LOCK/owner" "$LOCK/startup-request"; if [[ -n "$STARTUP_RECEIPT" ]]; then rm -f "$STARTUP_RECEIPT"; fi; rmdir "$LOCK"' EXIT
+KEEP_PREVIOUS=0
+trap 'rm -f "$STAGED" "$PLIST_STAGE" "$LOCK/owner" "$LOCK/startup-request"; if [[ "$KEEP_PREVIOUS" == 0 && -n "$PREVIOUS" ]]; then rm -f "$PREVIOUS"; fi; if [[ -n "$STARTUP_RECEIPT" ]]; then rm -f "$STARTUP_RECEIPT"; fi; rmdir "$LOCK"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 OWNER="$(uuidgen | tr -d '-')"
+PREVIOUS="$TARGET_DIR/.bridge-previous-$OWNER"
 printf '%s\n' "$OWNER" > "$LOCK/owner"
 mkdir -p "$TARGET_DIR"
 chmod 700 "$TARGET_DIR"
@@ -59,7 +61,12 @@ xattr -d com.apple.quarantine "$UNINSTALL_TARGET" >/dev/null 2>&1 || true
 if [[ -n "$CODE" ]]; then SETUP=(--enroll "$CODE"); else SETUP=(--resume-enrollment); fi
 if ! DALTON_BRIDGE_INSTALL_LOCK="$OWNER" DALTON_BRIDGE_KEEP_ENROLLMENT=1 "$TARGET" "${SETUP[@]}"; then
   if [[ -f "$PREVIOUS" && ! -e "$JOURNAL" && "$(state_digest)" == "$UNCHANGED_CONFIG" ]]; then
-    mv -f "$PREVIOUS" "$TARGET"
+    KEEP_PREVIOUS=1
+    if mv -f "$PREVIOUS" "$TARGET"; then
+      KEEP_PREVIOUS=0
+    else
+      echo "Die bisherige Bridge konnte nicht wiederhergestellt werden. Ihre Sicherung bleibt im Bridge-Ordner erhalten."
+    fi
   fi
   exit 1
 fi
