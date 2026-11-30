@@ -1,0 +1,154 @@
+name: Dalton exakter macOS-Kandidatenfallback
+on:
+  push:
+    branches: ['audit-lab/upstash-scratch-20261130']
+    paths: ['.github/workflows/macos-exact-candidate.yml']
+permissions:
+  contents: read
+env:
+  DALTON_RELEASE_EXPECTED_COMMIT: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+jobs:
+  bridge-macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.DALTON_RELEASE_EXPECTED_COMMIT }}
+          persist-credentials: false
+
+      - name: Node für Paketnachweise einrichten
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Paketbezeichnungen ermitteln
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          operator=$(node scripts/product-release.mjs name bridge-macos operator)
+          player=$(node scripts/product-release.mjs name bridge-macos player)
+          printf 'operator=%s\nplayer=%s\n' "$operator" "$player" >> "$GITHUB_OUTPUT"
+
+      - name: Bun einrichten
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: macOS-Bridge für Intel und Apple Silicon bauen
+        shell: bash
+        env:
+          OPERATOR_PACKAGE: ${{ steps.release.outputs.operator }}
+          PLAYER_PACKAGE: ${{ steps.release.outputs.player }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bridge-macos
+          compile_flags=(--compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig)
+          bun build scripts/dalton-sync-client.mjs "${compile_flags[@]}" --target=bun-darwin-arm64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-arm64
+          bun build scripts/dalton-sync-client.mjs "${compile_flags[@]}" --target=bun-darwin-x64 --outfile dist/bridge-macos/DaltonDashboardBridge-macos-x64
+          cp bridge/Installieren.command dist/bridge-macos/
+          cp bridge/Deinstallieren.command dist/bridge-macos/
+          cp bridge/Einrichtungscode-erstellen.command dist/bridge-macos/
+          cp bridge/Testen.command dist/bridge-macos/
+          chmod +x dist/bridge-macos/*
+          for wrapper in dist/bridge-macos/*.command; do zsh -n "$wrapper"; done
+          node docs/audits/2026-11-28-professionalisierung/tests/macos-wrapper.mjs bridge
+          node scripts/test-bridge-watch.mjs --crash-only
+          case "$(uname -m)" in
+            arm64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-arm64 ;;
+            x86_64) runnable=dist/bridge-macos/DaltonDashboardBridge-macos-x64 ;;
+            *) exit 1 ;;
+          esac
+          fixture_home=$(mktemp -d)
+          trap 'rm -rf "$fixture_home"' EXIT
+          env -i HOME="$fixture_home" PATH="$PATH" DALTON_WOW_ROOT="$fixture_home" "$runnable" --dry-run --file scripts/fixtures/bridge-savedvariables.lua
+          node scripts/fixtures/macos-bridge-startup.mjs "$runnable"
+          node scripts/fixtures/macos-launchagent-native.mjs "$runnable"
+          node scripts/fixtures/bridge-resource-soak.mjs "$runnable"
+          grep -q -- "--revoke-device" scripts/dalton-sync-client.mjs
+          grep -q "Gerätezugang" bridge/Deinstallieren.command
+          grep -q "Gerätezugang" bridge/uninstall-windows.ps1
+          grep -q "cole-dalton" bridge/Einrichtungscode-erstellen.command
+          python3 scripts/release-archive.py dist/bridge-macos "dist/$OPERATOR_PACKAGE.zip" --prefix bridge-macos
+          player="dist/bridge-player-macos/Dalton Dashboard Bridge"
+          mkdir -p "$player"
+          cp dist/bridge-macos/DaltonDashboardBridge-macos-{arm64,x64} "$player/"
+          cp dist/bridge-macos/{Installieren,Deinstallieren}.command "$player/"
+          cp bridge/README-Spieler-macOS.txt "$player/README - ZUERST LESEN.txt"
+          cp bridge-branding.svg "$player/Dalton Dashboard Bridge.svg"
+          cp bridge-tray.svg "$player/Dalton Dashboard Kompakt.svg"
+          python3 scripts/release-archive.py "$player" "dist/$PLAYER_PACKAGE.zip" --prefix "bridge-player-macos/Dalton Dashboard Bridge"
+          unzip -t "dist/$OPERATOR_PACKAGE.zip"
+          unzip -t "dist/$PLAYER_PACKAGE.zip"
+          node scripts/product-release.mjs evidence bridge-macos operator dist
+          node scripts/product-release.mjs evidence bridge-macos player dist
+
+      - name: macOS-Bridge bereitstellen
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.release.outputs.operator }}
+          path: |
+            dist/${{ steps.release.outputs.operator }}.zip
+            dist/${{ steps.release.outputs.operator }}.evidence.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: macOS-Spielerpaket bereitstellen
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.release.outputs.player }}
+          path: |
+            dist/${{ steps.release.outputs.player }}.zip
+            dist/${{ steps.release.outputs.player }}.evidence.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+
+  browser:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            browser: webkit
+            label: macOS WebKit und iPhone – Intel-Fallback
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: '819dc2fa103f7cae12983f80ee4df5e3d16856f5'
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Fest versionierte Browser-Testwerkzeuge installieren
+        run: npm install --prefix "${{ runner.temp }}/dalton-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
+      - name: Browser und Linux-Systembibliotheken installieren
+        if: runner.os == 'Linux'
+        run: node "${{ runner.temp }}/dalton-browser/node_modules/playwright/cli.js" install --with-deps ${{ matrix.browser }}
+      - name: Browser installieren
+        if: runner.os != 'Linux'
+        run: node "${{ runner.temp }}/dalton-browser/node_modules/playwright/cli.js" install ${{ matrix.browser }}
+      - name: Browserinteraktionen und Performance prüfen
+        env:
+          DALTON_PLAYWRIGHT_MODULE: ${{ runner.temp }}/dalton-browser/node_modules/playwright/index.mjs
+          DALTON_BROWSER: ${{ matrix.browser }}
+          DALTON_BROWSER_REPORT: browser-report
+          DALTON_AXE_PATH: ${{ runner.temp }}/dalton-browser/node_modules/axe-core/axe.min.js
+        run: node scripts/browser-talent-regression.mjs
+      - name: Berichte und Screenshots archivieren
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dalton-browser-${{ matrix.os }}-${{ matrix.browser }}
+          path: browser-report/
+          if-no-files-found: warn
+          retention-days: 14
