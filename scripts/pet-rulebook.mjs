@@ -330,7 +330,7 @@ function approvedDecemberDelta(before,after){
   for(const line of before)counts.set(line,(counts.get(line)||0)-1);
   for(const line of after)counts.set(line,(counts.get(line)||0)+1);
   const delta=[...counts].filter(([,n])=>n!==0);
-  return delta.length>0&&delta.every(([line,n])=>decemberReviewed.includes(line)&&n>0&&n<=(line===decemberReviewed[3]?2:1));
+  return delta.length===decemberReviewed.length&&decemberReviewed.every((line,index)=>!before.includes(line)&&delta.some(([changed,n])=>changed===line&&n===(index===3?2:1)));
 }
 
 function changedEvidence(before,after){
@@ -342,7 +342,7 @@ function changedEvidence(before,after){
 function hotfixRuleScope(line){
   // Only unambiguous single-topic sentences are scoped. Unknown, mixed or
   // broad pet changes conservatively block every hotfix-dependent rule.
-  if(/\bstamina\b/i.test(line)&&/\bhealth\b/i.test(line))return ['pet.scaling','pet.scaling.health','pet.health.global'];
+  if(/^stamina now (?:provides|grants) \d+ health per point(?: \(was \d+ health per point\) of stamina above \d+ points of stamina)?\.$/.test(line))return ['pet.scaling','pet.scaling.health','pet.health.global'];
   if(decemberReviewed.slice(0,3).includes(line))return [];
   if(line===fixedCritLine)return ['pet.scaling','pet.scaling.crit','pet.crit.inheritance','pet.autoswing.crit'];
   if(reviewedHotfixLines.slice(1).includes(line))return [];

@@ -344,3 +344,9 @@ const noHealth=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages,'EV-02
 assert.equal(noHealth.rules['pet.scaling.health'].status,'source_unavailable');
 assert.equal(noHealth.rules['pet.scaling.crit'].status,'verified');
 console.log('December hotfix transition, source-specific evidence, focus conflict: OK');
+
+const mixedChange={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now gain different health from Stamina and different armor.</li>'};
+const mixed=await verifyPetRulebook({fetchImpl:fetchFrom(mixedChange),previousState:december,now});
+assert.equal(mixed.rules['pet.scaling.armor'].status,'review_required','Mixed changes cannot be mistaken for a narrow Stamina update');
+const repeated=await verifyPetRulebook({fetchImpl:fetchFrom({...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>'+decemberLines[0]+'</li>'}),previousState:december,now});
+assert.equal(repeated.sources.blizzardHotfix.status,'review_required','Approved December migration is not a permanent blanket baseline reset');
