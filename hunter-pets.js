@@ -1,4 +1,4 @@
-export const HUNTER_PET_RULEBOOK_VERSION='2026.11.26.2';
+export const HUNTER_PET_RULEBOOK_VERSION='2026.12.05.1';
 // Versioniertes Forever-Jägerwissen. Live-Zustand eines konkreten Tiers kommt ausschließlich von Blizzard.
 export const hunterPetFamilies=Object.freeze({
   fox:Object.freeze({
@@ -20,7 +20,7 @@ export const hunterPetMechanics=Object.freeze({
     armorFromHunter:Object.freeze({ruleId:'pet.scaling.armor',factor:0.30,version:1}),
     critFromHunter:Object.freeze({ruleId:'pet.scaling.crit',sourceRuleId:'pet.crit.inheritance',factor:1,displayKind:'inherited_component',version:3})
   }),
-  focus:Object.freeze({ruleId:'pet.focus',maximum:150,regenPerSecond:10,version:1}),
+  focus:Object.freeze({ruleId:'pet.focus',maximum:null,regenPerSecond:10,version:2}),
   globalHealth:Object.freeze({ruleId:'pet.health.global',factor:1.15,percent:115,version:1})
 });
 
@@ -89,7 +89,7 @@ export function hunterPetCombatProfile(character){
       attackPower:{
         ruleId:'pet.scaling.ap',
         value:null,
-        reason:'Das 10-%-Modell bleibt Referenzwissen; Blizzard stellt in der aktuellen Online-Armory die höhere Nahkampf-/Fernkampf-Angriffskraft nicht getrennt und damit nicht eindeutig bereit.'
+        reason:'10 % als Rechenmodell beim Herbeirufen; der genaue Ausgangswert der Nahkampf-/Fernkampf-Angriffskraft ist nicht eindeutig belegt und online nicht getrennt verfügbar.'
       },
       hitChance:{
         value:null,

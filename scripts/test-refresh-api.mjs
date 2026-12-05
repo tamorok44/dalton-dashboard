@@ -126,6 +126,8 @@ globalThis.fetch=async (url,options={})=>{
   if(sourceUrl.includes('worldofwarcraft.blizzard.com/en-us/news/24315281'))return {ok:true,status:200,text:async()=>'<li>Hunter Pets erroneously had 150% of their normal health. This is now corrected to 115% of their normal health.</li><li>Fixed an issue where pets had 0% critical strike chance on melee basic attacks.</li>'};
   if(sourceUrl.includes('us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes'))return {ok:true,status:200,text:async()=>`Pets now correctly benefit from Expertise.
 Fixed an issue where pets were only ever inheriting the player's Melee Critical Strike chance instead of whichever is higher, melee or ranged.`};
+  if(sourceUrl.includes('EV-0245'))return {ok:true,status:200,text:async()=>"Game build: 1.60.1.71139; the server changed the health per Stamina on 2026-12-01 at about 21:40 UTC. One hunter pet under one owner reads 4152 maximum health at 20:34 UTC (1wKfP9nDaWBj7yGM) and at 22:49 UTC (gHDJCKbvYdGnhLyN), at owner Stamina 305 both times."};
+  if(sourceUrl.includes('EV-0072'))return {ok:true,status:200,text:async()=>"490 pets from 411 reports give every pair of casts. | none | 263,724 | 0.991 | Quick Shots | 58,017 | 1.290 | Rapid Fire | 15,448 | 1.391 | No pet logs more than 100 focus. Its attack power and health are taken at the summon and kept, while its armor follows the owner."};
   if(sourceUrl.includes('wowsims/forever/'))return {ok:true,status:200,text:async()=>"## Count of 2026-11-23 to 2026-11-24\n| 5 | 34 | 15,281 / 53,245 | 28.7% | 6,235 / 25,967 | 24.0% | 16.1% |\nAt 5/5 the white swings' 28.7% is their 12.8% before the hotfix plus the owners' 16.1%.\nThe abilities' slope is 0.93 (0.85 to 1.02, 386 reports)"};
   if(sourceUrl.includes('4evrbugs.com/bug/556'))return {ok:true,status:200,text:async()=>`White swings get none of the crit inherited from the hunter. Claw and Bite crit at about the Hunter's crit chance.`};
   if(sourceUrl.includes('foreverdb.net/changelog'))return {ok:true,status:200,text:async()=>`<main>
@@ -197,7 +199,9 @@ try{
   assert.equal(result.payload.persisted,true);
   assert.ok(saved,'Redis contains a durable snapshot');
   assert.ok(petRulesSaved,'Redis contains a durable Pet rule state');
-  assert.equal(result.payload.petRules.overall,'verified','Reviewed model and hotfix guard are checked before the profile refresh');
+  assert.equal(result.payload.petRules.overall,'review_required','Conflicting focus maximum remains under review');
+  assert.equal(result.payload.petRules.rules['pet.focus.maximum'].status,'review_required');
+  assert.equal(result.payload.petRules.rules['pet.focus'].status,'verified');
   assert.equal(result.payload.petRules.rules['pet.scaling.crit'].evidence,'reference_model');
   assert.equal(result.payload.petRules.rules['pet.scaling.health'].status,'verified');
   assert.equal(result.payload.petRules.rules['pet.scaling'].evidence,'reference_model');
