@@ -4,6 +4,8 @@ import {petDb2Url} from './pet-db2-audit.mjs';
 import {PET_RULEBOOK_VERSION,verifyPetRulebook,publicPetRuleState} from './pet-rulebook.mjs';
 
 const pages={
+  'raw.githubusercontent.com/wowsims/forever/de5c9ccdc63ac45aa2c86226f558a600564af5be/docs/evidence/EV-0245-stamina-health-pet-health-and-base-health-costs.md':"Game build: 1.60.1.71139; the server changed the health per Stamina on 2026-12-01 at about 21:40 UTC. One hunter pet under one owner reads 4152 maximum health at 20:34 UTC (1wKfP9nDaWBj7yGM) and at 22:49 UTC (gHDJCKbvYdGnhLyN), at owner Stamina 305 both times.",
+  'raw.githubusercontent.com/wowsims/forever/3725b0ed0fe81a3a3dd7566dc7868f15cfa97790/docs/evidence/EV-0072-hunter-pet-focus-and-summon-stats.md':"490 pets from 411 reports give every pair of casts. | none | 263,724 | 0.991 | Quick Shots | 58,017 | 1.290 | Rapid Fire | 15,448 | 1.391 | No pet logs more than 100 focus. Its attack power and health are taken at the summon and kept, while its armor follows the owner.",
   'raw.githubusercontent.com/wowsims/forever/680ed6f99191ff5884794a3d595176ae1a316353/docs/evidence/EV-0134-hunter-pet-and-hawk-crit-hawk-swing-and-melee-crits-in-live-logs.md':"## Count of 2026-11-23 to 2026-11-24\n| 5 | 34 | 15,281 / 53,245 | 28.7% | 6,235 / 25,967 | 24.0% | 16.1% |\nAt 5/5 the white swings' 28.7% is their 12.8% before the hotfix plus the owners' 16.1%.\nThe abilities' slope is 0.93 (0.85 to 1.02, 386 reports)",
   'worldofwarcraft.blizzard.com/en-us/news/24315281':`
     <section class="blog"><p>Here you will find a list of hotfixes that address various issues related to World of Warcraft: Forever.</p><p>November 22, 2026</p><li>Hunter Pets erroneously had 150% of their normal health. This is now corrected to 115% of their normal health.</li></section>`,
@@ -141,8 +143,8 @@ assert.equal(unknown.talentRuleObservation.revisionSince,null);
 
 assert.equal(first.rulebookVersion,PET_RULEBOOK_VERSION);
 assert.equal(first.overall,'review_required');
-assert.equal(Object.keys(first.rules).length,12);
-assert.ok(Object.values(first.rules).filter(rule=>!['pet.scaling.crit','pet.autoswing.crit'].includes(rule.id)).every(rule=>rule.status==='verified'));
+assert.equal(Object.keys(first.rules).length,13);
+assert.ok(Object.values(first.rules).filter(rule=>!['pet.scaling.crit','pet.autoswing.crit','pet.focus.maximum'].includes(rule.id)).every(rule=>rule.status==='verified'));
 assert.equal(first.rules['pet.scaling.crit'].status,'review_required');
 assert.equal(first.rules['pet.autoswing.crit'].status,'review_required');
 assert.ok(Object.values(first.sources).every(source=>source.status==='verified'));
@@ -154,7 +156,7 @@ assert.equal(first.rules['pet.scaling'].evidenceLabel,'Referenzmodell');
 assert.equal(first.rules['pet.crit.inheritance'].evidence,'official');
 assert.equal(first.rules['pet.expertise'].evidence,'official');
 assert.equal(first.rules['pet.autoswing.crit'].evidence,'official');
-assert.equal(first.rules['pet.focus'].evidence,'client');
+assert.equal(first.rules['pet.focus'].evidence,'measured');
 assert.equal(first.rules['pet.health.global'].evidence,'official');
 assert.equal(first.rules['fox.family.profile'].evidence,'client');
 
@@ -217,8 +219,9 @@ assert.equal(approvedFix.sources.blizzardHotfix.status,'verified','Only exact re
 assert.equal(approvedFix.rules['pet.autoswing.crit'].status,'verified');
 assert.equal(approvedFix.rules['pet.scaling.crit'].status,'verified');
 assert.equal(approvedFix.rules['pet.scaling.crit'].evidence,'reference_model');
-assert.equal(approvedFix.overall,'verified');
-const missingLogs=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages,'wowsims/forever'),previousState:approvedFix,now});
+assert.equal(approvedFix.overall,'review_required');
+assert.equal(approvedFix.rules['pet.focus.maximum'].status,'review_required');
+const missingLogs=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages,'EV-0134'),previousState:approvedFix,now});
 assert.equal(missingLogs.rules['pet.scaling.crit'].status,'source_unavailable');
 assert.equal(missingLogs.rules['pet.scaling.health'].status,'verified');
 const changedLogs={...fixedPages,'raw.githubusercontent.com/wowsims/forever/680ed6f99191ff5884794a3d595176ae1a316353/docs/evidence/EV-0134-hunter-pet-and-hawk-crit-hawk-swing-and-melee-crits-in-live-logs.md':fixedPages['raw.githubusercontent.com/wowsims/forever/680ed6f99191ff5884794a3d595176ae1a316353/docs/evidence/EV-0134-hunter-pet-and-hawk-crit-hawk-swing-and-melee-crits-in-live-logs.md'].replace('53,245','53,246')};
@@ -257,7 +260,7 @@ assert.equal(client.rules['pet.scaling'].evidenceLabel,'Referenzmodell');
 assert.equal(client.rules['pet.crit.inheritance'].evidenceLabel,'Offiziell');
 assert.equal(client.rules['pet.autoswing.crit'].evidenceLabel,'Offiziell');
 assert.equal(client.rules['pet.expertise'].evidenceLabel,'Offiziell');
-assert.equal(client.rules['pet.focus'].evidenceLabel,'Clientdaten');
+assert.equal(client.rules['pet.focus'].evidenceLabel,'Gemessen');
 assert.equal(client.rules['pet.health.global'].evidenceLabel,'Offiziell');
 console.log('Pet-Regelwerk: Skalierung, Crit-Quelle, Autoattack-Crit, Expertise, Fokus, Buildwechsel und Fail-closed-Verhalten: OK');
 
@@ -318,3 +321,32 @@ const focusMutation=await verifyPetRulebook({fetchImpl:fetchFrom(changedBuild,nu
 assert.equal(focusMutation.rules['pet.focus'].status,'review_required');
 assert.equal(focusMutation.rules['pet.scaling'].status,'verified');
 console.log('Feldweise DB2-Prüfung, gezielte Sperren und Erhalt anderer Baselines: OK');
+
+const preDecember=structuredClone(approvedFix);
+preDecember.rulebookVersion='2026.11.26.2';
+const decemberLines=["lone wolf now increases damage done while the hunter has no pet by 15% (was 20%).","developers' notes: this change accounts for an unintended increase to pet damage that was part of a previous fix.","fixed an issue where players would lose their demonic sacrifice buff whenever they logged in and had a pet active from the demonic pact talent.","stamina now provides 15 health per point (was 10 health per point) of stamina above 20 points of stamina."];
+const decemberHtml=decemberLines.map(line=>'<li>'+line+'</li>').join('')+'<li>'+decemberLines[3]+'</li>';
+const decemberPages={...fixedPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':fixedPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+decemberHtml};
+const december=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages),previousState:preDecember,now});
+assert.equal(december.sources.blizzardHotfix.status,'verified');
+assert.equal(december.sources.blizzardHotfix.reviewedTransition,'2026.11.26.2→2026.12.05.1');
+assert.ok(Object.values(december.rules).filter(x=>x.id!=='pet.focus.maximum').every(x=>x.status==='verified'));
+assert.equal(december.rules['pet.focus.maximum'].status,'review_required');
+const unknownDec={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now behave differently in combat.</li>'};
+const refusedDec=await verifyPetRulebook({fetchImpl:fetchFrom(unknownDec),previousState:preDecember,now});
+assert.equal(refusedDec.sources.blizzardHotfix.status,'review_required');
+assert.equal(refusedDec.sources.blizzardHotfix.baselineDigest,preDecember.sources.blizzardHotfix.baselineDigest);
+const healthChanged={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Stamina now grants 20 health per point.</li>'};
+const scopedHealth=await verifyPetRulebook({fetchImpl:fetchFrom(healthChanged),previousState:december,now});
+assert.equal(scopedHealth.rules['pet.scaling.health'].status,'review_required');
+assert.equal(scopedHealth.rules['fox.training'].status,'verified');
+const noHealth=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages,'EV-0245'),previousState:december,now});
+assert.equal(noHealth.rules['pet.scaling.health'].status,'source_unavailable');
+assert.equal(noHealth.rules['pet.scaling.crit'].status,'verified');
+console.log('December hotfix transition, source-specific evidence, focus conflict: OK');
+
+const mixedChange={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now gain different health from Stamina and different armor.</li>'};
+const mixed=await verifyPetRulebook({fetchImpl:fetchFrom(mixedChange),previousState:december,now});
+assert.equal(mixed.rules['pet.scaling.armor'].status,'review_required','Mixed changes cannot be mistaken for a narrow Stamina update');
+const repeated=await verifyPetRulebook({fetchImpl:fetchFrom({...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>'+decemberLines[0]+'</li>'}),previousState:december,now});
+assert.equal(repeated.sources.blizzardHotfix.status,'review_required','Approved December migration is not a permanent blanket baseline reset');

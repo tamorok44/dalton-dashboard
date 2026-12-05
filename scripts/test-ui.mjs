@@ -338,7 +338,7 @@ assert.ok(!combat.includes('Kritische Trefferchance aus Dolly'),'Inherited crit 
 assert.ok(combat.includes('tatsächliche Krit-Chance der Autoangriffe'),'Autoattack crit remains semantically separate from inherited crit');
 assert.ok(combat.includes('Forever-Gesundheitsfaktor')&&combat.includes('>115 %<'),'Official 115% global pet health factor is shown');
 assert.ok(combat.includes('Belastbarkeit-Ausbildung')&&combat.includes('>Rang 1<')&&combat.includes('um 3%'),'Live Endurance Training rank is shown from Blizzard talent data');
-assert.ok(combat.includes('Maximaler Fokus')&&combat.includes('>150<'),'Verified maximum Focus is shown');
+assert.ok(combat.includes('Maximaler Fokus')&&combat.includes('Die Kapazität wird noch geprüft.')&&!combat.includes('>150<')&&!combat.includes('15 Sek.'),'Conflicting maximum focus is not shown as a fact');
 assert.ok(combat.includes('Fokusregeneration')&&combat.includes('>+10/Sek.<'),'Verified continuous Focus regeneration is shown');
 assert.ok(combat.includes('Angriffskraft aus Dolly')&&combat.includes('Nahkampf-/Fernkampf-Angriffskraft'),'AP inheritance remains blocked without an unambiguous highest AP source');
 assert.ok(!combat.includes('Referenzmodell')&&!combat.includes('Clientdaten')&&!combat.includes('Offiziell'),'Combat panel does not expose technical evidence categories');
@@ -348,7 +348,7 @@ const derived=hunterPetCombatProfile(petDolly);
 assert.equal(derived.inherited.health.value,60);
 assert.equal(derived.inherited.armor.value,76.8);
 assert.equal(derived.inherited.crit,null,'The single Armory crit enum is not a verified higher melee/ranged input');
-assert.equal(derived.focus.maximum,150);
+assert.equal(derived.focus.maximum,null);
 assert.equal(derived.focus.regenPerSecond,10);
 assert.equal(derived.enduranceTraining.rank,1);
 
