@@ -31,32 +31,28 @@ export const PET_RULES=Object.freeze({
     sourceIds:Object.freeze(['blizzardHotfix','bindFox','efficientPets','foreverDbBuild','db2FoxTraining'])
   }),
   'pet.scaling':Object.freeze({
-    version:6,
-    label:'Jägerbegleiter-Skalierungskoeffizienten (Übersicht)',
-    evidence:'reference_model',
-    evidenceNote:'2 Gesundheit je Ausdauer, 30 % Rüstung, 10 % der höheren AP und 100 % Krit bleiben Referenzmodell. 100 % Trefferchance oder Expertise werden ausdrücklich nicht angenommen. Die unveränderte Client-Aura 415429 bestätigt nur die Struktur, nicht die numerischen Serverkoeffizienten.',
-    reviewedAt:'2026-11-25',
-    sourceIds:Object.freeze(['blizzardHotfix','wowheadScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
+    version:8,label:'Vererbung von Kampfwerten',evidence:'reference_model',
+    evidenceNote:'Rüstung, Angriffskraft und Krit sind Modelle. Die Gesundheitsänderung wird separat ausgewiesen. Keine Hochrechnung der Gesamtwerte.',
+    reviewedAt:'2026-12-19',sourceIds:Object.freeze(['blizzardHotfix','simScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
   }),
-  'pet.scaling.health':Object.freeze({
-    version:1,label:'Gesundheitsvererbung',evidence:'reference_model',
-    evidenceNote:'2 Gesundheit je Ausdauer des Jägers; keine Aussage über Gesamtgesundheit.',
-    reviewedAt:'2026-11-26',sourceIds:Object.freeze(['blizzardHotfix','wowheadScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
-  }),
+  'pet.scaling.health':decemberRule('Gesundheitsvererbung','25 % mehr Skalierung seit 8. Dezember. Der absolute Faktor ist ungeklärt.',3),
+  'pet.hit.source':decemberRule('Trefferchance aus Fernkampf','Maßgeblich ist die Fernkampf-Trefferchance. Kein Zahlenfaktor bestätigt.'),
+  'pet.autoswing.damage':decemberRule('Korrektur automatischer Angriffe','Blizzard nennt −20 %. EV-0280 dokumentiert eine spätere abweichende Clientangabe. Keine Berechnung aktueller DPS.'),
+  'pet.mend':decemberRule('Tier heilen','Heilung seit dem 8. Dezember um 25 % erhöht.'),
   'pet.scaling.armor':Object.freeze({
-    version:1,label:'Rüstungsvererbung',evidence:'reference_model',
+    version:2,label:'Rüstungsvererbung',evidence:'reference_model',
     evidenceNote:'30 % der Jägerrüstung als rechnerischer Beitrag vor Rundung.',
-    reviewedAt:'2026-11-26',sourceIds:Object.freeze(['blizzardHotfix','wowheadScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
+    reviewedAt:'2026-12-19',sourceIds:Object.freeze(['blizzardHotfix','simScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
   }),
   'pet.scaling.ap':Object.freeze({
-    version:1,label:'Angriffskraftvererbung',evidence:'reference_model',
-    evidenceNote:'10 % der höheren Angriffskraft als Referenzmodell; getrennte Armory-Ausgangswerte fehlen.',
-    reviewedAt:'2026-11-26',sourceIds:Object.freeze(['blizzardHotfix','wowheadScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
+    version:3,label:'Angriffskraftvererbung',evidence:'reference_model',
+    evidenceNote:'10 % als Referenzmodell; Guide nennt höhere AP, EV-0134 stützt Fernkampf-AP ohne Waffenanteil. EV-0072 spricht für Übernahme beim Herbeirufen. Keine konkrete Berechnung; Falken-Hotfix ist keine Änderung des gezähmten Begleiters.',
+    reviewedAt:'2026-12-19',sourceIds:Object.freeze(['blizzardHotfix','simScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling'])
   }),
   'pet.scaling.crit':Object.freeze({
-    version:2,label:'Numerische Krit-Vererbung',evidence:'reference_model',
+    version:3,label:'Numerische Krit-Vererbung',evidence:'reference_model',
     evidenceNote:'100 % des höheren Nah-/Fernkampf-Kritwerts als durch echte Forever-Kampflogs gestütztes Referenzmodell. WoWSims EV-0134: nach beobachtetem Rollout am 24.11. 28,7 % normale Krits bei Ferocity 5/5 gegenüber zuvor 12,8 % und 16,1 % Owner-Auto-Shot-Krit; 53.245 gelandete Angriffe. Frühere Fähigkeits-Krit-Steigung 0,93 (95%-Intervall 0,85–1,02). Kein exakt isolierter Serverkoeffizient; Build/Relog nicht erfasst. Individueller Beitrag nur mit beiden frischen getrennten Krit-Ausgangswerten, niemals Gesamt-Krit.',
-    reviewedAt:'2026-11-26',sourceIds:Object.freeze(['blizzardHotfix','wowheadScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling','blizzardBetaNotes','wowSimsCritLogs'])
+    reviewedAt:'2026-12-19',sourceIds:Object.freeze(['blizzardHotfix','simScaling','foreverHunterScalingAudit','foreverDbBuild','db2Scaling','blizzardBetaNotes','wowSimsCritLogs'])
   }),
   'pet.crit.inheritance':Object.freeze({
     version:1,
@@ -84,23 +80,26 @@ export const PET_RULES=Object.freeze({
     sourceIds:Object.freeze(['blizzardHotfix','blizzardBetaNotes'])
   }),
   'pet.focus':Object.freeze({
-    version:4,
-    label:'Jägerbegleiter-Fokus',
-    evidence:'client',
-    evidenceNote:'PowerType 3 und Skalierungsaura 415429 bestätigen 100 Basisfokus, +50 Maximalfokus und 10 Fokus/Sekunde in beiden Builds; DB2-Felder werden laufend geprüft.',
-    reviewedAt:'2026-11-25',
-    sourceIds:Object.freeze(['blizzardHotfix','foreverHunterFocusAudit','foreverSimFocusAudit','foreverDbBuild','db2Focus'])
+    version:5,
+    label:'Jägerbegleiter-Fokusregeneration (Grundwert)',
+    evidence:'measured',
+    evidenceNote:'10 Fokus/Sekunde als Grundwert. EV-0072: 490 Begleiter, 411 Reports, Median 0,991 des Grundwerts nach Berücksichtigung von Bestial Discipline. Temporäre Fernkampftempo-Effekte multiplizieren die Regeneration; keine Live-Buff-Schätzung.',
+    reviewedAt:'2026-12-05',
+    sourceIds:Object.freeze(['blizzardHotfix','foreverHunterFocusAudit','foreverSimFocusAudit','foreverDbBuild','db2Focus','wowSimsFocusLogs'])
   }),
-  'pet.health.global':Object.freeze({
-    version:2,
-    label:'Globaler Begleiter-Gesundheitsfaktor',
-    evidence:'official',
-    evidenceNote:'Blizzard-Hotfix: Pet-Gesundheit von irrtümlich 150 % auf 115 % des normalen Werts korrigiert.',
-    reviewedAt:'2026-11-22',
-    validFrom:'2026-11-10',
-    sourceIds:Object.freeze(['blizzardHotfix'])
-  })
+  'pet.focus.maximum':Object.freeze({
+    version:1,label:'Maximaler Begleiterfokus',evidence:'provisional',
+    evidenceNote:'Clientmodell 150 steht im Widerspruch zu EV-0072 (kein beobachteter Fokus über 100). Kampflog-Grenze oder Servermechanik noch nicht unterschieden. Direkte aktuelle UnitPowerMax-Messung erforderlich; keine numerische Anzeige.',
+    reviewedAt:'2026-12-05',requiresNewMeasurement:true,
+    sourceIds:Object.freeze(['blizzardHotfix','foreverHunterFocusAudit','foreverSimFocusAudit','foreverDbBuild','db2Focus','wowSimsFocusLogs'])
+  }),
+  'pet.health.global':decemberRule('Grundgesundheit','25 % mehr Grundgesundheit seit 8. Dezember. Kein Gesamtmultiplikator.',3)
 });
+
+function decemberRule(label,evidenceNote,version=1){
+  return Object.freeze({label,version,evidenceNote,evidence:'official',reviewedAt:'2026-12-19',
+    validFrom:'2026-12-08',sourceIds:Object.freeze(['blizzardHotfix'])});
+}
 
 const sources=Object.freeze({
   blizzardHotfix:Object.freeze({
@@ -113,7 +112,7 @@ const sources=Object.freeze({
   }),
   blizzardBetaNotes:Object.freeze({
     label:'Blizzard Forever Beta Development Notes',
-    url:'https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes-%E2%80%93-updated-november-2/2360696',
+    url:'https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes-%E2%80%93-updated-november-2/2360696/1',
     mode:'markers',
     semanticPatterns:Object.freeze([
       /pets?\s+now\s+correctly\s+benefit\s+from\s+expertise/i,
@@ -131,15 +130,21 @@ const sources=Object.freeze({
       /abilities['’] slope is 0\.93\s*\(0\.85 to 1\.02, 386 reports\)/i
     ])
   }),
-  wowheadScaling:Object.freeze({
-    label:'Wowhead Forever Hunter Pet Scaling',
-    url:'https://www.wowhead.com/forever/guide/classes/hunter/survival/overview-pve-dps',
+  wowSimsFocusLogs:Object.freeze({
+    label:'WoWSims · Forever-Kampflogs EV-0072 (geprüfter Stand)',
+    url:'https://raw.githubusercontent.com/wowsims/forever/3725b0ed0fe81a3a3dd7566dc7868f15cfa97790/docs/evidence/EV-0072-hunter-pet-focus-and-summon-stats.md',
+    mode:'markers',
+    semanticPatterns:Object.freeze([/490 pets from 411 reports/i,/\|\s*none\s*\|\s*263,724\s*\|\s*0\.991\s*\|/i,/no pet logs more than 100 focus/i])
+  }),
+  simScaling:Object.freeze({
+    label:'WoWSims · geprüfter Modellstand vom 19.12.2026',
+    url:'https://raw.githubusercontent.com/wowsims/forever/e31b0837704c45134c9a05293784f5e20f3f99b2/sim/hunter/pets.go',
     mode:'markers',
     semanticPatterns:Object.freeze([
-      /stamina[\s\S]{0,100}?every\s+1\s+player\s+stamina[\s\S]{0,80}?2\s+health/i,
-      /armor[\s\S]{0,100}?pet\s+gains\s+30\s*%[\s\S]{0,80}?player(?:'s|’s)?\s+armor/i,
-      /attack\s+power[\s\S]{0,120}?pet\s+gains\s+10\s*%[\s\S]{0,100}?highest\s+attack\s+power/i,
-      /critical\s+strike[\s\S]{0,120}?pet\s+gains\s+100\s*%[\s\S]{0,100}?crit/i
+      /stats\.Armor:\s*ownerStats\[stats\.Armor\] \* 0\.3\b/,
+      /stats\.AttackPower:\s*max\(ownerStats\[stats\.AttackPower\], ownerStats\[stats\.RangedAttackPower\]\) \* 0\.1\b/,
+      /stats\.PhysicalCritPercent:\s*hunter\.inheritedCrit\(ownerStats\)/,
+      /The higher of the melee and ranged crit the in-game character sheet shows/
     ])
   }),
   foreverHunterScalingAudit:Object.freeze({
@@ -290,7 +295,7 @@ function hotfixEvidence(text,patterns){
   const semantics=markerEvidence(text,patterns);
   if(!semantics.ok)return semantics;
   const relevant=text.split(/\n+/).map(line=>line.trim()).filter(line=>
-    line.length>=20&&line.length<=900&&/\b(pet|pets|companion|companions|tame|tamed|taming|stable|loyalty|happiness)\b/i.test(line)
+    line.length>=20&&line.length<=900&&(/\b(pet|pets|companion|companions|tame|tamed|taming|stable|loyalty|happiness)\b/i.test(line)||(/\bstamina\b/i.test(line)&&/\bhealth\b/i.test(line)))
   );
   if(!relevant.length)return {ok:false,evidence:semantics.evidence,missing:'pet-relevant hotfix lines'};
   return {ok:true,evidence:[...semantics.evidence,...relevant.map(normalized).sort()]};
@@ -303,6 +308,47 @@ const reviewedHotfixLines=Object.freeze([
   'summoned hawks are now dismissed when the dismiss pet spell is completed.'
 ]);
 const fixedCritLine=reviewedHotfixLines[0];
+// Reviewed against the December 4 official article; no tame-pet formula
+// change in Lone Wolf, the summoned hawk note, or the warlock-only fix.
+const decemberReviewed=Object.freeze(["lone wolf now increases damage done while the hunter has no pet by 15% (was 20%).","developers' notes: this change accounts for an unintended increase to pet damage that was part of a previous fix.","fixed an issue where players would lose their demonic sacrifice buff whenever they logged in and had a pet active from the demonic pact talent.","stamina now provides 15 health per point (was 10 health per point) of stamina above 20 points of stamina."]);
+function approvedDecemberDelta(before,after){
+  if(!Array.isArray(before))return false;
+  const counts=new Map();
+  for(const line of before)counts.set(line,(counts.get(line)||0)-1);
+  for(const line of after)counts.set(line,(counts.get(line)||0)+1);
+  const delta=[...counts].filter(([,n])=>n!==0);
+  return delta.length===decemberReviewed.length&&decemberReviewed.every((line,index)=>!before.includes(line)&&delta.some(([changed,n])=>changed===line&&n===(index===3?2:1)));
+}
+
+// SHA-256 of each reviewed normalized Dec 8 entry. Three entries occur
+// twice (Hunter, Warlock). Extra copies and missing entries fail closed.
+const december8=new Map([
+  ['pet.hit.source',       ['319cef59d700f12684d7ad137ffc74c6cae60146146b520a4e62066d21e6afe6',1]],
+  ['pet.health.global',    ['24306f0a888bd8540c177e16b7d51607ecbd431549e7dc7d543b9f5a263b2fc4',2]],
+  ['pet.scaling.health',   ['a09b6cd5abb6cb7865886d141eeca86fa52248afaee8b015a38c86661b37bc83',2]],
+  ['pet.autoswing.damage', ['c1b8b2e96c4d47dcbc4a525b5091eeb4f4b920e2932c2a2fd3ce6c37ac0f3135',2]],
+  ['pet.mend',             ['a31916571ebbf2b9efe0b017392f0ef1e4157fa4548b429c454b79b480939362',1]]
+]);
+function decemberEvidence(evidence){
+  const hashes=evidence.map(sha);
+  const present=[...december8].filter(([, [hash,n]])=>hashes.filter(h=>h===hash).length===n);
+  const known=new Set(present.map(([, [hash]])=>hash));
+  return {confirmed:present.map(([id])=>id),prior:evidence.filter((_,i)=>!known.has(hashes[i]))};
+}
+function reviewedDecember8Migration(evidence,oldDigest,previousVersion){
+  if(!oldDigest||!['2026.11.26.2','2026.12.05.1','2026.12.19.1'].includes(previousVersion))return false;
+  const {confirmed,prior}=decemberEvidence(evidence);
+  if(confirmed.length!==december8.size||!prior.includes(fixedCritLine))return false;
+  // Reconstruct the exact pre-change digest, even for stores without the raw lines.
+  if(sha(prior.join('\n'))===oldDigest)return true;
+  const november=prior.filter(line=>!decemberReviewed.includes(line));
+  if(sha(november.join('\n'))!==oldDigest)return false;
+  // Blizzard can render the stamina entry once or twice. Only this known duplicate varies.
+  const stamina=decemberReviewed[3];
+  const canonical=prior.filter(line=>line===stamina).length===1?[...prior,stamina]:prior;
+  return approvedDecemberDelta(november,canonical);
+}
+
 function changedEvidence(before,after){
   const counts=new Map();
   for(const line of before)counts.set(line,(counts.get(line)||0)-1);
@@ -312,6 +358,8 @@ function changedEvidence(before,after){
 function hotfixRuleScope(line){
   // Only unambiguous single-topic sentences are scoped. Unknown, mixed or
   // broad pet changes conservatively block every hotfix-dependent rule.
+  if(/^stamina now (?:provides|grants) \d+ health per point(?: \(was \d+ health per point\) of stamina above \d+ points of stamina)?\.$/.test(line))return ['pet.scaling','pet.scaling.health','pet.health.global'];
+  if(decemberReviewed.slice(0,3).includes(line))return [];
   if(line===fixedCritLine)return ['pet.scaling','pet.scaling.crit','pet.crit.inheritance','pet.autoswing.crit'];
   if(reviewedHotfixLines.slice(1).includes(line))return [];
   if(/^hunter pets? now (?:gain|gains) (?:a different amount of|\d+\s*%) armor from (?:their|its) owner\.$/.test(line))
@@ -332,8 +380,12 @@ function inspectHotfixEvidence(semantic,previousSource,previousRulebookVersion){
   // evidence minus the specifically reviewed additions. No unknown change
   // can be swallowed by the rulebook version bump.
   const legacy=evidence.filter((line,i)=>i===0||!reviewedHotfixLines.includes(line));
-  const approved=Boolean(oldDigest&&['2026.11.25.3','2026.11.26.1','2026.11.26.2'].includes(previousRulebookVersion)&&
-    ['2026.11.26.1','2026.11.26.2'].includes(PET_RULEBOOK_VERSION)&&evidence.includes(fixedCritLine)&&sha(legacy.join('\n'))===oldDigest);
+  const approvedNovember=Boolean(oldDigest&&['2026.11.25.3','2026.11.26.1','2026.11.26.2','2026.12.05.1','2026.12.19.1'].includes(previousRulebookVersion)&&
+    ['2026.11.26.1','2026.11.26.2','2026.12.05.1','2026.12.19.1'].includes(PET_RULEBOOK_VERSION)&&evidence.includes(fixedCritLine)&&sha(legacy.join('\n'))===oldDigest);
+  const approvedDecember=Boolean(oldDigest&&['2026.11.26.2','2026.12.05.1','2026.12.19.1'].includes(previousRulebookVersion)&&
+    PET_RULEBOOK_VERSION==='2026.12.19.1'&&evidence.includes(fixedCritLine)&&approvedDecemberDelta(baselineEvidence,evidence));
+  const currentDecember=reviewedDecember8Migration(evidence,oldDigest,previousRulebookVersion);
+  const approved=approvedNovember||approvedDecember||currentDecember;
   if(!oldDigest||oldDigest===digest||approved)baselineEvidence=evidence;
   const baselineDigest=(!oldDigest||approved)?digest:oldDigest;
   const changed=digest!==baselineDigest;
@@ -344,17 +396,26 @@ function inspectHotfixEvidence(semantic,previousSource,previousRulebookVersion){
   }
   return {status:changed?'review_required':'verified',reason:changed?'source_evidence_changed':null,
     digest,baselineDigest,baselineEvidence,affectedRuleIds,
-    fixedCritPresent:evidence.includes(fixedCritLine),reviewedTransition:approved?'2026.11.25.3→2026.11.26.1':null};
+    confirmedDecemberRules:decemberEvidence(evidence).confirmed,
+    fixedCritPresent:evidence.includes(fixedCritLine),reviewedTransition:currentDecember?previousRulebookVersion+'→'+PET_RULEBOOK_VERSION:approvedDecember?'2026.11.26.2→2026.12.05.1':approvedNovember?'2026.11.25.3→2026.11.26.1':null};
 }
 async function inspectSource(id,definition,{fetchImpl=fetch,previousSource=null,previousRulebookVersion=null}={}){
   try{
-    const response=await fetchImpl(definition.url,{
+    const request=url=>fetchImpl(url,{
       headers:{'user-agent':'Mozilla/5.0 (compatible; DaltonDashboard/1.0; +https://dalton-dashboard-eight.vercel.app)','accept':'text/html,application/xhtml+xml'},
       signal:AbortSignal.timeout(15000)
     });
+    let response=await request(definition.url);
+    // The closed beta forum may return 404. Only accept an archived quotation
+    // if both normalized statements match the previously verified Blizzard digest.
+    let archive=null;
+    if(id==='blizzardBetaNotes'&&response.status===404&&previousSource?.baselineDigest){
+      archive='https://us.forums.blizzard.com/en/wow/t/hunters-giga-nerfed/2384018/3';
+      response=await request(archive);
+    }
     if(!response.ok)throw new Error('HTTP '+response.status);
     const html=await response.text();
-    const text=htmlText(html);
+    const text=id==='simScaling'?html:htmlText(html);
     const talentHotfixEvidence=definition.mode==='hotfix'
       ?{talentHotfixRevision:talentHotfixRevision(hotfixArticleBody(html))}
       :{};
@@ -402,7 +463,7 @@ async function inspectSource(id,definition,{fetchImpl=fetch,previousSource=null,
     const nextBaseline=approved||!oldDigest?digest:oldDigest;
     const changed=digest!==nextBaseline;
     return {
-      id,label:definition.label,url:definition.url,
+      id,label:archive?'Blizzard · archiviertes Zitat der Entwicklungsnotizen':definition.label,url:archive||definition.url,
       status:changed?'review_required':'verified',
       reason:changed?(buildOnly?'source_build_changed':'source_evidence_changed'):null,
       digest,...talentHotfixEvidence,baselineDigest:nextBaseline,baselineBuild:approved||!oldDigest?build:baselineBuild,build
@@ -438,7 +499,11 @@ export async function verifyPetRulebook({fetchImpl=fetch,previousState=null,now=
   const talentRuleObservation=observeTalentRules(sourceResults,now);
   const builds=['foreverDbBuild','bindFox'].map(id=>sourceResults[id]?.build).filter(b=>/^1\.60\.1\.\d+$/.test(b||''));
   const latestBuild=talentRuleObservation.clientBuild||builds.sort((a,b)=>Number(b.split('.').at(-1))-Number(a.split('.').at(-1)))[0];
-  Object.assign(sourceResults,await inspectPetDb2({build:latestBuild,fetchImpl}));
+  // Confirmed release in ForeverDB and WoWDBDefs. If the index lags, query
+  // the actual newer export. Never label the older response as the newer build.
+  const dbBuild=now>=new Date('2026-12-19T00:00:00Z')&&/^1\.60\.1\.\d+$/.test(latestBuild||'')&&
+    Number(latestBuild.split('.').at(-1))<71542?'1.60.1.71542':latestBuild;
+  Object.assign(sourceResults,await inspectPetDb2({build:dbBuild,fetchImpl}));
   const rules=Object.fromEntries(Object.entries(PET_RULES).map(([id,rule])=>{
     const statuses=rule.sourceIds.map(sourceId=>{
       const source=sourceResults[sourceId];
@@ -447,6 +512,8 @@ export async function verifyPetRulebook({fetchImpl=fetch,previousState=null,now=
       return source?.status||'source_unavailable';
     });
     if(['pet.autoswing.crit','pet.scaling.crit'].includes(id)&&sourceResults.blizzardHotfix?.fixedCritPresent!==true&&sourceResults.blizzardHotfix?.status!=='source_unavailable')statuses.push('review_required');
+    if(december8.has(id)&&sourceResults.blizzardHotfix?.status!=='source_unavailable'&&
+      !sourceResults.blizzardHotfix?.confirmedDecemberRules?.includes(id))statuses.push('review_required');
     if(rule.requiresNewMeasurement)statuses.push('review_required');
     const status=worstStatus(statuses);
     return [id,{

@@ -638,7 +638,7 @@ function petRuleBanner(){
   }
   if(state.overall==='verified')return '';
   const review=Object.values(state.rules||{}).some(rule=>rule.status==='review_required');
-  return '<div class="pet-rule-banner '+(review?'is-review':'is-unverified')+'"><strong>'+(review?'Einige Begleiterwerte werden gerade geprüft':'Einige Begleiterwerte sind vorübergehend nicht verfügbar')+'</strong><span>Betroffene berechnete Werte sind vorsorglich ausgeblendet. Slydris und der Stall bleiben davon unberührt.</span></div>';
+  return '<div class="pet-rule-banner '+(review?'is-review':'is-unverified')+'"><strong>'+(review?'Einige Begleiterwerte werden gerade geprüft':'Einige Begleiterwerte sind vorübergehend nicht verfügbar')+'</strong><span>Betroffene berechnete Werte sind vorsorglich ausgeblendet. Dein Begleiter und der Stall bleiben sichtbar.</span></div>';
 }
 function petRuleUnavailable(title){
   return '<div class="pet-rule-blocked"><strong>'+esc(title)+'</strong><span>Vorübergehend nicht verfügbar.</span></div>';
@@ -665,11 +665,15 @@ function hunterPetCombatPanel(c,active){
   const healthRuleAllowed=petRuleVerified('pet.health.global');
   const inherited=profile.inherited||{};
   const inheritedRows=[];
-  if(healthScalingAllowed&&inherited.health){
-    inheritedRows.push('<div class="pet-combat-stat"><small>'+esc((inherited.health.unitName||'Abgeleiteter Wert')+' aus Dolly')+'</small><strong>+'+esc(petNumber(inherited.health.value))+'</strong><span>'+esc(petNumber(inherited.health.input))+(inherited.health.inputName?' '+esc(inherited.health.inputName):'')+' × 2</span></div>');
+  const owner=esc(shortCharacterName(c));
+  if(healthScalingAllowed){
+    inheritedRows.push('<div class="pet-combat-stat"><small>Gesundheit aus Ausdauer</small><strong>+'+esc(inherited.healthScaling.increasePercent)+' %</strong><span>Seit 8. Dezember steigt der vererbte Anteil um ein Viertel. Der genaue Wert je Ausdauerpunkt ist unbekannt.</span></div>');
+  }
+  if(petRuleVerified('pet.hit.source')){
+    inheritedRows.push('<div class="pet-combat-stat"><small>Trefferchance</small><strong>Fernkampf</strong><span>'+esc(inherited.hitChance.reason)+'</span></div>');
   }
   if(armorScalingAllowed&&inherited.armor){
-    inheritedRows.push('<div class="pet-combat-stat"><small>'+esc((inherited.armor.unitName||'Abgeleiteter Wert')+' aus Dolly')+'</small><strong>+'+esc(petNumber(inherited.armor.value,{maximumFractionDigits:1}))+'</strong><span>'+esc(petNumber(inherited.armor.input))+(inherited.armor.inputName?' '+esc(inherited.armor.inputName):'')+' × 30 % · rechnerischer Anteil vor Server-Rundung</span></div>');
+    inheritedRows.push('<div class="pet-combat-stat"><small>'+esc((inherited.armor.unitName||'Abgeleiteter Wert')+' aus '+shortCharacterName(c))+'</small><strong>+'+esc(petNumber(inherited.armor.value,{maximumFractionDigits:1}))+'</strong><span>'+esc(petNumber(inherited.armor.input))+(inherited.armor.inputName?' '+esc(inherited.armor.inputName):'')+' × 30 % · rechnerischer Anteil vor Server-Rundung</span></div>');
   }
   if(critAllowed){
     const value=inherited.crit;
@@ -677,29 +681,35 @@ function hunterPetCombatPanel(c,active){
       (value?'+'+esc(petNumber(value.value,{minimumFractionDigits:2,maximumFractionDigits:2}))+' %-Pkt.':'–')+
       '</strong><span>100 % des höheren Nah-/Fernkampf-Kritwerts (rechnerisch). '+(value?'Nur vererbter Anteil, keine tatsächliche Krit-Chance.':'Getrennte Ausgangswerte sind online noch nicht verfügbar.')+'</span></div>');
   }
-  if(apScalingAllowed)inheritedRows.push('<div class="pet-combat-stat is-unavailable"><small>Angriffskraft aus Dolly</small><strong>–</strong><span>'+esc(inherited.attackPower?.reason||'Der benötigte Ausgangswert ist online nicht eindeutig verfügbar.')+'</span></div>');
+  if(apScalingAllowed)inheritedRows.push('<div class="pet-combat-stat is-unavailable"><small>Angriffskraft aus '+owner+'</small><strong>–</strong><span>'+esc(inherited.attackPower?.reason||'Der benötigte Ausgangswert ist online nicht eindeutig verfügbar.')+'</span></div>');
   const inheritedBlock=inheritedRows.length
     ?'<div class="pet-combat-grid">'+inheritedRows.join('')+'</div>'
     :petRuleUnavailable('Vererbte Kampfwerte vorübergehend nicht verfügbar');
 
   const modifiers=[];
   if(healthRuleAllowed){
-    modifiers.push('<div class="pet-combat-stat"><small>Forever-Gesundheitsfaktor</small><strong>'+esc(profile.globalHealth.percent)+' %</strong><span>Aktueller Pet-Gesundheitsstand seit 10.11.2026</span></div>');
+    modifiers.push('<div class="pet-combat-stat"><small>Grundgesundheit</small><strong>+'+esc(profile.globalHealth.increasePercent)+' %</strong><span>Änderung seit 8. Dezember. Der Bonus auf die Vererbung wird getrennt berechnet.</span></div>');
+  }
+  if(petRuleVerified('pet.mend')){
+    modifiers.push('<div class="pet-combat-stat"><small>Tier heilen</small><strong>+25 %</strong><span>Mehr Heilung seit 8. Dezember.</span></div>');
+  }
+  if(petRuleVerified('pet.autoswing.damage')){
+    modifiers.push('<div class="pet-combat-stat"><small>Automatische Angriffe</small><strong>−20 %</strong><span>Von Blizzard am 8. Dezember angekündigte Korrektur. Der tatsächliche Schaden kann abweichen.</span></div>');
   }
   if(profile.enduranceTraining){
     modifiers.push('<div class="pet-combat-stat"><small>'+esc(profile.enduranceTraining.name)+'</small><strong>Rang '+esc(profile.enduranceTraining.rank??'–')+'</strong><span>'+esc(profile.enduranceTraining.description||'Blizzard-Live-Talent')+'</span></div>');
   }
   if(focusAllowed){
-    modifiers.push('<div class="pet-combat-stat"><small>Maximaler Fokus</small><strong>'+esc(profile.focus.maximum)+'</strong><span>Forever-Petressource</span></div>');
-    modifiers.push('<div class="pet-combat-stat"><small>Fokusregeneration</small><strong>+'+esc(profile.focus.regenPerSecond)+'/Sek.</strong><span>kontinuierlich · voller Pool in 15 Sek.</span></div>');
+    modifiers.push('<div class="pet-combat-stat"><small>Fokusregeneration</small><strong>+'+esc(profile.focus.regenPerSecond)+'/Sek.</strong><span>Grundregeneration · Talente und bestimmte Tempoeffekte können sie erhöhen.</span></div>');
+    modifiers.push('<div class="pet-combat-stat is-unavailable"><small>Maximaler Fokus</small><strong>–</strong><span>Die Kapazität wird noch geprüft.</span></div>');
   }
   const modifiersBlock=modifiers.length?'<div class="pet-combat-grid">'+modifiers.join('')+'</div>':'';
 
   return '<div class="pet-subsection pet-combat">'+
     '<div class="pet-subsection-head"><div><span class="pet-overline">KAMPFPROFIL</span><h4>Werte & Beiträge</h4></div></div>'+
-    '<div class="pet-combat-group"><span class="pet-combat-label">Von Dolly geerbt</span>'+inheritedBlock+'</div>'+
+    '<div class="pet-combat-group"><span class="pet-combat-label">Von '+owner+' geerbt</span>'+inheritedBlock+'</div>'+
     (modifiersBlock?'<div class="pet-combat-group"><span class="pet-combat-label">Weitere Werte & Talente</span>'+modifiersBlock+'</div>':'')+
-    '<div class="pet-combat-caveat"><strong>Warum fehlen Gesamtleben, Gesamtrüstung und DPS?</strong><span>Blizzard veröffentlicht Slydris’ Grundwerte, aktuell trainierte passive Ränge, Zufriedenheit und die höhere Nah-/Fernkampf-Angriffskraft nicht vollständig online. Trefferchance und Expertise werden ohne belastbaren numerischen Vererbungsfaktor ebenfalls nicht hochgerechnet; die tatsächliche Krit-Chance der Autoangriffe wird nicht aus der Vererbung allein berechnet.</span></div>'+
+    '<div class="pet-combat-caveat"><strong>Warum fehlen Gesamtleben, Gesamtrüstung und DPS?</strong><span>Für die Berechnung fehlen Grundwerte, trainierte Ränge und die aktuelle Zufriedenheit. Auch für Trefferchance und Expertise fehlen genaue Faktoren. Die tatsächliche Krit-Chance der Autoangriffe lässt sich aus dem vererbten Anteil allein nicht bestimmen.</span></div>'+
   '</div>';
 }
 

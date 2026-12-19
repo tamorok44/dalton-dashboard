@@ -51,7 +51,11 @@ const staleHunter={...roster.find(c=>c.classId===3),scrapeOk:false,statsVerified
   statsFreshEnums:['ARMOR'],statsFreshKeys:['Rüstung'],hunterPetsVerified:true,hunterPetsCheckedAt:checkedAt,
   hunterPets:{active:[{name:'QA Fuchs',level:15,active:true,family:{id:319,slug:'fox',name:'Fuchs'}}],stable:[]}};
 const browserRoster=roster.map(c=>c.classId===3?staleHunter:c);
-const browserPetRules={rulebookVersion:HUNTER_PET_RULEBOOK_VERSION,overall:'verified',rules:{'pet.scaling.armor':{status:'verified'}}};
+const browserPetRules={rulebookVersion:HUNTER_PET_RULEBOOK_VERSION,checkedAt,overall:'review_required',rules:{
+  ...Object.fromEntries(['pet.scaling.armor','pet.health.global','pet.scaling.health','pet.hit.source','pet.autoswing.damage','pet.mend','pet.focus'].map(id=>[id,{status:'verified'}])),
+  'pet.focus.maximum':{status:'review_required'}
+}};
+
 let plannerRequests=0,discoveryBytes=0,pathBytes=0,unexpected=[],displayRequests=0;
 const vercelConfig=JSON.parse(readFileSync(resolve(root,'vercel.json'),'utf8'));
 const cspCandidate=vercelConfig.headers.flatMap(x=>x.headers).find(x=>x.key==='Content-Security-Policy')?.value;
@@ -318,8 +322,8 @@ try{
    await page.locator('#qa-class-3-tab-pets').click();
    const petPanel=page.locator('#qa-class-3-panel-pets');
    await petPanel.locator('.pet-combat').waitFor({state:'visible'});
-   assert.equal(await petPanel.getByText('Rüstung aus Dolly',{exact:true}).count(),0,'Stale armor must not drive inherited armor');
-   assert.ok((await petPanel.locator('.pet-combat-group').first().innerText()).includes('vorübergehend nicht verfügbar'));
+   assert.equal(await petPanel.getByText('Rüstung aus QA Jäger',{exact:true}).count(),0,'Stale armor must not drive inherited armor');
+   assert.ok(!(await petPanel.locator('.pet-combat-group').first().innerText()).includes('+30'));
    result.staleProfileDefense=true;
    // An independent page holds its first GET in flight while an authorized
    // partial refresh publishes the newer failed profile. Release the old
@@ -363,7 +367,7 @@ try{
      await racePage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      assert.ok((await tile.innerText()).includes('letzter Stand'),'Delayed older GET must not replace the newer failure status');
      await racePage.locator('#qa-class-3-tab-pets').click();
-     assert.equal(await racePage.locator('#qa-class-3-panel-pets').getByText('Rüstung aus Dolly',{exact:true}).count(),0);
+     assert.equal(await racePage.locator('#qa-class-3-panel-pets').getByText('Rüstung aus QA Jäger',{exact:true}).count(),0);
      result.delayedGetDefense=true;
      await racePage.unroute(characterGet);
      const versionGet=url=>url.origin===origin&&url.pathname==='/api/data-version';
@@ -467,6 +471,18 @@ try{
    assert.equal(displayRequests,beforeDisplay+1,'single cached character catalog fetch');
    assert.equal(plannerRequests,beforePlan,'character view must not trigger plan requests');
    await druid.screenshot({path:resolve(reportDir,item.name+'-hotfix.png'),scale:'css'});
+   await page.locator('button[data-character-slug="qa-class-3"][data-character-tab="pets"]').click();
+   const combat=page.locator('#qa-class-3-panel-pets .pet-combat');
+   await combat.waitFor({state:'visible'});
+   const petText=await combat.innerText();
+   for(const marker of ['+25 %','−20 %','Fernkampf-Trefferchance','+10/Sek.','Die Kapazität wird noch geprüft.'])assert.ok(petText.includes(marker),marker);
+   assert.doesNotMatch(petText,/115 %|150 Fokus|Dolly/);
+   result.petWidths=item.name==='compact'?[320,375,390,430]:[page.viewportSize().width];
+   for(const width of result.petWidths){
+     if(item.name==='compact')await page.setViewportSize({width,height:844});
+     const clipped=await combat.evaluate(root=>[root,...root.querySelectorAll('*')].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>el.className));
+     assert.deepEqual(clipped,[],'Pet panel overflow at '+width);
+   }
    result.additionalClassPaths=2;result.legacyRank5Verified=true;result.correctedCharacterViews=3;result.characterCatalogReads=displayRequests-beforeDisplay;
    const violations=await page.evaluate(()=>window.__qaCspViolations||[]);
    assert.deepEqual(violations,[],'CSP candidate would block exercised application behavior');

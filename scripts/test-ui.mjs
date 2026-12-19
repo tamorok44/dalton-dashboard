@@ -301,6 +301,7 @@ const verifiedPetRules={
     'pet.autoswing.crit':{status:'verified',version:1,evidence:'measured',evidenceLabel:'Gemessen',evidenceNote:'White-Swing-Abweichung kontrolliert gemessen'},
     'pet.expertise':{status:'verified',version:1,evidence:'official',evidenceLabel:'Offiziell',evidenceNote:'Pets profitieren von Expertise; kein numerischer Faktor'},
     'pet.focus':{status:'verified',version:3,evidence:'client',evidenceLabel:'Clientdaten',evidenceNote:'Clientdaten'},
+    'pet.hit.source':{status:'verified'},'pet.autoswing.damage':{status:'verified'},'pet.mend':{status:'verified'},
     'pet.health.global':{status:'verified',version:2,evidence:'official',evidenceLabel:'Offiziell',evidenceNote:'Blizzard-Hotfix'}
   },
   history:[
@@ -329,7 +330,7 @@ assert.ok(!petPanel.includes('pet-training-label'),'Pet status labels no longer 
 assert.ok(!petPanel.includes('deutsche Clientdaten')&&!petPanel.includes('Referenzmodell')&&!petPanel.includes('Clientdaten'),'Technical source/evidence jargon is hidden from normal player view');
 assert.ok(!petPanel.includes('noch nicht aus der Pet-Datenquelle angebunden'),'No unfinished database placeholder is exposed to users');
 const combat=ui.hunterPetCombatPanel(petDolly,petDolly.hunterPets.active[0]);
-assert.ok(combat.includes('Gesundheit aus Dolly')&&combat.includes('>+60<'),'30 Stamina produces exactly +60 inherited pet health');
+assert.ok(combat.includes('Gesundheit aus Ausdauer')&&!combat.includes('>+60<')&&!combat.includes('>+75<'),'No absolute inherited health from a relative change');
 assert.ok(combat.includes('Rüstung aus Dolly')&&combat.includes('>+76,8<'),'30% of 256 Armor is shown as 76.8 before server rounding');
 assert.ok(combat.includes('Krit-Vererbung')&&combat.includes('100 % des höheren Nah-/Fernkampf-Kritwerts')&&combat.includes('Getrennte Ausgangswerte sind online noch nicht verfügbar.'),'Reviewed rule is visible without inventing personal crit');
 const separateCrit=structuredClone(petDolly);
@@ -346,19 +347,23 @@ separateCrit.statsFreshEnums=separateCrit.statsFreshEnums.filter(x=>x!=='MELEECR
 assert.equal(hunterPetCombatProfile(separateCrit).inherited.crit,null);
 assert.ok(!combat.includes('Kritische Trefferchance aus Dolly'),'Inherited crit must not be presented as the effective pet crit chance');
 assert.ok(combat.includes('tatsächliche Krit-Chance der Autoangriffe'),'Autoattack crit remains semantically separate from inherited crit');
-assert.ok(combat.includes('Forever-Gesundheitsfaktor')&&combat.includes('>115 %<'),'Official 115% global pet health factor is shown');
+assert.ok(combat.includes('Grundgesundheit')&&combat.includes('>+25 %<')&&!combat.includes('>115 %<'));
+assert.ok(combat.includes('Fernkampf-Trefferchance')&&combat.includes('Tier heilen')&&combat.includes('−20 %'));
+const otherHunter=ui.hunterPetCombatPanel({...petDolly,name:'Mira'},petDolly.hunterPets.active[0]);
+assert.ok(otherHunter.includes('Rüstung aus Mira')&&!otherHunter.includes('Dolly'));
 assert.ok(combat.includes('Belastbarkeit-Ausbildung')&&combat.includes('>Rang 1<')&&combat.includes('um 3%'),'Live Endurance Training rank is shown from Blizzard talent data');
-assert.ok(combat.includes('Maximaler Fokus')&&combat.includes('>150<'),'Verified maximum Focus is shown');
+assert.ok(combat.includes('Maximaler Fokus')&&combat.includes('Die Kapazität wird noch geprüft.')&&!combat.includes('>150<')&&!combat.includes('15 Sek.'),'Conflicting maximum focus is not shown as a fact');
 assert.ok(combat.includes('Fokusregeneration')&&combat.includes('>+10/Sek.<'),'Verified continuous Focus regeneration is shown');
 assert.ok(combat.includes('Angriffskraft aus Dolly')&&combat.includes('Nahkampf-/Fernkampf-Angriffskraft'),'AP inheritance remains blocked without an unambiguous highest AP source');
 assert.ok(!combat.includes('Referenzmodell')&&!combat.includes('Clientdaten')&&!combat.includes('Offiziell'),'Combat panel does not expose technical evidence categories');
 assert.ok(combat.includes('Warum fehlen Gesamtleben, Gesamtrüstung und DPS?'),'Combat panel explains the strict calculation boundary');
 assert.ok(combat.includes('Trefferchance und Expertise')&&combat.includes('Autoangriffe'),'Hit, expertise and white-swing crit stay outside unsupported total calculations');
 const derived=hunterPetCombatProfile(petDolly);
-assert.equal(derived.inherited.health.value,60);
+assert.equal(derived.inherited.health,null);
+assert.equal(derived.inherited.healthScaling.increasePercent,25);
 assert.equal(derived.inherited.armor.value,76.8);
 assert.equal(derived.inherited.crit,null,'The single Armory crit enum is not a verified higher melee/ranged input');
-assert.equal(derived.focus.maximum,150);
+assert.equal(derived.focus.maximum,null);
 assert.equal(derived.focus.regenPerSecond,10);
 assert.equal(derived.enduranceTraining.rank,1);
 
@@ -376,6 +381,7 @@ blockedRules.rules['pet.crit.inheritance'].status='review_required';
 blockedRules.rules['pet.autoswing.crit'].status='review_required';
 blockedRules.rules['pet.expertise'].status='review_required';
 blockedRules.rules['pet.focus'].status='review_required';
+for(const id of ['pet.hit.source','pet.autoswing.damage','pet.mend'])blockedRules.rules[id].status='review_required';
 blockedRules.rules['pet.health.global'].status='review_required';
 ui.render(petData,{petRules:blockedRules,petCatalog:verifiedPetCatalog});
 const blockedPetPanel=ui.hunterPetsPanel(petDolly);
@@ -384,15 +390,16 @@ assert.ok(blockedPetPanel.includes('Familienprofil vorübergehend nicht verfügb
 assert.ok(blockedPetPanel.includes('Ausbildungsdaten vorübergehend nicht verfügbar'),'Training values fail closed when their rule changes');
 assert.ok(blockedPetPanel.includes('Slydris')&&blockedPetPanel.includes('Stufe 6'),'Blizzard live identity stays visible even when rules are blocked');
 assert.ok(!blockedPetPanel.includes('<small>Schaden</small>'),'Blocked rule-derived family numbers are not rendered');
-assert.ok(!blockedPetPanel.includes('Gesundheit aus Dolly'),'Blocked scaling rule hides inherited calculations');
-assert.ok(!blockedPetPanel.includes('>115 %<'),'Blocked health rule hides the global health factor');
+assert.ok(!blockedPetPanel.includes('Gesundheit aus Ausdauer'),'Blocked scaling rule hides inherited calculations');
+assert.ok(!blockedPetPanel.includes('Grundgesundheit'),'Blocked health rule hides the global health factor');
+assert.ok(!blockedPetPanel.includes('Tier heilen')&&!blockedPetPanel.includes('Fernkampf-Trefferchance')&&!blockedPetPanel.includes('−20 %'));
 assert.ok(!blockedPetPanel.includes('Maximaler Fokus'),'Blocked focus rule hides focus mechanics');
 const critSourceBlocked=structuredClone(verifiedPetRules);
 critSourceBlocked.overall='review_required';
 critSourceBlocked.rules['pet.crit.inheritance'].status='review_required';
 ui.render(petData,{petRules:critSourceBlocked,petCatalog:verifiedPetCatalog});
 const critBlockedPanel=ui.hunterPetCombatPanel(petDolly,petDolly.hunterPets.active[0]);
-assert.ok(critBlockedPanel.includes('Gesundheit aus Dolly')&&critBlockedPanel.includes('Rüstung aus Dolly'),'Independent scaling contributions remain visible when only the official crit-source rule is blocked');
+assert.ok(critBlockedPanel.includes('Gesundheit aus Ausdauer')&&critBlockedPanel.includes('Rüstung aus Dolly'),'Independent scaling contributions remain visible when only the official crit-source rule is blocked');
 assert.ok(!critBlockedPanel.includes('Krit-Vererbung'),'Crit component fails closed independently when its official source rule is blocked');
 
 const armorOnlyBlocked=structuredClone(verifiedPetRules);
@@ -400,14 +407,14 @@ armorOnlyBlocked.overall='review_required';
 armorOnlyBlocked.rules['pet.scaling.armor'].status='review_required';
 ui.render(petData,{petRules:armorOnlyBlocked,petCatalog:verifiedPetCatalog});
 const armorOnlyPanel=ui.hunterPetCombatPanel(petDolly,petDolly.hunterPets.active[0]);
-assert.ok(armorOnlyPanel.includes('Gesundheit aus Dolly')&&!armorOnlyPanel.includes('Rüstung aus Dolly'),'Independent health remains visible when armor is blocked');
+assert.ok(armorOnlyPanel.includes('Gesundheit aus Ausdauer')&&!armorOnlyPanel.includes('Rüstung aus Dolly'),'Independent health remains visible when armor is blocked');
 
 const staleRuleVersion=structuredClone(verifiedPetRules);
 staleRuleVersion.rulebookVersion='2026.11.21.3';
 ui.render(petData,{petRules:staleRuleVersion,petCatalog:verifiedPetCatalog});
 const staleVersionPanel=ui.hunterPetsPanel(petDolly);
 assert.ok(staleVersionPanel.includes('Einige Begleiterwerte sind vorübergehend nicht verfügbar'),'A stale rulebook version is never trusted by the new frontend');
-assert.ok(!staleVersionPanel.includes('Gesundheit aus Dolly'),'New calculations remain hidden until the matching rulebook version is verified');
+assert.ok(!staleVersionPanel.includes('Gesundheit aus Ausdauer'),'New calculations remain hidden until the matching rulebook version is verified');
 ui.render(petData,{petRules:verifiedPetRules,petCatalog:verifiedPetCatalog});
 
 ui.render(petData,{petRules:verifiedPetRules,petCatalog:verifiedPetCatalog});

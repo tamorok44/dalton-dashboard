@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {PET_DB2_BASELINE,PET_DB2_REVIEWED_BUILD} from './pet-db2-baseline.mjs';
+import {PET_DB2_BASELINE} from './pet-db2-baseline.mjs';
 import {petDb2Url} from './pet-db2-audit.mjs';
 import {createRequire} from 'node:module';
 import handler,{refreshAuthorization} from '../api/refresh.js';
@@ -133,23 +133,29 @@ globalThis.fetch=async (url,options={})=>{
   }
   const sourceUrl=String(url);
   if(sourceUrl.startsWith('https://wago.tools/db2/')){
-    const spec=Object.values(PET_DB2_BASELINE).find(spec=>petDb2Url(spec,PET_DB2_REVIEWED_BUILD)===sourceUrl);
+    const spec=Object.values(PET_DB2_BASELINE).find(spec=>petDb2Url(spec,'1.60.1.71542')===sourceUrl);
     assert.ok(spec,'Only the reviewed DB2 datasets are requested');
     return {ok:true,status:200,text:async()=>[spec.header,...spec.rows].join('\n')};
   }
   if(sourceUrl.includes('worldofwarcraft.blizzard.com/en-us/news/24315281'))return {ok:true,status:200,text:async()=>'<li>Hunter Pets erroneously had 150% of their normal health. This is now corrected to 115% of their normal health.</li><li>Fixed an issue where pets had 0% critical strike chance on melee basic attacks.</li>'};
   if(sourceUrl.includes('us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes'))return {ok:true,status:200,text:async()=>`Pets now correctly benefit from Expertise.
 Fixed an issue where pets were only ever inheriting the player's Melee Critical Strike chance instead of whichever is higher, melee or ranged.`};
+  if(sourceUrl.includes('EV-0245'))return {ok:true,status:200,text:async()=>"Game build: 1.60.1.71139; the server changed the health per Stamina on 2026-12-01 at about 21:40 UTC. One hunter pet under one owner reads 4152 maximum health at 20:34 UTC (1wKfP9nDaWBj7yGM) and at 22:49 UTC (gHDJCKbvYdGnhLyN), at owner Stamina 305 both times."};
+  if(sourceUrl.includes('EV-0072'))return {ok:true,status:200,text:async()=>"490 pets from 411 reports give every pair of casts. | none | 263,724 | 0.991 | Quick Shots | 58,017 | 1.290 | Rapid Fire | 15,448 | 1.391 | No pet logs more than 100 focus. Its attack power and health are taken at the summon and kept, while its armor follows the owner."};
+  if(sourceUrl.includes('/sim/hunter/pets.go'))return {ok:true,status:200,text:async()=>`stats.Armor: ownerStats[stats.Armor] * 0.3,
+stats.AttackPower: max(ownerStats[stats.AttackPower], ownerStats[stats.RangedAttackPower]) * 0.1,
+stats.PhysicalCritPercent: hunter.inheritedCrit(ownerStats),
+// The higher of the melee and ranged crit the in-game character sheet shows`};
   if(sourceUrl.includes('wowsims/forever/'))return {ok:true,status:200,text:async()=>"## Count of 2026-11-23 to 2026-11-24\n| 5 | 34 | 15,281 / 53,245 | 28.7% | 6,235 / 25,967 | 24.0% | 16.1% |\nAt 5/5 the white swings' 28.7% is their 12.8% before the hotfix plus the owners' 16.1%.\nThe abilities' slope is 0.93 (0.85 to 1.02, 386 reports)"};
   if(sourceUrl.includes('4evrbugs.com/bug/556'))return {ok:true,status:200,text:async()=>`White swings get none of the crit inherited from the hunter. Claw and Bite crit at about the Hunter's crit chance.`};
   if(sourceUrl.includes('foreverdb.net/changelog'))return {ok:true,status:200,text:async()=>`<main>
 <h1>Build changelog</h1>
 <p>What each WoW Forever client build added, removed or changed.</p>
 <ul>
-<li>Build 1.60.1.71091 (2026-11-22): 9 spells (9 changed); 80 items (3 added, 77 changed); 1 armor set (1 changed).</li>
+<li>Build 1.60.1.71542 (2026-11-22): 9 spells (9 changed); 80 items (3 added, 77 changed); 1 armor set (1 changed).</li>
 <li>Build 1.60.1.70959 (2026-11-18): 1 class ability (1 changed); 2 talents (2 changed).</li>
 </ul>
-<p>Data from the WoW Forever client, build 1.60.1.71091, extracted 2026-11-22.</p>
+<p>Data from the WoW Forever client, build 1.60.1.71542, extracted 2026-11-22.</p>
 </main>`};
   if(sourceUrl.includes('wowhead.com/forever/guide/classes/hunter/survival'))return {ok:true,status:200,text:async()=>`Stamina: Every 1 player Stamina gives the pet 2 Health.
 Armor: Pet gains 30% of the player's Armor.
@@ -230,15 +236,17 @@ try{
   assert.equal(result.payload.persisted,true);
   assert.ok(saved,'Redis contains a durable snapshot');
   assert.ok(petRulesSaved,'Redis contains a durable Pet rule state');
-  assert.equal(result.payload.petRules.overall,'verified','Reviewed model and hotfix guard are checked before the profile refresh');
+  assert.equal(result.payload.petRules.overall,'review_required','Conflicting focus maximum remains under review');
+  assert.equal(result.payload.petRules.rules['pet.focus.maximum'].status,'review_required');
+  assert.equal(result.payload.petRules.rules['pet.focus'].status,'verified');
   assert.equal(result.payload.petRules.rules['pet.scaling.crit'].evidence,'reference_model');
-  assert.equal(result.payload.petRules.rules['pet.scaling.health'].status,'verified');
+  assert.equal(result.payload.petRules.rules['pet.scaling.health'].status,'review_required','A November fixture cannot confirm the December health change');
   assert.equal(result.payload.petRules.rules['pet.scaling'].evidence,'reference_model');
   assert.equal(result.payload.petRules.rules['pet.crit.inheritance'].evidence,'official');
   assert.equal(result.payload.petRules.rules['pet.expertise'].evidence,'official');
   assert.equal(result.payload.petRules.rules['pet.autoswing.crit'].evidence,'official');
   assert.equal(result.payload.petRules.rules['pet.autoswing.crit'].status,'verified');
-  assert.equal(result.payload.petRules.sources.foreverDbBuild.build,'1.60.1.71091');
+  assert.equal(result.payload.petRules.sources.foreverDbBuild.build,'1.60.1.71542');
   assert.ok(Array.isArray(result.payload.petRules.history)&&result.payload.petRules.history.length>0,'Rule state transitions are persisted and exposed');
   assert.ok(result.payload.changes>0,'Manual refresh reports meaningful changes');
   assert.equal(history.length,1,'Manual refresh appends one change batch');
@@ -370,7 +378,7 @@ try{
   const priorEnvironment=process.env.VERCEL_ENV;
   try{
     const checkedAt='2099-11-25T01:00:00.000Z';
-    const observation={checkedAt,status:'observed',clientBuild:'1.60.1.71091',hotfixRevision:'a'.repeat(64)};
+    const observation={checkedAt,status:'observed',clientBuild:'1.60.1.71542',hotfixRevision:'a'.repeat(64)};
     const state={checkedAt,rulebookVersion:'test',history:[],talentRuleObservation:observation};
     process.env.VERCEL_ENV='production';
     assert.deepEqual(await savePetRuleState(state),state);
