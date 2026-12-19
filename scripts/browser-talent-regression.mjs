@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {HUNTER_PET_RULEBOOK_VERSION} from '../hunter-pets.js';
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync,writeFileSync,statSync,createReadStream} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -23,6 +24,14 @@ const names={1:'Krieger',2:'Paladin',3:'Jäger',4:'Schurke',5:'Priester',7:'Scha
 const roster=Object.keys(coverage.classes).map(id=>({slug:'qa-class-'+id,name:'QA '+names[id],player:'Browser-Test',class:names[id],classId:Number(id),level:15,race:'Testvolk',faction:'Allianz',gameStringsVerified:true,
   url:'https://foreverspec.com/de/armory/eu/qa-class-'+id+'/',blizzardCharacterId:700+Number(id),scrapedAt:new Date().toISOString(),scrapeOk:true,stats:{},statsDetails:[],statsByEnum:{},equipment:[],professions:[],talentDetailsVerified:false}));
 const now=Date.now(),checkedAt=new Date(now).toISOString();
+// The hunter switches from talents to the companion tab after a data refresh.
+const hunter=roster.find(c=>c.classId===3);
+hunter.hunterPetsVerified=true;
+hunter.hunterPets={active:[{active:true,name:'Testfuchs',level:14,family:{slug:'fox',name:'Fuchs'}}],stable:[]};
+const petRules={rulebookVersion:HUNTER_PET_RULEBOOK_VERSION,checkedAt,overall:'review_required',rules:{
+  ...Object.fromEntries(['pet.health.global','pet.scaling.health','pet.hit.source','pet.autoswing.damage','pet.mend','pet.focus'].map(id=>[id,{status:'verified'}])),
+  'pet.focus.maximum':{status:'review_required'}
+}};
 const observation={status:'observed',checkedAt,checkedAtMs:now,revisionSince:checkedAt,clientBuild:rules.clientBuild,hotfixRevision:rules.hotfixRevision};
 const currentProofs=proofs.catalogs.filter(c=>c.sourceRevision===rules.sourceRevision);
 const master={classes:Object.fromEntries(currentProofs.map(c=>[c.proof.classId,c.proof])),classMechanicsRevisions:Object.fromEntries(currentProofs.map(c=>[c.proof.classId,c.catalogRevision])),stale:false,checkedAt,sourceRevision:rules.sourceRevision,sourceFreshAt:{raw:checkedAt,localized:checkedAt}};
@@ -59,8 +68,8 @@ const server=createServer(async(req,res)=>{
    return;
  }
  if(url.pathname==='/api/characters'&&url.searchParams.get('view')==='talents'){displayRequests++;return send(200,displayCatalog)}
- if(url.pathname==='/api/characters')return send(200,{data:{generatedAt:checkedAt,characters:roster},dataVersion:{version:'qa-browser-v1'}});
- if(url.pathname==='/api/refresh')return send(200,{data:{generatedAt:checkedAt,characters:roster},dataVersion:{version:'qa-browser-v1'},success:roster.length});
+ if(url.pathname==='/api/characters')return send(200,{data:{generatedAt:checkedAt,characters:roster},petRules,dataVersion:{version:'qa-browser-v1'}});
+ if(url.pathname==='/api/refresh')return send(200,{data:{generatedAt:checkedAt,characters:roster},petRules,dataVersion:{version:'qa-browser-v1'},success:roster.length});
  if(url.pathname==='/api/data-version')return send(200,{version:'qa-browser-v1'});
  if(url.pathname.startsWith('/api/')){unexpected.push(url.pathname);return send(404,{ok:false})}
  const pathname=url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname);
@@ -269,6 +278,18 @@ try{
    assert.equal(displayRequests,beforeDisplay+1,'single cached character catalog fetch');
    assert.equal(plannerRequests,beforePlan,'character view must not trigger plan requests');
    await druid.screenshot({path:resolve(reportDir,item.name+'-hotfix.png'),scale:'css'});
+   await page.locator('button[data-character-slug="qa-class-3"][data-character-tab="pets"]').click();
+   const combat=page.locator('#qa-class-3-panel-pets .pet-combat');
+   await combat.waitFor({state:'visible'});
+   const petText=await combat.innerText();
+   for(const marker of ['+25 %','−20 %','Fernkampf-Trefferchance','+10/Sek.','Die Kapazität wird noch geprüft.'])assert.ok(petText.includes(marker),marker);
+   assert.doesNotMatch(petText,/115 %|150 Fokus|Dolly/);
+   result.petWidths=item.name==='compact'?[320,375,390,430]:[page.viewportSize().width];
+   for(const width of result.petWidths){
+     if(item.name==='compact')await page.setViewportSize({width,height:844});
+     const clipped=await combat.evaluate(root=>[root,...root.querySelectorAll('*')].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>el.className));
+     assert.deepEqual(clipped,[],'Pet panel overflow at '+width);
+   }
    result.additionalClassPaths=2;result.legacyRank5Verified=true;result.correctedCharacterViews=3;result.characterCatalogReads=displayRequests-beforeDisplay;
    assert.deepEqual(errors,[],'browser page errors');
    assert.deepEqual(unexpected,[],'unexpected backend endpoints');
