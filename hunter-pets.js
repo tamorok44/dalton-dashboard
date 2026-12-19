@@ -1,4 +1,4 @@
-export const HUNTER_PET_RULEBOOK_VERSION='2026.12.05.1';
+export const HUNTER_PET_RULEBOOK_VERSION='2026.12.19.1';
 // Versioniertes Forever-Jägerwissen. Live-Zustand eines konkreten Tiers kommt ausschließlich von Blizzard.
 export const hunterPetFamilies=Object.freeze({
   fox:Object.freeze({
@@ -16,12 +16,12 @@ export function hunterPetFamily(slug){
 
 export const hunterPetMechanics=Object.freeze({
   inherited:Object.freeze({
-    healthPerHunterStamina:Object.freeze({ruleId:'pet.scaling.health',factor:2,version:1}),
+    healthScaling:Object.freeze({ruleId:'pet.scaling.health',increasePercent:25,version:3}),
     armorFromHunter:Object.freeze({ruleId:'pet.scaling.armor',factor:0.30,version:1}),
     critFromHunter:Object.freeze({ruleId:'pet.scaling.crit',sourceRuleId:'pet.crit.inheritance',factor:1,displayKind:'inherited_component',version:3})
   }),
   focus:Object.freeze({ruleId:'pet.focus',maximum:null,regenPerSecond:10,version:2}),
-  globalHealth:Object.freeze({ruleId:'pet.health.global',factor:1.15,percent:115,version:1})
+  globalHealth:Object.freeze({ruleId:'pet.health.global',increasePercent:25,version:3})
 });
 
 function freshCharacterStat(character,enumKey){
@@ -53,7 +53,6 @@ function enduranceTraining(character){
 }
 
 export function hunterPetCombatProfile(character){
-  const stamina=freshCharacterStat(character,'STAMINA');
   const armor=freshCharacterStat(character,'ARMOR');
   // A combined CRITICALSTRIKE enum is not a substitute for the two inputs.
   const critInput=key=>{
@@ -62,17 +61,11 @@ export function hunterPetCombatProfile(character){
   };
   const meleeCrit=critInput('MELEECRIT'),rangedCrit=critInput('RANGEDCRIT');
   const crit=meleeCrit&&rangedCrit?Math.max(meleeCrit.value,rangedCrit.value):null;
-  const healthName=(Array.isArray(character?.statsDetails)?character.statsDetails:[])
-    .find(entry=>entry?.enum==='HEALTH'&&typeof entry?.name==='string')?.name||null;
   return {
     inherited:{
-      health:stamina===null?null:{
-        ruleId:hunterPetMechanics.inherited.healthPerHunterStamina.ruleId,
-        inputName:stamina.name,input:stamina.value,
-        factor:hunterPetMechanics.inherited.healthPerHunterStamina.factor,
-        value:stamina.value*hunterPetMechanics.inherited.healthPerHunterStamina.factor,
-        unitName:healthName
-      },
+      // The December change is relative. No absolute stamina coefficient is known.
+      health:null,
+      healthScaling:hunterPetMechanics.inherited.healthScaling,
       armor:armor===null?null:{
         ruleId:hunterPetMechanics.inherited.armorFromHunter.ruleId,
         inputName:armor.name,input:armor.value,
@@ -92,8 +85,8 @@ export function hunterPetCombatProfile(character){
         reason:'10 % als Rechenmodell beim Herbeirufen; der genaue Ausgangswert der Nahkampf-/Fernkampf-Angriffskraft ist nicht eindeutig belegt und online nicht getrennt verfügbar.'
       },
       hitChance:{
-        value:null,
-        reason:'Für die Hunter→Pet-Trefferchance gibt es derzeit keinen belastbaren numerischen Vererbungsfaktor.'
+        ruleId:'pet.hit.source',value:null,
+        reason:'Die Fernkampf-Trefferchance des Jägers ist maßgeblich. Der genaue Anteil ist unbekannt.'
       },
       expertise:{
         ruleId:'pet.expertise',

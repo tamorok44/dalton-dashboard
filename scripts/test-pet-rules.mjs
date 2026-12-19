@@ -25,11 +25,10 @@ const pages={
 </ul>
 <p>Data from the WoW Forever client, build 1.60.1.71091, extracted 2026-11-22.</p>
 </main>`,
-  'wowhead.com/forever/guide/classes/hunter/survival/overview-pve-dps':`
-    <main>Stamina: Every 1 player Stamina gives the pet 2 Health.
-    Armor: Pet gains 30% of the player's Armor.
-    Attack Power: Pet gains 10% of the player's highest Attack Power source.
-    Critical Strike: Pet gains 100% of the player's Crit chance.</main>`,
+  '/sim/hunter/pets.go':`stats.Armor: ownerStats[stats.Armor] * 0.3,
+stats.AttackPower: max(ownerStats[stats.AttackPower], ownerStats[stats.RangedAttackPower]) * 0.1,
+stats.PhysicalCritPercent: hunter.inheritedCrit(ownerStats),
+// The higher of the melee and ranged crit the in-game character sheet shows`,
   'bindonforever.com/pets/fox':`
     <main>Hunter pets › Fox. build 1.60.1.70959.
     Fox is the one new family in WoW Forever (client family 319).
@@ -143,8 +142,10 @@ assert.equal(unknown.talentRuleObservation.revisionSince,null);
 
 assert.equal(first.rulebookVersion,PET_RULEBOOK_VERSION);
 assert.equal(first.overall,'review_required');
-assert.equal(Object.keys(first.rules).length,13);
-assert.ok(Object.values(first.rules).filter(rule=>!['pet.scaling.crit','pet.autoswing.crit','pet.focus.maximum'].includes(rule.id)).every(rule=>rule.status==='verified'));
+const decemberIds=['pet.health.global','pet.scaling.health','pet.hit.source','pet.autoswing.damage','pet.mend'];
+assert.equal(Object.keys(first.rules).length,16);
+for(const id of decemberIds)assert.equal(first.rules[id].status,'review_required','December evidence absent: '+id);
+assert.ok(Object.values(first.rules).filter(rule=>![...decemberIds,'pet.scaling.crit','pet.autoswing.crit','pet.focus.maximum'].includes(rule.id)).every(rule=>rule.status==='verified'));
 assert.equal(first.rules['pet.scaling.crit'].status,'review_required');
 assert.equal(first.rules['pet.autoswing.crit'].status,'review_required');
 assert.ok(Object.values(first.sources).every(source=>source.status==='verified'));
@@ -172,7 +173,7 @@ const changed=await verifyPetRulebook({fetchImpl:fetchFrom(changedHotfix),previo
 assert.equal(changed.sources.blizzardHotfix.status,'review_required','New pet hotfix evidence freezes the old baseline');
 assert.equal(changed.overall,'review_required');
 for(const id of ['pet.scaling','pet.scaling.armor'])assert.equal(changed.rules[id].status,'review_required');
-for(const id of ['fox.family.profile','fox.training','pet.scaling.health','pet.scaling.ap','pet.crit.inheritance','pet.expertise','pet.focus','pet.health.global'])assert.equal(changed.rules[id].status,'verified',id+' is independent from the armor hotfix');
+for(const id of ['fox.family.profile','fox.training','pet.scaling.ap','pet.crit.inheritance','pet.expertise','pet.focus'])assert.equal(changed.rules[id].status,'verified',id+' is independent from the armor hotfix');
 
 const historicalBuildOnly={...pages,
   'foreverdb.net/changelog':pages['foreverdb.net/changelog'].replace('1.60.1.70959','1.60.1.70958')
@@ -189,19 +190,19 @@ assert.equal(buildState.sources.foreverDbBuild.status,'verified','Build discover
 for(const id of ['fox.family.profile','fox.training','pet.scaling','pet.focus']){
   assert.equal(buildState.rules[id].status,'verified',id+' remains verified if all reviewed DB2 fields are identical');
 }
-assert.equal(buildState.rules['pet.health.global'].status,'verified','Official health hotfix remains valid across a pure client-build change');
+assert.equal(buildState.rules['pet.health.global'].status,'review_required','Build alone cannot confirm health changes');
 assert.equal(buildState.rules['pet.crit.inheritance'].status,'verified','Official crit source rule is not downgraded by the build gate alone');
 assert.equal(buildState.rules['pet.expertise'].status,'verified','Official expertise mechanism is not downgraded by the build gate alone');
 
-const unavailable=await verifyPetRulebook({fetchImpl:fetchFrom(pages,'wowhead.com'),previousState:first,now:new Date('2026-11-22T08:07:00.000Z')});
-assert.equal(unavailable.sources.wowheadScaling.status,'source_unavailable');
+const unavailable=await verifyPetRulebook({fetchImpl:fetchFrom(pages,'/sim/hunter/pets.go'),previousState:first,now:new Date('2026-11-22T08:07:00.000Z')});
+assert.equal(unavailable.sources.simScaling.status,'source_unavailable');
 assert.equal(unavailable.rules['pet.scaling'].status,'source_unavailable');
 assert.equal(unavailable.rules['pet.focus'].status,'verified','Focus remains available because it has independent sources');
 assert.equal(unavailable.rules['fox.family.profile'].status,'verified','Independent verified rules stay available');
-assert.equal(unavailable.rules['pet.crit.inheritance'].status,'verified','Official crit-source rule does not depend on Wowhead');
+assert.equal(unavailable.rules['pet.crit.inheritance'].status,'verified','Official crit-source rule is independent of the model');
 
 const focusUnavailable=await verifyPetRulebook({
-  fetchImpl:fetchFrom(pages,'raw.githubusercontent.com'),
+  fetchImpl:fetchFrom(pages,'gunba/wow-forever-sim'),
   previousState:first,
   now:new Date('2026-11-22T09:07:00.000Z')
 });
@@ -223,12 +224,12 @@ assert.equal(approvedFix.overall,'review_required');
 assert.equal(approvedFix.rules['pet.focus.maximum'].status,'review_required');
 const missingLogs=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages,'EV-0134'),previousState:approvedFix,now});
 assert.equal(missingLogs.rules['pet.scaling.crit'].status,'source_unavailable');
-assert.equal(missingLogs.rules['pet.scaling.health'].status,'verified');
+assert.equal(missingLogs.rules['pet.scaling.health'].status,'review_required');
 const changedLogs={...fixedPages,'raw.githubusercontent.com/wowsims/forever/680ed6f99191ff5884794a3d595176ae1a316353/docs/evidence/EV-0134-hunter-pet-and-hawk-crit-hawk-swing-and-melee-crits-in-live-logs.md':fixedPages['raw.githubusercontent.com/wowsims/forever/680ed6f99191ff5884794a3d595176ae1a316353/docs/evidence/EV-0134-hunter-pet-and-hawk-crit-hawk-swing-and-melee-crits-in-live-logs.md'].replace('53,245','53,246')};
 const invalidLogs=await verifyPetRulebook({fetchImpl:fetchFrom(changedLogs),previousState:approvedFix,now});
 assert.equal(invalidLogs.rules['pet.scaling.crit'].status,'review_required');
 assert.equal(invalidLogs.rules['pet.scaling.armor'].status,'verified');
-for(const id of ['fox.family.profile','fox.training','pet.scaling.health','pet.scaling.armor','pet.scaling.ap','pet.crit.inheritance','pet.expertise','pet.focus','pet.health.global'])assert.equal(approvedFix.rules[id].status,'verified',id);
+for(const id of ['fox.family.profile','fox.training','pet.scaling.armor','pet.scaling.ap','pet.crit.inheritance','pet.expertise','pet.focus'])assert.equal(approvedFix.rules[id].status,'verified',id);
 const failedMigration=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages,'worldofwarcraft.blizzard.com'),previousState:productionLegacy,now});
 assert.equal(failedMigration.sources.blizzardHotfix.status,'source_unavailable');
 const retriedMigration=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages),previousState:failedMigration,now});
@@ -245,7 +246,7 @@ assert.equal(unknownAfter.rules['pet.focus'].status,'review_required','Unknown n
 const postArmor={...fixedPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':fixedPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now gain a different amount of Armor from their owner.</li>'};
 const postArmorState=await verifyPetRulebook({fetchImpl:fetchFrom(postArmor),previousState:approvedFix,now});
 assert.equal(postArmorState.rules['pet.scaling.armor'].status,'review_required');
-assert.equal(postArmorState.rules['pet.scaling.health'].status,'verified');
+assert.equal(postArmorState.rules['pet.scaling.health'].status,'review_required');
 assert.equal(postArmorState.rules['pet.autoswing.crit'].status,'verified');
 const officialOffline=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages,'worldofwarcraft.blizzard.com'),previousState:approvedFix,now});
 assert.equal(officialOffline.rules['pet.autoswing.crit'].status,'source_unavailable');
@@ -310,7 +311,7 @@ assert.equal(changedFamily.rules['fox.training'].status,'review_required');
 assert.equal(changedFamily.rules['pet.scaling'].status,'verified');
 const failedDb2=await verifyPetRulebook({fetchImpl:fetchFrom(changedBuild,'wago.tools'),previousState:legacy,now});
 assert.equal(failedDb2.rules['pet.focus'].status,'source_unavailable');
-assert.equal(failedDb2.rules['pet.health.global'].status,'verified');
+assert.equal(failedDb2.rules['pet.health.global'].status,'review_required');
 const missingBuild=await verifyPetRulebook({fetchImpl:fetchFrom({...pages,'foreverdb.net/changelog':pages['foreverdb.net/changelog'].replaceAll('71091','71037')}),previousState:legacy,now});
 assert.equal(missingBuild.rules['fox.family.profile'].status,'source_unavailable');
 const schemaChange=await verifyPetRulebook({fetchImpl:fetchFrom(changedBuild,null,(key,body)=>key==='scaling'?'unknown_column,'+body:body),previousState:legacy,now});
@@ -330,7 +331,7 @@ const decemberPages={...fixedPages,'worldofwarcraft.blizzard.com/en-us/news/2431
 const december=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages),previousState:preDecember,now});
 assert.equal(december.sources.blizzardHotfix.status,'verified');
 assert.equal(december.sources.blizzardHotfix.reviewedTransition,'2026.11.26.2→2026.12.05.1');
-assert.ok(Object.values(december.rules).filter(x=>x.id!=='pet.focus.maximum').every(x=>x.status==='verified'));
+assert.ok(Object.values(december.rules).filter(x=>x.id!=='pet.focus.maximum'&&!decemberIds.includes(x.id)).every(x=>x.status==='verified'));
 assert.equal(december.rules['pet.focus.maximum'].status,'review_required');
 const unknownDec={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now behave differently in combat.</li>'};
 const refusedDec=await verifyPetRulebook({fetchImpl:fetchFrom(unknownDec),previousState:preDecember,now});
@@ -340,9 +341,9 @@ const healthChanged={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/2
 const scopedHealth=await verifyPetRulebook({fetchImpl:fetchFrom(healthChanged),previousState:december,now});
 assert.equal(scopedHealth.rules['pet.scaling.health'].status,'review_required');
 assert.equal(scopedHealth.rules['fox.training'].status,'verified');
-const noHealth=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages,'EV-0245'),previousState:december,now});
+const noHealth=await verifyPetRulebook({fetchImpl:fetchFrom(decemberPages,'worldofwarcraft.blizzard.com'),previousState:december,now});
 assert.equal(noHealth.rules['pet.scaling.health'].status,'source_unavailable');
-assert.equal(noHealth.rules['pet.scaling.crit'].status,'verified');
+assert.equal(noHealth.rules['pet.scaling.crit'].status,'source_unavailable');
 console.log('December hotfix transition, source-specific evidence, focus conflict: OK');
 
 const mixedChange={...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>Hunter pets now gain different health from Stamina and different armor.</li>'};
@@ -350,3 +351,43 @@ const mixed=await verifyPetRulebook({fetchImpl:fetchFrom(mixedChange),previousSt
 assert.equal(mixed.rules['pet.scaling.armor'].status,'review_required','Mixed changes cannot be mistaken for a narrow Stamina update');
 const repeated=await verifyPetRulebook({fetchImpl:fetchFrom({...decemberPages,'worldofwarcraft.blizzard.com/en-us/news/24315281':decemberPages['worldofwarcraft.blizzard.com/en-us/news/24315281']+'<li>'+decemberLines[0]+'</li>'}),previousState:december,now});
 assert.equal(repeated.sources.blizzardHotfix.status,'review_required','Approved December migration is not a permanent blanket baseline reset');
+
+const renamed=(key,body)=>key==='training'?body.replace('Field_5_5_4_67090_014_0,Field_5_5_4_67090_014_1','CharacterPoints_0,CharacterPoints_1'):body;
+const renamedBuild={...fixedPages,'foreverdb.net/changelog':pages['foreverdb.net/changelog'].replaceAll('1.60.1.71091','1.60.1.71542')};
+for(const [alter,expected] of [
+  [renamed,'verified'],
+  [(k,b)=>renamed(k,b).replace('CharacterPoints_1','Unexpected_1'),'review_required'],
+  [(k,b)=>k==='training'?renamed(k,b).replace(',10,0,0\n',',11,0,0\n'):b,'review_required']
+]){
+  const state=await verifyPetRulebook({fetchImpl:fetchFrom(renamedBuild,null,alter),previousState:approvedFix,now});
+  assert.equal(state.sources.db2FoxTraining.build,'1.60.1.71542');
+  assert.equal(state.rules['fox.training'].status,expected);
+  assert.equal(state.rules['fox.family.profile'].status,'verified');
+}
+const hp='<li>All Pet Base Health increased by 25%.</li><li>All Pet Health Scaling increased by 25%.</li>';
+const healthPages={...fixedPages,[hotfixPage]:fixedPages[hotfixPage]+hp+hp};
+const healthOnly=await verifyPetRulebook({fetchImpl:fetchFrom(healthPages),now});
+assert.equal(healthOnly.rules['pet.health.global'].status,'verified');
+assert.equal(healthOnly.rules['pet.scaling.health'].status,'verified');
+assert.equal(healthOnly.rules['pet.hit.source'].status,'review_required');
+const mutated=await verifyPetRulebook({fetchImpl:fetchFrom({...healthPages,[hotfixPage]:healthPages[hotfixPage].replace('25%','35%')}),previousState:healthOnly,now});
+assert.equal(mutated.rules['pet.health.global'].status,'review_required');
+
+const gone={...fixedPages};
+const betaKey='us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes';
+const quote='us.forums.blizzard.com/en/wow/t/hunters-giga-nerfed';
+gone[quote]=gone[betaKey];
+delete gone[betaKey];
+const historic=await verifyPetRulebook({fetchImpl:fetchFrom(gone),previousState:approvedFix,now});
+assert.equal(historic.rules['pet.expertise'].status,'verified');
+assert.ok(historic.sources.blizzardBetaNotes.url.includes(quote));
+const forged=await verifyPetRulebook({fetchImpl:fetchFrom({...gone,[quote]:gone[quote].replace('only ever','sometimes')}),previousState:approvedFix,now});
+assert.equal(forged.rules['pet.crit.inheritance'].status,'review_required');
+const noPrior=await verifyPetRulebook({fetchImpl:fetchFrom(gone),now});
+assert.equal(noPrior.rules['pet.expertise'].status,'source_unavailable');
+const lag=await verifyPetRulebook({fetchImpl:fetchFrom(fixedPages),now:new Date('2026-12-19T10:00:00Z')});
+assert.equal(lag.sources.db2FoxProfile.build,'1.60.1.71542');
+assert.equal(lag.sources.foreverDbBuild.build,'1.60.1.71091');
+const later=await verifyPetRulebook({fetchImpl:fetchFrom(higherBind),now:new Date('2026-12-20T10:00:00Z')});
+assert.equal(later.sources.db2Focus.build,'1.60.1.99999');
+console.log('December health markers, authenticated historical quotes, DB2 column aliases and build floor: OK');

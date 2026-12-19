@@ -996,14 +996,14 @@ footer p{color:#928e8b;line-height:1.5;margin:9px 0 0;font-size:var(--type-small
 .pet-rule-banner.is-unverified,.pet-rule-blocked{border-left-color:#8c7d69}
 
 
-.pet-combat{display:grid;gap:12px}
+.pet-combat{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
 .pet-combat-intro{margin:-2px 0 1px;color:#b9b0a2;font-size:var(--type-small);line-height:1.5}
-.pet-combat-group{display:grid;gap:7px}
+.pet-combat-group{display:grid;gap:7px;min-width:0}
 .pet-combat-label{
   color:#bda98a;font:var(--weight-label) var(--type-caption)/1.35 var(--body);
   letter-spacing:var(--tracking-label);text-transform:uppercase
 }
-.pet-combat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pet-combat-grid{display:grid;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px}
 .pet-combat-stat{
   position:relative;min-width:0;padding:12px 13px 11px;border:1px solid #776449;border-radius:3px;
   background:linear-gradient(155deg,rgba(48,52,55,.84),rgba(17,26,35,.95));box-shadow:inset 0 0 0 2px #141a21

@@ -19,7 +19,13 @@ function csvRows(text,spec,key){
   // Gefilterte Datensätze enthalten ausschließlich einfache numerische Felder
   // und ggf. unquotierte Bezeichnungen. Schema-/Formatwechsel sperren statt raten.
   const lines=String(text).replace(/^\uFEFF/,'').trim().split(/\r?\n/);
-  const header=lines.shift();
+  let header=lines.shift();
+  // WoWDBDefs SkillLineAbility, same layout through 1.60.1.71542.
+  // Only these two names changed. Compare every column and row as before.
+  if(key==='training'&&header)header=header.replace(
+    ',CharacterPoints_0,CharacterPoints_1,',
+    ',Field_5_5_4_67090_014_0,Field_5_5_4_67090_014_1,'
+  );
   if(header!==spec.header)throw Error('db2_schema_changed');
   const columns=header.split(',');
   const index=columns.indexOf(spec.filter||'SpellID');
